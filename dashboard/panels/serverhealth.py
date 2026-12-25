@@ -177,12 +177,15 @@ def _backup_info():
     if str(c.NAV) not in sys.path:
         sys.path.append(str(c.NAV))
     try:
-        from sonomill.ops import backup
+        from sonomill.ops import backup, resticget
         st = backup.read_status()
         repo, local = backup.repository()
         keep = {k: (st or {}).get(k) for k in ("ts", "ok", "off", "message", "snapshot", "snapshots", "files", "total_bytes",
                                                "added_bytes", "duration_s", "checked", "check_ok", "covers", "music")}
-        return dict(keep, ran=st is not None, repository=backup.mask_repo(repo), local_only=local, restic=bool(backup.restic_bin()))
+        # restic_get: what "Get it" would fetch. Nothing that moves while it does, so the card isn't redrawn under the press.
+        offer = {k: v for k, v in resticget.status().items() if k in ("can_get", "version", "project", "mb")}
+        return dict(keep, ran=st is not None, repository=backup.mask_repo(repo), local_only=local, restic=bool(backup.restic_bin()),
+                    restic_get=offer)
     except Exception as e:
         return {"ran": False, "error": str(e)[:160]}
 

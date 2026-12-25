@@ -263,6 +263,11 @@ def _backup_facts():
             "restic": bool(_try(backup.restic_bin)), "backup_key_ready": bool(_try(lambda: sonokeys.is_set("backup_password")))}
 
 
+def _restic_offer():
+    from sonomill.ops import resticget
+    return resticget.status()
+
+
 def _alerts_set():
     from sonomill.ops import health_alerts
     t = health_alerts.targets()
@@ -427,10 +432,10 @@ def _check(sid, f, st):
     if sid == "backups":
         if f.get("backup_off"):
             return "todo", "Backups are switched off."
+        if not f.get("restic") and f.get("restic") is not None:       # first: without it nothing is backed up anywhere
+            return "todo", "The backup program (restic) isn't on this computer yet."
         if f.get("backup_same_disk"):
             return "todo", "Backups go to the same disk as your music, so one broken disk loses both. You can choose another drive."
-        if not f.get("restic") and f.get("restic") is not None:
-            return "todo", "The backup program (restic) isn't installed."
         if not f.get("backup_ok"):
             return "todo", "No backup has finished yet."
         if not st.get("kept_password"):
@@ -592,6 +597,8 @@ def status(f=None, st=None, path=None):
         if x["id"] == "backups":
             x["key_ready"] = bool(f.get("backup_key_ready"))
             x["can_back_up"] = bool(f.get("restic")) and not f.get("backup_off")
+            if f.get("restic") is False and not f.get("backup_off"):   # 25 Dec 2026 (roadmap 71): the page offers Get it
+                x["restic"] = _try(_restic_offer)
         elif x["id"] == "alerts":       # 22 Dec 2026: "Send a test" needs a topic, "I got the test" a test that was sent
             x["can_test"], x["tested"] = bool(f.get("alerts")), bool(f.get("alerts") and f.get("alerts_tested"))
         elif x["id"] == "sync":

@@ -191,6 +191,8 @@ py -3.13 -m pip install --user pipx
 py -3.13 -m pipx ensurepath
 ```
 
+restic makes the backups. If you leave its line out, **Get it** under Admin > Settings > Get started fetches it later.
+
 Linux: install Python 3.11+, git, pipx, ffmpeg, restic and rclone from your package manager (`sudo apt install git python3 pipx
 ffmpeg restic rclone`), then run `pipx ensurepath`.
 

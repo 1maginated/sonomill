@@ -180,7 +180,8 @@ def save_backup_folder(folder):
 
 
 def current():
-    return {"folders": folders(), "guard": guard(), "backup": backup_settings(), "place": backup_place()}
+    from sonomill.ops import resticget
+    return {"folders": folders(), "guard": guard(), "backup": backup_settings(), "place": backup_place(), "restic": resticget.status()}
 
 
 # ------------------------------------------------------------------------------------------------------------ check

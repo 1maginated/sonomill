@@ -49,6 +49,13 @@ def bg(key, fn, ttl, wait=1.2):
     return e["v"]
 
 
+def expire(key):
+    """Something bg() keeps has just changed: the next call looks again. Until that look ends it still gives the old answer."""
+    with _lock:
+        if key in _cache:
+            _cache[key]["t"] = 0.0
+
+
 def sync(key, fn, ttl):
     """Cheap sources: compute in the caller's thread at most every ttl seconds; on an error the previous value is kept."""
     now = time.time()

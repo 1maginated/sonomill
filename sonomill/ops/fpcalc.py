@@ -9,23 +9,20 @@ system, no admin rights are needed, and deleting the folder removes it.
 Looked for in this order: SONO_FPCALC, the helpers folder, then the PATH (a copy from a package manager).
 A new version: change VERSION and all the checksums together.
 """
-import hashlib
 import io
 import os
 import platform
 import shutil
 import subprocess
 import tarfile
-import urllib.request
 import zipfile
-from pathlib import Path
-from sonomill.core.durable import replace_retry
+from sonomill.ops import programs
+from sonomill.ops.programs import Failed
 
 VERSION = "1.6.2"
 PROJECT = "https://github.com/acoustid/chromaprint"
 BASE = PROJECT + "/releases/download/v%s/" % VERSION
 MAX_BYTES = 20_000_000
-NO_WIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 FILES = {                                               # (system, processor): (file, sha256)
     ("windows", "x86_64"): ("chromaprint-fpcalc-1.6.2-windows-x86_64.zip",
                             "b74369726676670af3ab0eadff45f960cf969fdf4a87a971ba37eaf8d530e874"),
@@ -38,16 +35,10 @@ FILES = {                                               # (system, processor): (
     ("darwin", "arm64"): ("chromaprint-fpcalc-1.6.2-macos-arm64.tar.gz",
                           "f3bc56cb42d89a01237bb3f3629329e4ec75f7c1b0217acf6e9bf952ac47979b"),
 }
-ARCH = {"amd64": "x86_64", "x86_64": "x86_64", "x64": "x86_64", "arm64": "arm64", "aarch64": "arm64"}
-
-
-class Failed(RuntimeError):
-    """The program couldn't be fetched; the text is for the owner."""
 
 
 def _folder():
-    import sonopaths
-    return Path(sonopaths.NAV) / "helpers"
+    return programs.folder()
 
 
 def _name():
@@ -64,17 +55,11 @@ def path():
 
 def release(system=None, machine=None):
     """(file, sha256) of the official release for this computer, or None when the project offers none."""
-    system = (system or platform.system()).lower()
-    arch = ARCH.get((machine or platform.machine()).lower())
-    if system == "windows" and arch == "arm64":
-        arch = "x86_64"                                 # Windows on ARM runs the x64 program
-    return FILES.get((system, arch))
+    return FILES.get(programs.computer(system, machine))
 
 
 def _download(url):                                     # replaced in tests
-    req = urllib.request.Request(url, headers={"User-Agent": "Sonomill (+https://github.com/1maginated/sonomill)"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read(MAX_BYTES + 1)
+    return programs.download(url, MAX_BYTES)
 
 
 def _program(file, data):
@@ -93,39 +78,14 @@ def _program(file, data):
     return None
 
 
-def _works(exe, run=subprocess.run):
-    try:
-        return run([str(exe), "-version"], capture_output=True, timeout=30, creationflags=NO_WIN).returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
-
-
 def install(download=None, run=subprocess.run):
     """Fetch, check and keep fpcalc. -> its path. Raises Failed; a copy that was there before stays."""
     rel = release()
     if not rel:
         raise Failed("Chromaprint has no ready-made download for this kind of computer.")
     file, sha = rel
-    try:
-        data = (download or _download)(BASE + file)
-    except OSError as e:
-        raise Failed("The download didn't work just now (%s). Try again in a minute." % type(e).__name__)
-    if hashlib.sha256(data).hexdigest() != sha:
-        raise Failed("The download isn't the file Sonomill expects, so it was thrown away.")
+    data = programs.fetch(lambda: (download or _download)(BASE + file), sha)
     prog = _program(file, data)
     if not prog:
         raise Failed("The download has no fpcalc in it.")
-    dest = _folder() / _name()
-    new = dest.with_name("new-" + dest.name)            # keeps .exe at the end: Windows only starts it with that
-    try:
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        new.write_bytes(prog)
-        new.chmod(0o755)
-        if not _works(new, run):
-            raise Failed("fpcalc was downloaded but doesn't start on this computer.")
-        replace_retry(new, dest)
-    except OSError as e:
-        raise Failed("fpcalc couldn't be saved in %s (%s)." % (dest.parent, type(e).__name__))
-    finally:
-        new.unlink(missing_ok=True)
-    return str(dest)
+    return programs.keep(prog, _folder() / _name(), "fpcalc", ["-version"], run)

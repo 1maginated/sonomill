@@ -3,7 +3,8 @@ r"""sonomill/ops/backup.py, was backup.py (2 Dec 2026) - Sonomill's own backup: 
 
 Why restic: free (BSD-2), encrypted before anything leaves the machine, deduplicated (a nightly run only adds what changed), and
 it writes to a local folder or disk, SFTP, S3, Backblaze B2, or through rclone to Google Drive, OneDrive, Dropbox and 70 more.
-It runs as a separate program; Sonomill only calls it. Docker images already contain restic and rclone; elsewhere install them
+It runs as a separate program; Sonomill only calls it. Docker images already contain restic and rclone. Elsewhere "Get it" on
+System > Backups fetches restic (sonomill/ops/resticget.py), or install them yourself
 (Windows: winget install restic.restic rclone.rclone; Debian/Ubuntu: apt install restic rclone; macOS: brew install restic rclone).
 
 What goes in (config.json "backup", all optional):
@@ -49,6 +50,7 @@ import threading
 import time
 from pathlib import Path
 from sonomill.core.durable import replace_retry  # noqa: E402
+from sonomill.ops import resticget  # noqa: E402
 
 HERE = Path(str(sonopaths.NAV))
 STATUS = HERE / "digest" / "backup-status.json"
@@ -109,37 +111,9 @@ def password(create=False):
     return pw
 
 
-def _version_key(p):
-    """restic_0.20.0_windows_amd64.exe -> (0, 20, 0), so 0.10 sorts after 0.9."""
-    parts = p.name.split("_")
-    return tuple(int(n) for n in re.findall(r"\d+", parts[1])) if len(parts) > 1 else ()
-
-
-def _winget_restic():
-    """9 Dec 2026: `winget install restic.restic` without Developer Mode cannot make the restic.exe link. It puts the package
-    folder on PATH, but the program there is restic_0.20.0_windows_amd64.exe, which shutil.which("restic") never finds."""
-    dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d]
-    roots = []
-    if os.environ.get("LOCALAPPDATA"):
-        roots.append(Path(os.environ["LOCALAPPDATA"]) / "Microsoft" / "WinGet" / "Packages")    # winget, per user
-    if os.environ.get("ProgramFiles"):
-        roots.append(Path(os.environ["ProgramFiles"]) / "WinGet" / "Packages")                  # winget --scope machine
-    for root in roots:
-        try:
-            dirs += [str(d) for d in root.glob("restic.restic_*") if d.is_dir()]
-        except OSError:
-            pass
-    found = []
-    for d in dirs:
-        try:
-            found += [p for p in Path(d).glob("restic_*_windows_*.exe") if p.is_file()]
-        except OSError:
-            continue
-    return str(max(found, key=_version_key)) if found else None
-
-
 def restic_bin():
-    return shutil.which("restic") or (os.environ.get("SONO_RESTIC") or None) or _winget_restic()
+    """restic: the owner's own copy first, then the one "Get it" fetched (resticget.py)."""
+    return resticget.find()
 
 
 def _env():
@@ -157,7 +131,7 @@ def _env():
 def restic(args, timeout=3600, check=False):
     exe = restic_bin()
     if not exe:
-        raise FileNotFoundError("restic is not installed (Windows: winget install restic.restic; Debian/Ubuntu: apt install restic)")
+        raise FileNotFoundError(resticget.MISSING)
     cmd = [sys.executable, exe] if exe.endswith(".py") else [exe]     # a .py stand-in (tests) runs on Windows too
     r = subprocess.run(cmd + list(args), env=_env(), capture_output=True, text=True, timeout=timeout,
                        creationflags=(0x08000000 if os.name == "nt" else 0))
@@ -171,7 +145,7 @@ def restic_live(args, timeout, on_line):
     finished process (its stdout is empty: on_line had it)."""
     exe = restic_bin()
     if not exe:
-        raise FileNotFoundError("restic is not installed (Windows: winget install restic.restic; Debian/Ubuntu: apt install restic)")
+        raise FileNotFoundError(resticget.MISSING)
     cmd = ([sys.executable, exe] if exe.endswith(".py") else [exe]) + list(args)
     late = []
     with tempfile.TemporaryFile() as err:                    # a file, so a long list of errors never fills a pipe
@@ -327,7 +301,7 @@ def stage_navidrome():
 def paths(cfg, stage_db=True):
     """(include paths, exclude patterns) for this run."""
     inc, exc = [HERE], list(EXCLUDES)
-    for sub in ("ai", "sonomill-backups"):
+    for sub in ("ai", "sonomill-backups", "helpers"):          # helpers: programs Get it fetches again in one press
         exc.append(str(HERE / sub))
     repo, local = repository()
     if local:
@@ -497,7 +471,8 @@ def health_row():
         if not builtin:
             return None
         return {"key": "feed:backup", "name": "Sonomill backup", "level": "warn",
-                "text": "No backup has run yet. It runs every night, or now with: python -m sonomill.ops.backup run (docs/BACKUPS.md)"}
+                "text": "No backup has run yet. It runs every night, or press Back up now on System > Backups" if restic_bin() else
+                "No backup has run yet: the program it needs, restic, isn't here. Press Get it on System > Backups"}
     if st.get("off"):
         return {"key": "feed:backup", "name": "Sonomill backup", "level": "warn", "text": "Backups are switched off"}
     try:
