@@ -20,6 +20,12 @@ const TEXT = {
   'sources.bandcamp_discovery': ['Bandcamp', d => (d.sources.bandcamp ? "The artist's other releases, for the songs you have from there." : off('Bandcamp'))],
   'sources.discovery_youtube_mix': ['YouTube, when those two have nothing', 'Finds the same song on YouTube and looks at the Mix there.'],
   'discovery.similar_artists': ['Similar artists', 'Only when a week is still short of songs. Asks Deezer, without an account.'],
+  'requests.radar_enabled': ['Release Radar', 'A playlist for each person of new songs by the artists they play, filled every night. Each person can switch theirs off.'],
+  'requests.radar_songs': ['Songs in the playlist', 'Until a person picks their own number. 5 to 100.'],
+  'requests.radar_weeks': ['Weeks a song stays', 'A heart, two plays or a playlist of their own keeps it. 1 to 12.'],
+  'requests.radar_storage_gb': ['Space for everybody together (GB)', 'Nothing new is added above this. 1 to 100.'],
+  'requests.radar_per_night': ['New songs a night for each person', '0 to 30.'],
+  'requests.radar_per_release': ['Songs from one album', '1 to 30.'],
   'discovery.listening_test': ['Blind listening test', d => (d.values['discovery.listening_test'] ? '<a href="#/settings/listeningtest">Open the test</a>' : 'About 40 minutes a sitting, up to three. Switch it on and save, and a link to it shows here.')],
   'players.plugin_events': ['Listen to the Navidrome plugin', 'Every start and skip, from every app. Set the plugin up under <a href="#/settings/navidrome">Navidrome</a>.'],
   'players.nowplaying_poll': ['Ask Navidrome what is playing', 'Every few seconds. Not needed once the plugin is connected.'],
@@ -31,6 +37,9 @@ const CARDS = [
   ['taste', 'sparkles', 'Taste', 'how much the picks follow what somebody plays', ['taste.enabled', 'taste.rotation_playlist', 'taste.closeness'], d => esc(d.sound)],
   ['discovery', 'search', 'Where Discovery looks', 'for new songs, once a week', ['sources.soundcloud_discovery', 'sources.bandcamp_discovery', 'sources.discovery_youtube_mix', 'discovery.similar_artists'],
     () => 'For songs from YouTube it always looks at YouTube\'s own Mixes. The day is on <a href="#/settings/schedule">Schedule</a>.'],
+  // 25 Dec 2026 (roadmap 82): off until the admin switches it on
+  ['radar', 'disc-3', 'Release Radar', 'new songs by the artists each person plays', ['requests.radar_enabled', 'requests.radar_songs', 'requests.radar_weeks', 'requests.radar_storage_gb', 'requests.radar_per_night', 'requests.radar_per_release'],
+    () => 'A song nobody kept leaves the playlist when its weeks are over. If nothing else here uses it, its file is deleted 30 days after that.'],
   // 25 Dec 2026 (roadmap 79b)
   ['test', 'scan-eye', 'Listening test', "Discovery's new songs against your own YouTube Mixes, without knowing which is which", ['discovery.listening_test'], () => ''],
   ['plays', 'headphones', 'Plays and skips', 'how Sonomill notices them', ['players.plugin_events', 'players.nowplaying_poll', 'players.player_label'], () => ''],

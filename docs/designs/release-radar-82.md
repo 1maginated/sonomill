@@ -30,9 +30,17 @@ The top of `sonoweb/radar.py` has the steps. The choices behind them:
 - **Leaving is careful.** Nothing leaves when Navidrome's plays can't be read. A file goes only when nobody else asked for it
   and no playlist or source on the server has it. It waits 30 days in `radar-removed` in the music folder, then it's deleted.
 
-## Limits (Settings > People)
+## Off until switched on
 
-On or off, songs (30), weeks (4), new songs a night per person (8), songs from one album (3), storage for everybody's
+The owner, 25 Dec 2026: "Default off but ensure its an option easily accessible and known to people installing it". So a new
+or updated install fetches nothing. The switch and the limits are one card on Settings > Mixes and Discovery, Get started
+has an optional step that says what it does, how much space it can take and that unkept songs are deleted, and What's new
+tells people who update. Switched on, every listener gets theirs and can switch it off for themselves. Switched off again,
+songs nobody kept leave the next night.
+
+## Limits (Settings > Mixes and Discovery)
+
+Songs (30), weeks (4), new songs a night per person (8), songs from one album (3), storage for everybody's
 Release Radar together (3 GB). At most 40 artists per listener, those they play most, with at least two songs heard.
 
 ## Not checked yet

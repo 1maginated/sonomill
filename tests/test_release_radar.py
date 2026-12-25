@@ -23,7 +23,8 @@ from sonomill.accounts import library as mirror  # noqa: E402
 from sonomill.core import ndread, users  # noqa: E402
 from sonomill.fetch import sources  # noqa: E402
 from sonomill.listening import taste  # noqa: E402
-from sonoweb import catalog, mydash, radar, reqqueue  # noqa: E402
+from sonomill.settings import admin_setup, mixes  # noqa: E402
+from sonoweb import catalog, mydash, radar, reqqueue, settings as S  # noqa: E402
 from tests.test_sonoweb import USER, Temp  # noqa: E402
 
 DAY = 86400
@@ -107,6 +108,7 @@ class RadarTemp(Temp):
         self.yt.made[vid("nova1")] = [{"name": "Nova", "id": "UCnova"}]
         self.yt.release("UCnova", "MPRE_new", "Bright", 3, [track(vid("bright"), "Bright")])
         self.now = time.time()
+        self.set_cfg(requests={"radar_enabled": True})
 
     def run_radar(self, now=None, people=(USER,), log=QUIET, **kw):
         return radar.run(now=now or self.now, yt=self.yt, mb=nobody_mb, search=lambda q, n: [], people=list(people), log=log, **kw)
@@ -272,8 +274,8 @@ class NightTest(RadarTemp):
         self.set_cfg(requests={"radar_per_night": 2})
         self.run_radar()
         self.assertEqual(len(self.rows()), 2)
-        self.set_cfg(requests={"radar_storage_gb": 0})
-        self.run_radar(now=self.now + DAY)
+        with mock.patch.object(radar, "storage", return_value=3 * 10**9):
+            self.run_radar(now=self.now + DAY)
         self.assertEqual(len(self.rows()), 2)
 
     def test_off_for_the_server_or_for_one_person(self):
@@ -285,6 +287,17 @@ class NightTest(RadarTemp):
         self.run_radar()
         self.assertEqual(self.rows(), {})
         self.assertFalse(radar.view("u7")["allowed"])
+
+    def test_a_new_or_updated_install_has_it_off(self):
+        """The owner, 25 Dec 2026: default off."""
+        self.cfg.write_text(json.dumps({"requests": {"grow_enabled": True}}), encoding="utf-8")
+        S.reset()
+        out = []
+        self.run_radar(log=out.append)
+        self.assertEqual((self.rows(), radar.state_file("u7").exists(), radar.view("u7")["allowed"]), ({}, False, False))
+        self.assertEqual((len(out), self.yt.calls), (1, []))
+        self.run_radar(dry=True, log=out.append)                                # a dry run shows what it would bring
+        self.assertTrue(any("would add Nova - Bright" in x for x in out))
 
     def test_an_artist_left_out(self):
         mydash._save_radar("u7", {"radar_mute": "nova"})
@@ -400,6 +413,11 @@ class LeavingTest(RadarTemp):
         self.later(days=1)
         self.assertEqual((self.playlist(), self.file.exists()), ([], False))
 
+    def test_switched_off_by_the_admin_too(self):
+        self.set_cfg(requests={"radar_enabled": False})
+        self.later(days=1, keep=[vid("bright")])
+        self.assertEqual((self.playlist(), self.playlist(name="New for you")), ([], [vid("bright")]))
+
     def test_a_full_list_makes_room_after_a_week(self):
         mydash._save_radar("u7", {"radar_songs": 5})
         for i in range(3):
@@ -451,6 +469,31 @@ class SettingsTest(RadarTemp):
                 mydash._save_radar("u7", {"radar_songs": bad})
         mydash._save_radar("u7", {"radar_songs": 50})
         self.assertEqual(radar.choices("u7"), {"on": True, "songs": 50, "muted": []})
+
+    def test_the_switch_is_on_mixes_and_discovery(self):
+        with mock.patch.object(sonopaths, "CONFIG_FILE", self.cfg):
+            self.cfg.write_text("{}", encoding="utf-8")
+            v = mixes.SETTINGS.values()
+            S.reset()
+            for k, want in v.items():                                           # the page and the nightly run agree
+                if k.startswith("requests."):
+                    self.assertEqual(S.requests()[k.split(".")[1]], want, k)
+            self.assertIs(v["requests.radar_enabled"], False)
+            self.assertIs(admin_setup._radar_on(), False)
+            self.cfg.write_text(json.dumps({"requests": {"radar_enabled": True}}), encoding="utf-8")
+            self.assertIs(admin_setup._radar_on(), True)
+        js = (ROOT / "dashboard" / "static" / "app" / "js" / "pages" / "mixsettings.js").read_text(encoding="utf-8")
+        for k in v:
+            self.assertIn("'%s'" % k, js)
+        self.assertFalse(any(k.startswith("radar") for k in S.EDITABLE["requests"]))      # one place, not two
+
+    def test_get_started_offers_it(self):
+        s = lambda f, st=None: {x["id"]: x for x in admin_setup.evaluate(f, st or {})}["radar"]   # noqa: E731
+        off = s({"radar": False})
+        self.assertEqual((off["kind"], off["status"], off["where"]), ("recommended", "todo", "settings/mixes"))
+        for said in ("Optional", "3 GB", "deleted"):
+            self.assertIn(said, off["why"])
+        self.assertEqual((s({"radar": True})["status"], s({"radar": False}, {"skipped": ["radar"]})["status"]), ("done", "skipped"))
 
     def test_the_nightly_runs_call_it(self):
         job = next(j for j in json.loads((ROOT / "schedule.default.json").read_text(encoding="utf-8"))["jobs"] if j["name"] == "nightly-digest")

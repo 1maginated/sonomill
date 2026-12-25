@@ -20,7 +20,7 @@ import { previewLink, listenerUrl } from '../ui/previewlink.js';
 const WORD = { done: 'Done', todo: 'Not yet', unknown: "Can't tell", skipped: 'Skipped', later: 'Later' };
 const OPEN = {   // the button that opens a step's own screen
   me: 'Open People', music: 'Open Storage', playlist: 'Open People', sync: 'Open Schedule', backups: 'Open Storage and backups',
-  alerts: 'Open Alerts', contact: 'Open Services and keys', phone: 'Open Connections', browser: 'Open People',
+  alerts: 'Open Alerts', contact: 'Open Services and keys', phone: 'Open Connections', radar: 'Open Mixes and Discovery', browser: 'Open People',
 };
 
 // '#/listeners/people' for a step's "where", or '' when that screen is hidden here (the /sonomill/admin proxy hides some)

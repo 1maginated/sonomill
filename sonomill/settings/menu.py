@@ -28,7 +28,7 @@ ROW_OF = {
     "sources.": "sources", "config.clean_tags": "sources", "discovery.": "mixes", "mixes.": "mixes", "video_mixes.": "mixes", "taste.": "mixes",
     "players.": "mixes", "playlistbox.": "mixes",
     **{"playlistbox." + k: "ai" for k in ("model", "model_url", "big_model", "big_model_url")},
-    "requests.": "people", "config.health_services": "notifications", "assistant.": "ai",
+    "requests.radar_": "mixes", "requests.": "people", "config.health_services": "notifications", "assistant.": "ai",
     "config.cover_vision_model": "ai", "config.comfyui_url": "covers",
 }
 SCREEN_ROW = {
@@ -45,7 +45,7 @@ NAME_ROW = {"Laptop on or off": "ai"}
 PART_OF = {"cookies.": "Sign-ins", "sources.soundcloud_discovery": "Discovery", "sources.bandcamp_discovery": "Discovery",
            "sources.discovery_youtube_mix": "Discovery", "discovery.": "Discovery", "sources.soundcloud": "SoundCloud", "sources.bandcamp": "Bandcamp",
            "sources.bandcamp_": "Bandcamp", "sources.soundcloud_": "SoundCloud", "sources.": "New songs", "config.clean_tags": "YouTube",
-           "requests.": "Song requests", "onboarding.": "New people", "listener_dashboard.": "What people can do", "users.new_listener_ramp": "New people", "users.": "Everyone",
+           "requests.radar_": "Release Radar", "requests.": "Song requests", "onboarding.": "New people", "listener_dashboard.": "What people can do", "users.new_listener_ramp": "New people", "users.": "Everyone",
            "mixes.": "Daily mixes", "video_mixes.": "Daily mixes", "taste.": "Taste", "players.": "Plays and skips", "playlistbox.": "Playlist box", **{"playlistbox." + k: "Models" for k in ("model", "model_url", "big_model", "big_model_url")},
            "tempo_tags.": "Slowed and sped-up", "guard.": "Free space", "backup.": "Backups", "keys.backup_": "Backups",
            "covers.ai_": "AI covers", "config.comfyui_url": "AI covers", "covers.hold_ai_for_review": "AI covers", "admin_web.require_two_step": "Two-step sign-in",

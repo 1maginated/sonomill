@@ -1,6 +1,7 @@
 r"""Release Radar (25 Dec 2026, roadmap 82): each listener's playlist of new songs by the artists they play.
 
-Every night, for each listener who has it on (under You > Preferences; on by default):
+Off until the admin switches it on (Settings > Mixes and Discovery, or its step in Get started). Then every night, for each
+listener who didn't switch their own off under You > Preferences:
 
   1. Their artists: the ones they play most (the taste profile, else Navidrome's plays), with at least two songs heard.
   2. Who each artist is. Two artists can share a name, so the name alone never decides: Sonomill asks YouTube Music who made a
@@ -16,7 +17,7 @@ Every night, for each listener who has it on (under You > Preferences; on by def
      their library and moves to "New for you". Any other leaves the list; when nobody else has it, its file goes to
      radar-removed in the music folder and is deleted from there 30 days later.
 
-Limits (dashboard\config.json "requests", Settings > People): radar_enabled, radar_songs, radar_weeks, radar_per_night,
+Limits (dashboard\config.json "requests", Settings > Mixes and Discovery): radar_enabled, radar_songs, radar_weeks, radar_per_night,
 radar_per_release, radar_storage_gb.
 
 Files: digest\release-radar.json (what each artist released; shared, no names of listeners) and listener-radar.json in each
@@ -555,12 +556,17 @@ def run(dry=False, only=None, log=print, now=None, yt=None, mb=None, search=None
     today = date.fromtimestamp(now).isoformat()
     con = reqqueue.connect()
     try:
+        if not dry:
+            purge(now, log)
+        if not cfg["radar_enabled"] and not dry and not any(_read(state_file(u["uid"])).get("songs") for u in people):
+            log("radar: switched off (Settings > Mixes and Discovery)")
+            return 0
         wanted, ids = {}, {}
         for user in people:                                  # first who wants what, so one artist is read once for everybody
             uid = user["uid"]
             state = states[uid] = _read(state_file(uid))
             c = choices(uid)
-            on[uid] = bool(cfg["radar_enabled"] and c["on"])
+            on[uid] = bool((cfg["radar_enabled"] or dry) and c["on"])      # a dry run shows what switching it on would bring
             if not dry and (state.get("songs") or not on[uid]):
                 kept, left = settle(user, state, on[uid], c["songs"], cfg, now, con, log)
                 if kept or left:
@@ -637,8 +643,6 @@ def run(dry=False, only=None, log=print, now=None, yt=None, mb=None, search=None
                 durable.atomic_write_json(str(state_file(uid)), states[uid])
                 if write_list(uid, states[uid].get("songs") or {}):
                     reqqueue.publish([uid], log=log)
-        if not dry:
-            purge(now, log)
     finally:
         con.close()
     return 0

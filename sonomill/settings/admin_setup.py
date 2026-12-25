@@ -58,6 +58,11 @@ STEPS = [
     ("browser", RECOMMENDED, "Songs you play on YouTube",
      "Play music on YouTube on a computer? A free browser add-on tells Sonomill, so those songs shape your mixes too. The steps "
      "are on your listener page under You, and everyone you invite has them on theirs.", "listeners/people"),
+    # 25 Dec 2026 (roadmap 82; the owner: off by default, but known to people installing it)
+    ("radar", RECOMMENDED, "Release Radar",
+     "Optional: a playlist for each listener of new songs by the artists they play, filled every night. It downloads songs, up "
+     "to 3 GB for everybody together unless you change that. Songs nobody keeps leave after 4 weeks and are deleted later.",
+     "settings/mixes"),
     ("own_songs", RECOMMENDED, "Songs you already have",
      "If your music folder already holds songs, choose whether Sonomill may write tags into them. Off leaves them as they "
      "are, and is the default.", "library/tagging"),
@@ -297,6 +302,11 @@ def _any_playlist(users):
     return any(links.get(s.get("id")) for s in users.owner().get("sources") or [])
 
 
+def _radar_on():
+    from sonomill.settings import mixes
+    return bool(mixes.SETTINGS.values()["requests.radar_enabled"])
+
+
 def facts():
     """One read of this install. Every value can be None: that check then shows "can't tell" instead of failing."""
     from sonomill.core import users
@@ -323,6 +333,7 @@ def facts():
     f["contact"] = _try(lambda: bool(sonokeys.get("musicbrainz_contact")))
     f["phone"] = _try(_phone_seen)
     f["browser"] = _try(_browser_seen)
+    f["radar"] = _try(_radar_on)
     f["own_songs"] = _try(lambda: _own_songs(lib)) if f["music_exists"] else 0
     f["tag_others_chosen"], f["tag_others"] = _try(_tag_others, (None, None))
     f["renamed"] = _try(_renamed)
@@ -442,6 +453,10 @@ def _check(sid, f, st):
         return ("done", "A phone app has played a song.") if f.get("phone") else ("todo", "No plays from a phone app yet.")
     if sid == "browser":
         return ("done", "A browser has sent its first song.") if f.get("browser") else ("todo", "No songs from a browser yet.")
+    if sid == "radar":
+        if f.get("radar") is None:
+            return "unknown", "Can't read the settings."
+        return ("done", "On. The first new songs arrive overnight.") if f["radar"] else ("todo", "Off. Switch it on there if you want it.")
     if sid == "own_songs":
         if f.get("tag_others_chosen"):
             return "done", ("Sonomill writes tags into them too." if f.get("tag_others")
@@ -600,7 +615,7 @@ def preview(done=(), state=None):
          "sono_songs": "sync" in done, "sync_problem": "", "cookie_note": "", "restic": True, "backup_off": False,
          "backup_same_disk": False, "backup_ok": "backups" in done, "backup_key_ready": "backups" in done,
          "alerts": "alerts" in done, "alerts_tested": "alerts" in done, "alerts_failing": [], "sync": {}, "contact": "contact" in done, "phone": "phone" in done,
-         "browser": "browser" in done,
+         "browser": "browser" in done, "radar": "radar" in done,
          "own_songs": 0, "startup": {"can_switch": True, "on": "startup" in done, "title": ""}}
     return dict(status(f, st), preview=True, new_install=False)
 
