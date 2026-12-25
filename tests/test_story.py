@@ -150,6 +150,10 @@ class Wiring(unittest.TestCase):
         self.assertIn("home.innerHTML = `${window.SonoStory && d.lookback ? window.SonoStory.banner(d.lookback.story)", home)      # the first thing on Home
         self.assertIn("data-story=", look)
         self.assertIn('lookbackweb.story_mark(uid, str(body.get("period") or "")[:10]', src)
+        story, css = ((ST / f).read_text(encoding="utf-8") for f in ("story.js", "style.css"))
+        self.assertIn(".story :is(.stprev, .stnext):focus-visible { outline: 0; }", css)      # the story puts the focus on "Next", most of the screen:
+        self.assertIn(".story.keys :is(.stprev, .stnext):focus { outline:", css)              # a phone drew a ring around it, only the Tab key may
+        self.assertIn('if (e.key === "Tab") el.classList.add("keys");', story)
         self.assertIn('800 if one("size") == "800" else 300', src)                                                                  # no other size can be asked for
 
 
@@ -174,6 +178,7 @@ class Cards(unittest.TestCase):
           for (const l of s.labels || []) num(l, ["x", "y", "size"], "label");
           if (c.picks) c.spots(B, R).forEach((p) => num(p.box, ["x", "y", "w", "h"], "guess"));
         }
+        const five = cards.find((c) => c.key === "five"); if (five && five.scene({ x: 0, y: 0, w: 300, h: 300 }, { port: true, u: 1 }).tiles.length !== Math.min(5, v.look.top_songs.length)) bad.push("five: a song without a cover has no place");
         out.push({ mine: _mine(v.look), keys: cards.map((c) => c.key), bad: [...new Set(bad)], lit: Object.fromEntries(cards.map((c) => [c.key, c.scene({ x: 0, y: 0, w: 300, h: 300 }, { port: true, u: 1 }).grains.filter((g) => g.a > .05 && g.k).length])),
           words: Object.fromEntries(cards.map((c) => [c.key, [false, true].map((me) => c.words(me, { guess: null }))])) });
       }

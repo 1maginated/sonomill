@@ -253,6 +253,11 @@
     const c = q(`#hLook[data-period="${CSS.escape(id)}"]`); if (!c) return;
     c.remove(); call("/api/home/lookback/seen", { period: id }).catch(() => {});
   }
+  // a cover that doesn't come: the same record as a song without one
+  document.addEventListener("error", (e) => {
+    const i = e.target;
+    if (i && i.tagName === "IMG" && i.closest("#lookbackBody, #hStory, #hLook")) i.outerHTML = art("", i.className);
+  }, true);
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("button"); if (!b) return;
     if (b.hasAttribute("data-lookback")) open(b.dataset.lookback || "");

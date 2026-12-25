@@ -34,6 +34,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import sonopaths as _sp
+from sonomill.core.songkey import YOUTUBE_ID
 
 FOLDER, FILE = "lookback", "plays.json"
 KINDS = ("year", "half", "month")      # what a listener can switch off; all time comes with any of them
@@ -47,6 +48,7 @@ LOOP_PLAYS = 4             # plays of one song on one day worth telling
 SHIFT_PLAYS, SHIFT_SHARE, SHIFT_Z = 60, 0.05, 3.0      # a taste shift: plays on each side, share moved, and beyond chance
 SHIFT_DAYS = 45            # a year or half year is split into its first and last third only when that many days were counted
 NIGHT = range(0, 6)
+YOUTUBE = "yt-"             # a cover that isn't Navidrome's: "yt-" and the YouTube video's id (sonoweb/lookbackweb.py cover)
 PERIOD = re.compile(r"^(\d{4})(?:-(?:H([12])|(0[1-9]|1[0-2])))?$")
 
 
@@ -169,7 +171,7 @@ class Plays:
         self.songs, self.saved = kept["songs"], int(kept.get("saved") or 0)
         self.through = datetime.fromtimestamp(self.saved, tz).date() - timedelta(days=1)
         self.where = kept.get("where") or {}                         # (time, song key) of a play that wasn't in a music app -> where
-        self.rows, self.talk, self.first = [], [], {}
+        self.rows, self.talk, self.first, self._videos = [], [], {}, None
         for t, v in kept["plays"]:
             at = datetime.fromtimestamp(t, tz)
             if at.date() > self.through:
@@ -204,11 +206,26 @@ class Plays:
     def artist(self, v):
         return (self.songs.get(v) or {}).get("artist") or ""
 
-    def song(self, v, **more):
+    def cover(self, v):
+        """Navidrome's id of the song's cover. A song that isn't in the library has none there, but often a YouTube video whose picture
+        it can have: the one it was played from in a browser, or the one it was downloaded from before it left. Else None."""
         s = self.songs.get(v) or {}
-        out = {"title": s.get("title") or v, "artist": s.get("artist") or ""}
         if s.get("id") and not s.get("gone"):
-            out["cover"] = s["id"]
+            return s["id"]
+        video = s.get("video") or (v if s.get("gone") and YOUTUBE_ID.match(v) else None)
+        return YOUTUBE + video if video else None
+
+    def video_covers(self):
+        """The YouTube ids that cover() can name: the only pictures this listener's page may ask for."""
+        if self._videos is None:
+            self._videos = {c[len(YOUTUBE):] for c in map(self.cover, self.songs) if c and c.startswith(YOUTUBE)}
+        return self._videos
+
+    def song(self, v, **more):
+        s, cover = self.songs.get(v) or {}, self.cover(v)
+        out = {"title": s.get("title") or v, "artist": s.get("artist") or ""}
+        if cover:
+            out["cover"] = cover
         return dict(out, **more)
 
 
@@ -487,7 +504,7 @@ def story(P, pid):
 
 
 def covers(P, pid, n=5):
-    """Navidrome's ids of the covers of the period's most played songs."""
+    """The covers of the period's most played songs, as Plays.cover() names them."""
     got = P.span(pid)
     c = Counter(r[3] for r in P.between(got[1], got[2]) if P.kind(r[3]) != "mix") if got else {}
     out = [P.song(v).get("cover") for v, _ in _ranked(c, 4 * n)]

@@ -139,6 +139,15 @@ class OneListen(Base):
         self.assertEqual((far["seconds"], far["away"], "id" in far), (190, True, False))
         self.assertEqual((out["songs"]["np"]["id"], out["songs"]["np"]["seconds"]), ("nd-np", 240))
 
+    def test_the_video_it_was_played_from_gives_it_a_picture(self):
+        t = int(NOW - 3 * DAY)
+        self.lib = ({E.ident("Tide", "Blue"): ("blue", "nd-blue", "Blue", "Tide", 200)}, {"blue": E.ident("Tide", "Blue")})
+        self.heard = [(t, "Tide", "Blue", 200, "youtube"), (t + 900, "Far", "Not Here", 190, "youtube"), (t + 1800, "Far", "No Video", 190, "other")]
+        with mock.patch.object(E, "videos", lambda uid, after: {E.ident("Tide", "Blue"): "bbbbbbbbbbb", E.ident("Far", "Not Here"): "nnnnnnnnnnn"}):
+            P = L.Plays(E.combine("u2", kept([(t - DAY, "blue")]), NOW))
+        self.assertEqual([P.cover(v) for v in ("blue", "~" + E.ident("Far", "Not Here"), "~" + E.ident("Far", "No Video"))], ["nd-blue", "yt-nnnnnnnnnnn", None])
+        self.assertEqual(P.video_covers(), {"nnnnnnnnnnn"})
+
     def test_a_length_nobody_reported_is_the_usual_one(self):
         self.give("youtube", [(NOW - DAY, "Far", "No Length", 0)])
         out = E.combine("u2", kept([(NOW - 2 * DAY, "blue")]), NOW)
@@ -273,6 +282,8 @@ class FromTheDatabase(unittest.TestCase):
         f.write_text("\n".join(json.dumps(dict({"user": "u2"}, **r)) for r in rows), encoding="utf-8")
         with mock.patch.object(ytlistens, "DATA", f):
             got = E.browser("u2", NOW - 2 * DAY)
+            pics = E.videos("u2", NOW - 2 * DAY)
+        self.assertEqual(pics, {E.ident("Tide", "Blue Hour"): "aaaaaaaaaaa"})                 # a chapter's video shows the mix, not the song
         self.assertEqual([(r[2], r[3], r[4]) for r in got], [("Blue Hour", 200, "youtube"), ("One", 0, "youtube"), ("Two", 0, "youtube"), ("On Spotify", 190, "spotify")])
 
 

@@ -128,6 +128,8 @@ Navidrome has the same plays, but forgets those of a song that is deleted.
 
 - Only that listener can open their look back. The pictures they can save, of the page and of the
   story's cards, are drawn in their browser and aren't sent anywhere.
+- A song they played that isn't in the library has no cover here. If it was played from a YouTube video, the server asks YouTube for
+  that video's picture when they open their look back, and keeps it beside the file above. YouTube sees the server and the video's id.
 - Anyone who can open the server's files, such as the server's owner, can read the file.
 - A listener who unticks every kind under You > Preferences > Look back at has no look back, and no new plays are kept for it.
   The owner can switch it off for everyone (`listener_dashboard.lookback`). What was kept stays until the file is deleted by hand.
