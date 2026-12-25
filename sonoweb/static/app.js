@@ -349,7 +349,17 @@ async function linkSearch(text, seq) {
   try {
     const d = await api("/api/search/link", { text });
     if (seq !== searchSeq) return;
-    if (d.ask) { page(li("muted", d.ask)); if (document.activeElement === $("#q")) $("#q").select(); return; }   // typing replaces the link
+    if (d.ask) {
+      page(li("muted", d.ask));
+      const q = $("#q");
+      if (document.activeElement === q) q.select();                  // typing replaces the link
+      el.insertAdjacentHTML("beforeend", '<div class="row"><button class="chip" type="button" id="linkType">Type the song\'s name</button></div>');
+      $("#linkType").onclick = () => {                                // 25 Dec 2026 (roadmap 84h): an empty box, ready to type in
+        q.value = ""; q.placeholder = "Song and artist"; q.focus();
+        q.addEventListener("input", () => { q.placeholder = "Songs or artists"; }, { once: true });
+      };
+      return;
+    }
     const have = (r) => `<li><span class="cover"></span><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)} · already in your library</span></div></li>`;
     const best = d.here.filter((r) => r.best).map(have).join("") + d.get.filter((r) => r.best).map(onlineRow).join("");
     const rest = d.get.filter((r) => !r.best).map(onlineRow).join("") + d.here.filter((r) => !r.best).map(have).join("");

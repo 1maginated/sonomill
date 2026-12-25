@@ -994,6 +994,8 @@ with any check still to run on the server named.
     - 84h. More Spotify links found: 2 of 4 real ones worked on 24 Dec, because MusicBrainz doesn't list every link. Look for
       another open source that may be used this way (Spotify's own terms rule its answers out, see `sonoweb/songlink.py`),
       and until then let the "not found" answer lead straight to typing the song's name. (Should)
+      **Built** 25 Dec: Wikidata is asked when MusicBrainz doesn't have the link, and "not found" has a button that empties
+      the box to type in. Not tried with real links yet: the four from 24 Dec again, on the server **[PC]**.
     Shazam needs no step of its own: a press through 84c or 84d, and by itself through 52's Spotify copy.
     Done when somebody new to all this adds a song from YouTube, TikTok and Spotify on their own phone without help.
 85. Sound data for every install (found 23 Dec 2026 while preparing 0.4.0). The Radio mix, the brain's lists, "New in your

@@ -7,6 +7,7 @@ import json
 import sys
 import unittest
 import urllib.error
+import urllib.parse
 from pathlib import Path
 from unittest import mock
 
@@ -99,11 +100,14 @@ class Find(Temp):
         super().setUp()
         self.asked, self.searched = [], []
         self.apple = APPLE
+        self.wikidata = lambda url: {"query": {"search": []}}                       # nothing listed there
         rows = [item("aaaaaaaaaaa", "Daft Punk", "One More Time (Live)", 400), item("bbbbbbbbbbb", "Daft Punk", "One More Time", 320),
                 item("ccccccccccc", "Somebody", "Another", 100)]
 
         def http(url):
             self.asked.append(url)
+            if url.startswith("https://www.wikidata.org/"):
+                return self.wikidata(url)
             if isinstance(self.apple, Exception):
                 raise self.apple
             return self.apple
@@ -138,6 +142,26 @@ class Find(Temp):
             self.assertEqual(got["song"]["artist"], "Daft Punk")                   # the shared words say it
         with mock.patch.object(songlink, "_mb", return_value={"_error": "HTTPError"}):
             self.assertIn("didn't answer", self.ask("https://open.spotify.com/track/" + SID))
+
+    def test_wikidata_is_asked_when_musicbrainz_does_not_have_the_link(self):
+        for mb in ({"_error": "HTTPError", "_missing": True}, {"_error": "HTTPError"}):    # not listed; no answer
+            self.asked.clear()
+            with mock.patch.object(songlink, "_mb", return_value=mb), mock.patch.object(songsearch, "_cache_get", return_value=None):
+                self.wikidata = wikidata(item_of([link(SID)], who=["Q1"], long=("+320", "Q11574")), Q1="Daft Punk")
+                got = songlink.find("https://open.spotify.com/track/%s?si=abc" % SID)
+            self.assertEqual(got["song"], {"artist": "Daft Punk", "title": "One More Time", "duration": 320})
+            self.assertTrue(got["results"][0]["best"])
+            self.assertEqual({urllib.parse.urlsplit(u).hostname for u in self.asked}, {"www.wikidata.org"})
+            self.assertIn("haswbstatement%3AP2207%3D" + SID, self.asked[0])
+            self.assertNotIn("abc", " ".join(self.asked))                          # only the song's id goes out
+
+    def test_wikidata_not_answering_leads_to_typing(self):
+        def down(url):
+            raise OSError("no answer")
+        for wd in (down, lambda url: {"error": {"code": "internal_api_error"}}, lambda url: [], lambda url: {"query": None}):
+            self.wikidata = wd
+            with mock.patch.object(songlink, "_mb", return_value={"_error": "HTTPError", "_missing": True}):
+                self.assertIn("Type the song and artist", self.ask("https://open.spotify.com/track/" + SID))
 
     def test_apple_music(self):
         got = songlink.find("https://music.apple.com/tt/album/discovery/697194953?i=697195787")
@@ -197,6 +221,66 @@ class Find(Temp):
         self.assertEqual((self.asked, self.searched), ([], []))
 
 
+OTHER = "0DiWol3AO6WpXZgp0goxAV"
+
+
+def link(sid, who=None, rank="normal"):
+    c = {"mainsnak": {"snaktype": "value", "property": "P2207", "datavalue": {"value": sid, "type": "string"}}, "rank": rank}
+    return dict(c, qualifiers={"P175": [{"snaktype": "value", "datavalue": {"value": {"id": who}}}]}) if who else c
+
+
+def item_of(links, who=(), long=None, titles=("One More Time",), label="One More Time (label)"):
+    """A song on Wikidata, as wbgetentities gives it (doc.wikimedia.org/Wikibase, "JSON")."""
+    said = lambda v: {"mainsnak": {"snaktype": "value", "datavalue": {"value": v}}, "rank": "normal"}
+    claims = {"P2207": links, "P175": [said({"entity-type": "item", "id": q}) for q in who],
+              "P1476": [said({"text": t, "language": "en"}) for t in titles]}
+    if long:
+        claims["P2047"] = [said({"amount": long[0], "unit": "http://www.wikidata.org/entity/" + long[1]})]
+    return {"type": "item", "id": "Q100", "claims": claims, "labels": {"en": {"language": "en", "value": label}} if label else {}}
+
+
+def wikidata(song, **names):
+    def answer(url):
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).items()}
+        if q["action"] == "query":
+            return {"query": {"search": [{"ns": 0, "title": "Q100"}]}}
+        if q["ids"] == "Q100":
+            return {"entities": {"Q100": song}}
+        return {"entities": {i: {"id": i, "labels": {"mul": {"language": "mul", "value": names[i]}}} if i in names
+                             else {"id": i, "missing": ""} for i in q["ids"].split("|")}}
+    return answer
+
+
+class Wikidata(unittest.TestCase):
+    """Roadmap 84h (25 Dec 2026): the second open list of Spotify links. Its answers are made up here, in the documented shape."""
+    def info(self, song, **names):
+        with mock.patch.object(songlink, "_http_json", wikidata(song, **names)):
+            return songlink.wikidata_info(SID)
+
+    def test_a_duet_names_both(self):
+        got = self.info(item_of([link(SID)], who=["Q1", "Q2"], long=("+3.5", "Q7727")), Q1="A", Q2="B")
+        self.assertEqual(got, {"artist": "A & B", "title": "One More Time", "duration": 210})
+
+    def test_a_song_many_have_sung_says_whose_only_when_the_link_does(self):
+        both = [link(OTHER), link(SID)]
+        self.assertEqual(self.info(item_of(both, who=["Q1", "Q2"], long=("+320", "Q11574")), Q1="A", Q2="B"),
+                         {"artist": "", "title": "One More Time", "duration": 0})   # which version isn't said, so no guess
+        self.assertEqual(self.info(item_of([link(OTHER, "Q1"), link(SID, "Q2")], who=["Q1", "Q2"]), Q1="A", Q2="B")["artist"], "B")
+        self.assertEqual(self.info(item_of([link(SID)], who=["Q1", "Q2", "Q3", "Q4"]), Q1="A")["artist"], "")
+
+    def test_only_that_very_link_counts(self):
+        self.assertIsNone(self.info(item_of([link(SID.swapcase())], who=["Q1"]), Q1="A"))
+        self.assertIsNone(self.info(item_of([link(SID, rank="deprecated")], who=["Q1"]), Q1="A"))
+
+    def test_the_title_is_the_songs_own_else_its_label(self):
+        self.assertEqual(self.info(item_of([link(SID)], titles=()))["title"], "One More Time (label)")
+        self.assertEqual(self.info(item_of([link(SID)], titles=("a", "b")))["title"], "One More Time (label)")
+        self.assertIsNone(self.info(item_of([link(SID)], titles=(), label="")))
+
+    def test_a_length_in_another_unit_is_left_out(self):
+        self.assertEqual(self.info(item_of([link(SID)], long=("+3", "Q25235")))["duration"], 0)
+
+
 class MusicBrainz404(unittest.TestCase):
     def test_a_link_it_does_not_have_is_asked_once(self):
         import tempfile
@@ -226,6 +310,33 @@ class Page(unittest.TestCase):
         rx = "const LINK = " + APP.split("const LINK = ", 1)[1].split(";\n", 1)[0] + ";\n"
         got = run_node(rx + "console.log(JSON.stringify(%s.map((t) => LINK.test(t))));" % json.dumps(texts))
         self.assertEqual(got, [songlink.parse(t) is not None for t in texts])
+
+    @unittest.skipUnless(NODE, "node is not installed")
+    def test_a_link_nobody_knows_leads_to_typing_the_name(self):
+        # 25 Dec 2026 (roadmap 84h): the real linkSearch() in a small stand-in for the page
+        fn = "async function linkSearch(" + APP.split("async function linkSearch(", 1)[1].split("\nfunction serverRow", 1)[0]
+        got = run_node("""
+          const made = {}, out = {};
+          const box = { value: "https://open.spotify.com/track/x", placeholder: "Songs or artists", on: null, focused: 0,
+            focus() { this.focused++; }, select() { out.selected = true; }, addEventListener(k, f) { this.on = f; } };
+          const res = { innerHTML: "", insertAdjacentHTML(_w, h) { this.innerHTML += h;
+            for (const m of h.matchAll(/id="(\\w+)"/g)) made["#" + m[1]] = {}; } };
+          const $ = (s) => s === "#q" ? box : s === "#results" ? res : made[s];
+          const document = { activeElement: null }, esc = (s) => String(s), searchSeq = 1;
+          const ME = { requests: { enabled: true }, user: { listener: true } };
+          const api = async () => ({ ask: "We couldn't tell which song that Spotify link is.", get: [], here: [] });
+        """ + fn + """
+          linkSearch(box.value, 1).then(() => {
+            out.page = res.innerHTML; out.kept = box.value;
+            made["#linkType"].onclick();
+            out.box = box.value; out.focused = box.focused; out.hint = box.placeholder;
+            box.on(); out.after = box.placeholder;
+            console.log(JSON.stringify(out));
+          });""")
+        self.assertIn("couldn't tell", got["page"])
+        self.assertIn("Type the song's name</button>", got["page"])
+        self.assertEqual((got["kept"], got["box"], got["focused"]), ("https://open.spotify.com/track/x", "", 1))
+        self.assertEqual((got["hint"], got["after"]), ("Song and artist", "Songs or artists"))
 
 
 if __name__ == "__main__":

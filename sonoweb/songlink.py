@@ -7,8 +7,9 @@ is allowed:
   * YouTube, YouTube Music: the link is the song. Its name and length come from YouTube Music (ytmusicapi), else yt-dlp.
   * Apple Music, and Shazam's /song/ links: Apple's public lookup (iTunes Search API), no key. Only the names and the length
     are used: no cover, no preview clip.
-  * Spotify: MusicBrainz, whose open data lists Spotify links for many songs. Spotify itself is never contacted: its terms
-    (IV.2.5, policy III.5 and III.9) don't let its answers be used to find the song somewhere else.
+  * Spotify: MusicBrainz, whose open data lists Spotify links for many songs, then Wikidata, which is free for any use (CC0)
+    and lists others. Spotify itself is never contacted: its terms (IV.2.5, policy III.5 and III.9) don't let its answers be
+    used to find the song somewhere else.
   * Shazam's other links: the words Shazam shares ("... discover X by Y"), else the song's name in the link.
   * TikTok: a link doesn't say which song it is, so the answer says how to save it instead.
 
@@ -195,8 +196,19 @@ def _mb(path, params):                              # replaced in tests
 
 
 def spotify_info(sid):
-    """{"artist", "title", "duration"} of the recording MusicBrainz lists this Spotify link under, None when it lists none.
-    Ask when MusicBrainz didn't answer, which isn't the same."""
+    """{"artist", "title", "duration"} of the song MusicBrainz, else Wikidata, lists this Spotify link under, None when neither
+    does. Ask when MusicBrainz didn't answer and Wikidata doesn't have it, which isn't the same."""
+    try:
+        song, busy = _spotify_mb(sid), None
+    except Ask as e:
+        song, busy = None, e
+    song = song or wikidata_info(sid)
+    if busy and not song:
+        raise busy
+    return song
+
+
+def _spotify_mb(sid):
     from sonomill.ops import release_get
     busy = Ask("The song list we look Spotify links up in didn't answer. Try again in a minute, or type the song and artist.")
     d = _mb("url", {"resource": "https://open.spotify.com/track/" + sid, "inc": "recording-rels"})
@@ -212,6 +224,73 @@ def spotify_info(sid):
     title = full.get("title") or rec.get("title") or ""
     return {"artist": release_get._credit(full.get("artist-credit")), "title": title,
             "duration": int(full.get("length") or rec.get("length") or 0) // 1000} if title else None
+
+
+# ---- Wikidata (roadmap 84h, 25 Dec 2026). P2207 is a song's Spotify track ID; an item can hold several, one for each version.
+_WD = "https://www.wikidata.org/w/api.php?"
+_SECONDS = {"Q11574": 1, "Q7727": 60}                          # the units a length comes in: seconds or minutes
+
+
+def _wd(**params):
+    d = _http_json(_WD + urllib.parse.urlencode(dict(params, format="json", formatversion=2)))
+    if not isinstance(d, dict) or d.get("error"):
+        raise ValueError("Wikidata didn't answer")
+    return d
+
+
+def _wd_values(snaks):
+    return [v for v in (((s.get("datavalue") or {}).get("value")) for s in snaks or []) if v is not None]
+
+
+def _wd_claims(item, prop):
+    """The statements of one kind that hold: the preferred ones where the item says so, never those marked wrong."""
+    rows = [c for c in ((item.get("claims") or {}).get(prop) or []) if c.get("rank") != "deprecated"]
+    return [c for c in rows if c.get("rank") == "preferred"] or rows
+
+
+def _wd_name(item):
+    labels = item.get("labels") or {}
+    return str(next((labels[k]["value"] for k in ("en", "mul") if (labels.get(k) or {}).get("value")), ""))
+
+
+def _wd_seconds(v):
+    unit = str(v.get("unit") or "").rsplit("/", 1)[-1]
+    return int(float(v.get("amount") or 0) * _SECONDS.get(unit, 0))
+
+
+def wikidata_info(sid):
+    """{"artist", "title", "duration"} of the song Wikidata lists this Spotify track under, None when it lists none or doesn't
+    answer. The artist is "" when the item covers several versions and doesn't say whose this one is."""
+    try:
+        hits = _wd(action="query", list="search", srsearch="haswbstatement:P2207=" + sid, srnamespace=0, srlimit=3)
+        ids = [h["title"] for h in (hits.get("query") or {}).get("search") or [] if re.match(r"^Q\d+$", str(h.get("title")))]
+        if not ids:
+            return None
+        items = _wd(action="wbgetentities", ids="|".join(ids), props="claims|labels", languages="en|mul").get("entities") or {}
+        for q in ids:
+            item = items.get(q) or {}
+            links = [c for c in (item.get("claims") or {}).get("P2207") or [] if c.get("rank") != "deprecated"]
+            mine = next((c for c in links if sid in _wd_values([c.get("mainsnak") or {}])), None)           # the very same id
+            titles = [v.get("text") for v in _wd_values([c.get("mainsnak") or {} for c in _wd_claims(item, "P1476")])]
+            title = titles[0] if len(titles) == 1 and titles[0] else _wd_name(item)
+            if not (mine and title):
+                continue
+            who = _wd_values((mine.get("qualifiers") or {}).get("P175"))                              # whose version this is
+            if not who:
+                who = _wd_values([c.get("mainsnak") or {} for c in _wd_claims(item, "P175")])
+                if len(who) > 1 and (len(links) > 1 or len(who) > 3):
+                    who = []                                                                         # covers, not a duet
+            who = [w["id"] for w in who if re.match(r"^Q\d+$", str(w.get("id")))]
+            names = {}
+            if who:
+                got = _wd(action="wbgetentities", ids="|".join(who[:5]), props="labels", languages="en|mul").get("entities") or {}
+                names = {k: _wd_name(v) for k, v in got.items()}
+            long = [_wd_seconds(v) for v in _wd_values([c.get("mainsnak") or {} for c in _wd_claims(item, "P2047")])]
+            return {"artist": " & ".join(names[w] for w in who if names.get(w))[:200], "title": str(title)[:200],
+                    "duration": long[0] if len(long) == 1 and len(links) == 1 else 0}
+    except Exception:
+        pass
+    return None
 
 
 NAMES = {"youtube": "YouTube", "spotify": "Spotify", "apple": "Apple Music", "shazam": "Shazam", "tiktok": "TikTok"}

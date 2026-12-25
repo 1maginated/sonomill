@@ -221,6 +221,14 @@ the box still takes words. The search finds the wrong version: that is why there
   Apple song number in it. The name in the link is the last resort, and then the listener picks from a list.
 - **Apple:** only the names and the length are used, never covers or previews, which Apple keeps for pages that sell the song.
 - **A YouTube link** gives that very video. A Short, a live stream, a playlist or an album says what to do instead.
+- **Wikidata is the second list for Spotify links (84h, 25 Dec 2026).** Two of four real links weren't in MusicBrainz.
+  Wikidata keeps a "Spotify track ID" (P2207) on songs, its data is [free for any use (CC0)](https://www.wikidata.org/wiki/Wikidata:Data_access),
+  no key is needed, and its search [finds an entry by such an id](https://www.mediawiki.org/wiki/Help:WikibaseCirrusSearch).
+  It is asked only when MusicBrainz doesn't have the link or doesn't answer. An entry can cover a song many people have
+  sung: when it doesn't say whose version the link is, the page shows "Songs that fit" and marks none as the one.
+  **Not measured:** how many more links it finds. It mostly has well-known songs, which MusicBrainz often has too, so expect
+  a small gain; most of the help is the button that leads to typing the name. Looked at and left out: ListenBrainz's
+  documented lookups take a name or its own ids, never a Spotify link.
 - **Not tried:** real answers from the four services. This was built without access to them, against their documentation, so
   one link of each kind gets a try on a real server, with `python -m sonoweb.songlink "<link>"` **[PC]**.
 
