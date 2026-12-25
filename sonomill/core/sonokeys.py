@@ -65,7 +65,7 @@ SERVICES = {
         "what": "Optional. Reads a listener's own Last.fm for their taste, and similar artists that Deezer doesn't know. Since "
                 "1 December 2026 Last.fm only answers a key whose owner pays for Last.fm Pro. Nothing else needs it: ListenBrainz "
                 "(taste) and Deezer (similar artists) are free and need no key.",
-        "used_by": "You > Taste sources, weekly discovery", "get_url": "https://www.last.fm/api/account/create",
+        "used_by": "You > Music you play elsewhere, weekly discovery", "get_url": "https://www.last.fm/api/account/create",
         "get_hint": "Needs Last.fm Pro. Create an API account on Last.fm and paste the API key (not the shared secret).",
         "placeholder": "32 letters and digits", "legacy": "lastfm.key"},
     "mal_client_id": {

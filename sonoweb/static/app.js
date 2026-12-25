@@ -234,7 +234,7 @@ async function artistSearch(q) {
 
 // 20 Dec 2026 (roadmap 65, finding L1): the listener's own history is the strongest early signal, and on a new or small
 // server the only real one, so first login offers the two sources that take just a public name (the same
-// POST /api/me/taste connect as You > Taste sources). The file uploads (YouTube, Spotify) stay on the You page. The step is
+// POST /api/me/taste connect as You > Music you play elsewhere). The file uploads (YouTube, Spotify) stay on the You page. The step is
 // left out when the admin switched both sources off, and skipping it changes nothing.
 // 22 Dec 2026 (roadmap 75): ListenBrainz first, since it is free for every server; Last.fm only where the server can read it
 // (ready: Last.fm wants a Pro subscription on the server's key since 1 December 2026).
@@ -253,7 +253,7 @@ async function onbHistory() {
   $("#onbBody").innerHTML = `<h1>Bring your listening history</h1>
     <p class="muted">Optional. If you use ${srcs.map((s) => esc(s.name)).join(" or ")}, add your public user name and your mixes start from what you
     already play. No password is needed and nothing is posted there. You can add a YouTube or Spotify history file later on
-    the You page, under Taste sources.</p><ul class="plain" id="histList">${srcs.map(row).join("")}</ul>`;
+    the You page, under Music you play elsewhere.</p><ul class="plain" id="histList">${srcs.map(row).join("")}</ul>`;
   $$("#histList form").forEach((f) => f.onsubmit = async (e) => {
     e.preventDefault();
     const user = f.user.value.trim(); if (!user) return;

@@ -251,7 +251,7 @@ def _youtube_row(now=None):
 
 def _taste_row(now=None):
     """Taste sources a listener connected (Last.fm, ListenBrainz, MyAnimeList) whose read is over an hour late: the job that
-    reads them isn't running. One that is read and fails is not here; its card on You > Taste sources says why. None when
+    reads them isn't running. One that is read and fails is not here; its card on You > Music you play elsewhere says why. None when
     nothing is late."""
     from sonomill.core import users as _u
     from sonomill.listening import taste_sources

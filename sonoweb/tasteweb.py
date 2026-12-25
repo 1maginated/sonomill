@@ -1,14 +1,16 @@
-"""Taste sources on the listener page (15 Dec 2026, roadmap 42a and 42b; plan docs/designs/taste-connectors-42.md).
+"""Music you play elsewhere on the listener page (15 Dec 2026, roadmap 42a and 42b; plans docs/designs/taste-connectors-42.md and
+plays-elsewhere-83c.md).
 
-GET  /api/me/taste   what the You > Taste sources card shows: each source's state, counts and times, never the data.
+GET  /api/me/taste   what the You > Music you play elsewhere card shows: each source's state, counts and times, never the data.
 POST /api/me/taste   {"action": "connect", "source": "lastfm" | "listenbrainz" | "mal", "user": "<public name>"}
                      {"action": "update" | "disconnect", "source": "lastfm"}
                      {"action": "level", "level": "off" | "little" | "more"}
-POST /api/me/taste/youtube   {"rows": [{title, channel, count, last, music}, ...]}: 42b, the music lines the page took
-                     from the listener's Takeout watch-history.json in their browser (up to 1 MB; taste_sources.parse_youtube
-                     checks them again and keeps only artist, title, a count and a date).
-POST /api/me/taste/spotify   {"rows": [{artist, title, count, last}, ...]}: 42e (18 Dec), the songs the page counted from
-                     the listener's Spotify data download in their browser (up to 1.5 MB; taste_sources.parse_spotify).
+                     {"action": "stats", "on": true | false}: whether these plays count in their week and look back (83c)
+POST /api/me/taste/youtube, POST /api/me/taste/spotify
+                     {"songs": [...], "plays": [[time it began, song, seconds], ...]}: what the page took from the listener's own
+                     history file, in their browser (42b, 42e; with dates since 83c). A Spotify song is [artist, title], a YouTube
+                     one [title, channel, YouTube Music?]. taste_sources.py checks them again. {"rows": [...]}, counts without
+                     dates, is what a page opened before 83c still sends.
 
 The uid comes from the signed-in session only, so a listener reaches only their own taste folder (taste_sources.py).
 """
@@ -48,6 +50,8 @@ def post(handler, body, settings, api_error, log=None):
             TS.ask_update(uid, source, time.time())
         elif action == "disconnect":
             TS.disconnect(uid, source)
+        elif action == "stats":
+            TS.set_stats(uid, body.get("on") is True)
         elif action == "level":
             TS.set_level(uid, str(body.get("level") or ""))
         else:
@@ -84,7 +88,8 @@ def upload(handler, source, settings, api_error, log=None):
     except ValueError:
         raise api_error(400, unreadable)
     try:
-        d = importer(uid, (body or {}).get("rows") if isinstance(body, dict) else None, time.time(), settings.dash())
+        sent = body if isinstance(body, dict) else {}
+        d = importer(uid, sent if "plays" in sent else sent.get("rows"), time.time(), settings.dash())
     except TS.TasteError as e:
         raise api_error(e.code, e.msg)
     if log:

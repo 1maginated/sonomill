@@ -10,7 +10,7 @@ ListenBrainz is Navidrome's own job (the listener adds their ListenBrainz token 
 nothing here posts anything or keeps a token.
 
 What it does
-- A listener connects Last.fm on the listener page (You > Taste sources) by typing their Last.fm user name. Nothing is read
+- A listener connects Last.fm on the listener page (You > Music you play elsewhere) by typing their Last.fm user name. Nothing is read
   before that. Only their PUBLIC profile is read, with the server's own Last.fm key (Settings > Services and keys): top
   tracks of the last 6 months, loved tracks and the last 90 days of scrobbles. No password and no token is ever asked for
   or stored.
@@ -19,6 +19,9 @@ What it does
 - recommend.py asks signals() for a bonus per library song, capped by the listener's level: "little" lets the sources make
   up at most 10% of a song's score, "more" at most 20%, "off" none. discovery.py asks discovery_picks() for songs the
   listener plays elsewhere but doesn't have, for at most a quarter of their weekly trial songs, after their usual picks.
+- Dated plays (25 Dec 2026, roadmap 83c) from Spotify's and YouTube's files and from ListenBrainz are kept by elsewhere.py in the
+  same folder, plays-<source>.json. They also count in the listener's week on Home and in their look back, unless they switch
+  that off (set_stats()). ListenBrainz is read every six hours for them, the others when asked or once a week.
 - Scrobbles that are Sonomill's own plays (Navidrome scrobbling to Last.fm) are left out by signals(): same song within
   10 minutes of a play in Sonomill's log.
 
@@ -88,6 +91,11 @@ def _index_path(uid=None):
 DATA_FILES = {"lastfm": "lastfm.json", "listenbrainz": "listenbrainz.json", "youtube": "youtube.json", "mal": "mal.json", "spotify": "spotify.json"}     # fixed names: a request only picks one of these, never builds a path
 
 
+def _elsewhere():
+    from sonomill.listening import elsewhere          # the dated plays of Spotify, ListenBrainz and YouTube (roadmap 83c)
+    return elsewhere
+
+
 def data_path(uid, source):
     name = DATA_FILES.get(source)
     if not name:
@@ -107,13 +115,13 @@ def _read(p, default):
         return default
 
 
-def _write(p, data):
+def _write(p, data, indent=1):
     p = Path(p)
     p.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=str(p.parent), prefix=p.name + ".", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=1)
+            json.dump(data, f, ensure_ascii=False, indent=indent, separators=None if indent else (",", ":"))
         replace_retry(tmp, p)
     finally:
         if os.path.exists(tmp):
@@ -121,18 +129,18 @@ def _write(p, data):
 
 
 def load(uid=None):
-    """{"level": "off|little|more", "sources": {source: {"user", "connected_at", "updated_at", "read_at", "wanted_at",
+    """{"level": "off|little|more", "stats": whether the plays also count in their week and look back, "sources": {source: {"user", "connected_at", "updated_at", "read_at", "wanted_at",
     "matched", "error", "fails", "retry_at"}}}. updated_at is the last try, read_at the last one that worked, fails the
     tries in a row that didn't and retry_at the next one after those. Missing or unreadable means
     nothing is connected."""
     d = _read(_index_path(uid), {})
     level = d.get("level") if d.get("level") in LEVELS else DEFAULT_LEVEL
     src = {k: v for k, v in (d.get("sources") or {}).items() if k in SOURCES and isinstance(v, dict)}
-    return {"level": level, "sources": src}
+    return {"level": level, "stats": d.get("stats") is not False, "sources": src}
 
 
 def _save(uid, d):
-    _write(_index_path(uid), {"level": d["level"], "sources": d["sources"]})
+    _write(_index_path(uid), {"level": d["level"], "stats": d["stats"], "sources": d["sources"]})
 
 
 # ------------------------------------------------------------------------------------------------ admin switches
@@ -167,6 +175,7 @@ def connect(uid, source, name, now=None, cfg=None):
             data_path(uid, source).unlink()
         except FileNotFoundError:
             pass
+        _elsewhere().forget(uid, source)
         old = {}
     d["sources"][source] = {"user": name, "connected_at": old.get("connected_at") or now, "updated_at": old.get("updated_at"),
                             "read_at": _read_at(uid, source, old), "wanted_at": now, "matched": old.get("matched", 0), "error": ""}
@@ -185,6 +194,7 @@ def disconnect(uid, source):
         data_path(uid, source).unlink()
     except FileNotFoundError:
         pass
+    _elsewhere().forget(uid, source)
     return d
 
 
@@ -205,6 +215,14 @@ def set_level(uid, level):
         raise TasteError(400, "Pick Off, A little or More.")
     d = load(uid)
     d["level"] = level
+    _save(uid, d)
+    return d
+
+
+def set_stats(uid, on):
+    """Whether plays from elsewhere count in the listener's week and look back. How they steer the mixes is the level."""
+    d = load(uid)
+    d["stats"] = bool(on)
     _save(uid, d)
     return d
 
@@ -366,7 +384,10 @@ def fetch_lastfm(name, now, key, http=None):
 # on ListenBrainz (https://listenbrainz.readthedocs.io/en/latest/users/api/). Stats are not read: when Navidrome sends the
 # listener's Sonomill plays to ListenBrainz, totals can't tell those apart, while dated listens can (_ours), as for Last.fm.
 LB_API = "https://api.listenbrainz.org/1/"
-LB_PAGES, LB_PAGE = 10, 100                            # 1000 recent listens at most
+LB_PAGES, LB_PAGE = 10, 1000                           # listens in one read: 1000 to a page is ListenBrainz's own limit. Older
+                                                       # ones come with the next reads, so a long history never asks for much at once
+LB_OVERLAP_S = 2 * 86400                               # Spotify can hand its plays to ListenBrainz hours late
+LB_EVERY_S, LB_MORE_S = 6 * 3600, 3600                 # listens are read this often, and sooner while older ones are still to come
 LB_LOVED = 200
 LB_LIST_TRACKS = 100
 # the playlists ListenBrainz makes for a listener, by the "source_patch" in their JSPF extension (or their title)
@@ -413,32 +434,56 @@ def _lb_mbid(identifier):
     return m.group(1).lower() if m else None
 
 
-def fetch_listenbrainz(name, now, key=None, get=None):
-    """Loved songs, the last 90 days of listens and the newest Weekly Jams, Weekly Exploration and Daily Jams, reduced to
-    artist and title (and a date for listens). `key` is unused: public data needs none."""
-    q = urllib.parse.quote(name, safe="")
-    since = int(now - RECENT_DAYS * 86400)
-    recent, max_ts = [], None
-    for _ in range(LB_PAGES):
+def _lb_play(r):
+    """One listen as elsewhere.py keeps it, or None: (time, artist, title, seconds, place). A play that Navidrome sent there is Sonomill's own."""
+    meta = r.get("track_metadata") if isinstance(r.get("track_metadata"), dict) else {}
+    song, info = _lb_song(meta), meta.get("additional_info") if isinstance(meta.get("additional_info"), dict) else {}
+    if not song or str(info.get("submission_client") or "").lower() == "navidrome":
+        return None
+    try:
+        seconds = int(float(info.get("duration_ms") or 0) / 1000 or float(info.get("duration") or 0))
+    except (TypeError, ValueError, OverflowError):
+        seconds = 0
+    place = _elsewhere().place_of(info.get("music_service"), info.get("music_service_name"), info.get("origin_url"), info.get("spotify_id"))
+    return [int(r["listened_at"]), song["artist"], song["title"], seconds, place]
+
+
+def _lb_listens(q, name, first, get, pages, max_ts=None, sleep=time.sleep):
+    """Listens from max_ts (or now) back to `first`, at most `pages` pages. -> (plays, where to go on next time or None)."""
+    out = []
+    for n in range(pages):
+        if n:
+            sleep(1)                                   # ListenBrainz asks for no more than one call a second
         params = {"count": LB_PAGE}
         if max_ts:
-            params["max_ts"] = max_ts
+            params["max_ts"] = int(max_ts)
         status, d = _lb_get("user/%s/listens" % q, params, get)
+        if n and status == 429:
+            return out, max_ts                         # it is busy: what came is kept, the rest is asked for next time
         _lb_status(status, name)
-        rows = ((d or {}).get("payload") or {}).get("listens") or []
-        oldest = None
-        for r in rows:
-            try:
-                ts = int(r.get("listened_at"))
-            except (TypeError, ValueError):
-                continue
-            oldest = ts if oldest is None else min(oldest, ts)
-            song = _lb_song(r.get("track_metadata"))
-            if song and ts >= since:
-                recent.append(dict(song, uts=ts))
-        if len(rows) < LB_PAGE or oldest is None or oldest < since:
-            break
-        max_ts = oldest
+        listens = [r for r in ((d or {}).get("payload") or {}).get("listens") or [] if isinstance(r, dict)]
+        times = [int(r["listened_at"]) for r in listens if isinstance(r.get("listened_at"), (int, float))]
+        out += [p for p in (_lb_play(r) for r in listens if isinstance(r.get("listened_at"), (int, float)) and r["listened_at"] >= first) if p]
+        if not times or min(times) <= first or (max_ts and min(times) >= max_ts):
+            return out, None
+        max_ts = min(times)
+    return out, max_ts
+
+
+def fetch_listenbrainz(name, now, key=None, get=None, have=None, sleep=time.sleep):
+    """Listens (dated, for elsewhere.py), loved songs and the newest Weekly Jams, Weekly Exploration and Daily Jams, reduced to artist, title
+    and, for listens, time, length and service. have: {"newest": the last listen that is kept, "back": where older ones go on} from the
+    read before. `key` is unused: public data needs none."""
+    q = urllib.parse.quote(name, safe="")
+    have = have or {}
+    first, newest, back = _elsewhere().since(now), have.get("newest"), have.get("back")
+    plays, more = _lb_listens(q, name, max(first, newest - LB_OVERLAP_S) if newest else first, get, LB_PAGES, sleep=sleep)
+    if newest and back:                                # the new ones are in; go on where the last read of the old ones stopped
+        sleep(1)
+        older, more = _lb_listens(q, name, first, get, LB_PAGES, back, sleep)
+        plays += older
+    since = int(now - RECENT_DAYS * 86400)
+    recent = [{"artist": p[1], "title": p[2], "uts": p[0]} for p in plays if p[0] >= since]
     status, d = _lb_get("feedback/user/%s/get-feedback" % q, {"score": 1, "metadata": "true", "count": LB_LOVED}, get)
     _lb_status(status, name)
     loved = [s for s in (_lb_song((f or {}).get("track_metadata")) for f in (d or {}).get("feedback") or []) if s]
@@ -465,7 +510,8 @@ def fetch_listenbrainz(name, now, key=None, get=None):
                 picks.append({"artist": art[:200], "title": title_[:200], "list": kind})
                 n += 1
         lists.append({"kind": kind, "title": title, "date": date[:10], "songs": n})
-    return {"user": name, "fetched_at": now, "recent": recent, "loved": loved, "picks": picks, "lists": lists}
+    return {"user": name, "fetched_at": now, "recent": recent, "loved": loved, "picks": picks, "lists": lists,
+            "plays": plays, "back": more}
 
 
 def _lb_pick_why(r):
@@ -483,7 +529,8 @@ def _lb_pick_strength(r):
 # per video ({title, channel, count, last, music}); the full history never leaves their device. parse_youtube() checks and
 # reduces those lines again here, so the server never relies on the page: only artist, title, a count and a date are kept.
 YT_MAX_ROWS = 4000
-YT_MAX_BYTES = 1_000_000                               # what the upload route accepts (the page sends far less)
+MAX_SONGS, MAX_PLAYS = 60_000, 150_000                 # in one upload; years of heavy listening stay under both
+YT_MAX_BYTES = 8_000_000                               # what the upload route accepts (the page sends far less)
 _WATCHED = re.compile(r"^(?:Watched|Vu|A regardé|Visto|Has visto|Assistiu a|Angesehen:?|Bekeken|Guardato|Obejrzano)\s+", re.I)
 _VEVO = re.compile(r"VEVO$")
 _DASH = re.compile(r" [-\u2013\u2014] ")              # on whitespace already collapsed to single spaces (linear time)
@@ -491,6 +538,25 @@ _DASH = re.compile(r" [-\u2013\u2014] ")              # on whitespace already co
 
 def _one_space(s):
     return " ".join(str(s or "").split())
+
+
+def _music(artist, title):
+    """False for podcasts, trailers, gameplay and the like, by the same words as for browser listens."""
+    from sonomill.tags import songid
+    return songid.listen_kind({"artist": artist, "title": title})[0] == "music"
+
+
+def _dated(body, song):
+    """What the page made of a history file, {"songs": [[...]], "plays": [[time it began, song, seconds]]} -> [(time, artist, title,
+    seconds)]. song() turns one entry of "songs" into (artist, title), or None when it isn't a song."""
+    songs, plays = body.get("songs"), body.get("plays")
+    if not isinstance(songs, list) or not isinstance(plays, list) or len(songs) > MAX_SONGS or len(plays) > MAX_PLAYS:
+        raise TasteError(400, "That file couldn't be read.")
+    named, out = [song(x) if isinstance(x, list) else None for x in songs], []
+    for p in plays:
+        if isinstance(p, list) and len(p) == 3 and isinstance(p[1], int) and 0 <= p[1] < len(named) and named[p[1]]:
+            out.append((p[0], named[p[1]][0], named[p[1]][1], p[2]))
+    return out
 
 
 def _yt_song(title, channel, music):
@@ -542,10 +608,17 @@ def parse_youtube(rows, now):
 
 
 def import_youtube(uid, rows, now=None, cfg=None):
-    """Connect (or refresh) the YouTube source from an upload. Replaces what an earlier upload kept."""
+    """Connect the YouTube source from an upload, or add a newer file's plays to it. rows as a list is what a page from before
+    roadmap 83c sends: counts without dates, which replace what an earlier upload kept."""
     if not allowed("youtube", cfg):
         raise TasteError(403, "%s is switched off on this server." % NAMES["youtube"])
     now = now or time.time()
+    if isinstance(rows, dict):
+        def song(x):
+            got = _yt_song(x[0], x[1], bool(x[2])) if len(x) == 3 else None
+            return got if got and _music(*got) else None
+        return _keep_plays(uid, "youtube", _dated(rows, song), now, "No music was found in that file. Pick watch-history.json from "
+                           "a Takeout export of \"YouTube and YouTube Music\" history, in JSON format.")
     data = parse_youtube(rows, now)
     if not data["songs"]:
         raise TasteError(400, "No music from the last 90 days was found in that file. Pick watch-history.json from a "
@@ -563,7 +636,7 @@ def import_youtube(uid, rows, now=None, cfg=None):
 # else stay on their device. parse_spotify() checks and reduces the lines again here.
 SP_KEEP_DAYS = 365          # Spotify's own "Account data" covers a year, and the download takes days to arrive
 SP_MAX_ROWS = 6000
-SP_MAX_BYTES = 1_500_000
+SP_MAX_BYTES = 8_000_000
 
 
 def parse_spotify(rows, now):
@@ -592,10 +665,14 @@ def parse_spotify(rows, now):
 
 
 def import_spotify(uid, rows, now=None, cfg=None):
-    """Connect (or refresh) the Spotify source from an upload. Replaces what an earlier upload kept."""
+    """Connect the Spotify source from an upload, or add newer files' plays to it. rows as a list: as for import_youtube()."""
     if not allowed("spotify", cfg):
         raise TasteError(403, "%s is switched off on this server." % NAMES["spotify"])
     now = now or time.time()
+    if isinstance(rows, dict):
+        plays = _dated(rows, lambda x: x if len(x) == 2 else None)
+        return _keep_plays(uid, "spotify", plays, now, "No songs were found in those files. Pick the StreamingHistory_music or "
+                           "Streaming_History_Audio files from your Spotify data download.")
     data = parse_spotify(rows, now)
     if not data["songs"]:
         raise TasteError(400, "No songs from the last year were found in those files. Pick the StreamingHistory_music or "
@@ -606,10 +683,25 @@ def import_spotify(uid, rows, now=None, cfg=None):
 def _keep_upload(uid, source, data, now):
     data["fetched_at"] = now
     _write(data_path(uid, source), data)
+    return _uploaded(uid, source, len(data["songs"]), now)
+
+
+def _keep_plays(uid, source, plays, now, nothing):
+    """An upload with dates goes to the plays from elsewhere, on top of what is there."""
+    E = _elsewhere()
+    plays = E.clean([(t, a, n, sec, source) for t, a, n, sec in plays], now)
+    if not plays:
+        raise TasteError(400, nothing)
+    E.add(uid, source, plays, now)
+    data_path(uid, source).unlink(missing_ok=True)      # the counts an older version kept: these plays are in them
+    return _uploaded(uid, source, len(E.read(uid, source)["songs"]), now)
+
+
+def _uploaded(uid, source, songs, now):
     d = load(uid)
     old = d["sources"].get(source) or {}
     d["sources"][source] = {"user": "", "connected_at": old.get("connected_at") or now, "updated_at": now,
-                            "wanted_at": None, "matched": len(data["songs"]), "error": ""}
+                            "wanted_at": None, "matched": songs, "error": ""}
     _save(uid, d)
     return d
 
@@ -806,6 +898,25 @@ def _ours(row, played):
     return bool(times) and any(abs(row["uts"] - t) <= SAME_PLAY_S for t in times)
 
 
+def _songs(uid, source, now=None):
+    """[{artist, title, count, last}] of an uploaded history: its last year (YouTube: 90 days), or the counts an older version kept."""
+    days = RECENT_DAYS if source == "youtube" else SP_KEEP_DAYS
+    got = _elsewhere().counts(uid, source, (now or time.time()) - days * 86400)
+    return _read(data_path(uid, source), {}).get("songs") or [] if got is None else got
+
+
+def _recent(uid, source, data, now=None):
+    """[{artist, title, uts, place?}]: the dated plays of the last 90 days of a source read by name."""
+    got = _elsewhere().recent(uid, source, (now or time.time()) - RECENT_DAYS * 86400)
+    return data.get("recent") or [] if got is None else got
+
+
+def _on(row, name):
+    """The service a play was on: ListenBrainz passes on what was played on Spotify, YouTube and others."""
+    places = _elsewhere().PLACES
+    return name if row.get("place") in (None, "other") else places[row["place"]]
+
+
 def taste_counts(uid, songs=None, sonomill_plays=None):
     """({(artist, title): (strength 0..1, reason)}, {artist: (strength 0..1, reason)}) from every connected source."""
     d = load(uid)
@@ -848,29 +959,28 @@ def taste_counts(uid, songs=None, sonomill_plays=None):
             put(tracks, (norm_artist(r["artist"]), norm(r["title"])), 1.0, "you loved this on ListenBrainz")
         for r in data.get("picks") or []:
             put(tracks, (norm_artist(r["artist"]), norm(r["title"])), _lb_pick_strength(r), _lb_pick_why(r))
-        counts, acounts = {}, {}
-        for r in data.get("recent") or []:
+        counts, acounts, where = {}, {}, {}
+        for r in _recent(uid, "listenbrainz", data):
             if _ours(r, played):
                 continue
             k = (norm_artist(r["artist"]), norm(r["title"]))
             counts[k] = counts.get(k, 0) + 1
             acounts[k[0]] = acounts.get(k[0], 0) + 1
+            where[k] = _on(r, "ListenBrainz")
         for k, n in counts.items():
-            put(tracks, k, min(0.8, 0.3 + 0.1 * n), "you play this on ListenBrainz")
+            put(tracks, k, min(0.8, 0.3 + 0.1 * n), "you play this on %s" % where[k])
         artist_strengths(acounts, "on ListenBrainz")
     if "youtube" in d["sources"] and allowed("youtube"):
-        data = _read(data_path(uid, "youtube"), {})
         acounts = {}
-        for r in data.get("songs") or []:
+        for r in _songs(uid, "youtube"):
             k = (norm_artist(r["artist"]), norm(r["title"]))
             n = int(r.get("count") or 1)
             put(tracks, k, min(0.8, 0.3 + 0.1 * n), "you watch this on YouTube")
             acounts[k[0]] = acounts.get(k[0], 0) + n
         artist_strengths(acounts, "on YouTube")
     if "spotify" in d["sources"] and allowed("spotify"):
-        data = _read(data_path(uid, "spotify"), {})
         acounts = {}
-        for r in data.get("songs") or []:
+        for r in _songs(uid, "spotify"):
             k = (norm_artist(r["artist"]), norm(r["title"]))
             n = int(r.get("count") or 1)
             put(tracks, k, min(0.8, 0.3 + 0.05 * n), "you play this on Spotify")
@@ -929,16 +1039,17 @@ def discovery_picks(uid, known, limit):
         data = _read(data_path(uid, "listenbrainz"), {})
         rows += [(r, 1.0, "loved on ListenBrainz", "listenbrainz") for r in data.get("loved") or []]
         rows += [(r, _lb_pick_strength(r) + 0.15, _lb_pick_why(r), "listenbrainz") for r in data.get("picks") or []]
+        # three plays or more, as for Spotify's own file below
+        rows += [(r, min(0.85, 0.4 + 0.05 * r["count"]), "played %d times on %s" % (r["count"], _on(r, "ListenBrainz")), "listenbrainz")
+                 for r in _elsewhere().counts(uid, "listenbrainz", time.time() - SP_KEEP_DAYS * 86400) or [] if r["count"] >= 3]
     if "youtube" in d["sources"] and allowed("youtube"):
-        data = _read(data_path(uid, "youtube"), {})
         # only songs watched at least twice: one view is often an autoplay or a link someone sent
         rows += [(r, min(0.85, 0.4 + 0.1 * int(r.get("count") or 1)), "watched %d times on YouTube" % int(r.get("count") or 1),
-                  "youtube") for r in data.get("songs") or [] if int(r.get("count") or 1) >= 2]
+                  "youtube") for r in _songs(uid, "youtube") if int(r.get("count") or 1) >= 2]
     if "spotify" in d["sources"] and allowed("spotify"):
-        data = _read(data_path(uid, "spotify"), {})
         # three plays or more: a year of history holds plenty of songs that played once on someone else's playlist
         rows += [(r, min(0.85, 0.4 + 0.05 * int(r.get("count") or 1)), "played %d times on Spotify" % int(r.get("count") or 1),
-                  "spotify") for r in data.get("songs") or [] if int(r.get("count") or 1) >= 3]
+                  "spotify") for r in _songs(uid, "spotify") if int(r.get("count") or 1) >= 3]
     if "mal" in d["sources"] and allowed("mal"):
         rows += [(r, _theme_strength(r) - 0.1, _theme_why(r), "mal")
                  for r in _read(data_path(uid, "mal"), {}).get("themes") or []]
@@ -969,12 +1080,12 @@ def heard_songs(uid, before=None):
     for src in ("lastfm", "listenbrainz"):
         if src in d["sources"] and allowed(src):
             data = _read(data_path(uid, src), {})
-            add(data.get("recent"), "uts")
+            add(_recent(uid, src, data), "uts")
             add(data.get("loved"), None)
             add(data.get("top"), None)
     for src in ("youtube", "spotify"):
         if src in d["sources"] and allowed(src):
-            add(_read(data_path(uid, src), {}).get("songs"), "last")
+            add(_songs(uid, src), "last")
     return out
 
 
@@ -983,13 +1094,15 @@ def discovery_limit(weekly_cap):
 
 
 # ------------------------------------------------------------------------------------------------ updates
-def _due_at(entry):
+def _due_at(entry, source="lastfm"):
     """When the next read of a source connected by name is due (epoch seconds; 0 = it has waited from the start)."""
     asked, tried = entry.get("wanted_at") or 0, entry.get("updated_at") or 0
     if not tried or asked > tried:
         return asked or entry.get("connected_at") or 0
     if entry.get("error"):
         return entry.get("retry_at") or tried + RETRY_S[0]
+    if source == "listenbrainz":
+        return tried + (LB_MORE_S if entry.get("more") else LB_EVERY_S)
     return tried + WEEK_S
 
 
@@ -1015,7 +1128,7 @@ def _why(name, e):
 def due(entry, now, source="lastfm"):
     if not entry or KIND.get(source) != "name":        # an uploaded file is only replaced by a new upload
         return False
-    return not entry.get("updated_at") or now >= _due_at(entry)
+    return not entry.get("updated_at") or now >= _due_at(entry, source)
 
 
 def _read_at(uid, source, entry):
@@ -1034,9 +1147,15 @@ def waiting(uid, now=None, cfg=None):
     now = now or time.time()
     out = {}
     for source, s in load(uid)["sources"].items():
-        if KIND[source] == "name" and allowed(source, cfg) and now - _due_at(s) > LATE_S:
-            out[source] = _due_at(s)
+        if KIND[source] == "name" and allowed(source, cfg) and now - _due_at(s, source) > LATE_S:
+            out[source] = _due_at(s, source)
     return out
+
+
+def _have(uid):
+    """What is kept of ListenBrainz's listens, for the next read to go on from."""
+    d = _elsewhere().read(uid, "listenbrainz")
+    return {"newest": d["plays"][-1][0] if d["plays"] else None, "back": d.get("back")}
 
 
 def update(uid, source, now=None, fetch=None, key=None):
@@ -1051,13 +1170,20 @@ def update(uid, source, now=None, fetch=None, key=None):
     s["read_at"] = _read_at(uid, source, s)
     own_key = source == "lastfm" and key is None            # the server's key, not one a caller brought
     try:
-        fetch = fetch or {"mal": fetch_mal, "listenbrainz": fetch_listenbrainz}.get(source, fetch_lastfm)
+        fetch = fetch or {"mal": fetch_mal, "listenbrainz": lambda *a: fetch_listenbrainz(*a, have=_have(uid))}.get(source, fetch_lastfm)
         if key is None:
             key = {"mal": _mal_key, "listenbrainz": lambda: ""}.get(source, _lfm_key)()
         data = fetch(s["user"], now, key)
+        still = load(uid)["sources"].get(source) or {}      # a read takes a while: removed or renamed meanwhile, nothing of it is kept
+        if still.get("user") != s["user"]:
+            return None
+        if "plays" in data:                             # dated plays have a file of their own, which only grows
+            _elsewhere().add(uid, source, data.pop("plays"), now, data.get("back"))
+            s["more"] = data.pop("back", None) is not None
+            data.pop("recent", None)
         _write(data_path(uid, source), data)
         n = len(data.get("themes", [])) if source == "mal" else \
-            len(data.get("top", [])) + len(data.get("loved", [])) + len(data.get("recent", [])) + len(data.get("picks", []))
+            len(data.get("top", [])) + len(data.get("loved", [])) + len(_recent(uid, source, data, now)) + len(data.get("picks", []))
         s.update(updated_at=now, read_at=now, error="", matched=n, fails=0, retry_at=None)
         if own_key:
             _note_key(True, "Last.fm answered when a listener's profile was read.")
@@ -1069,7 +1195,7 @@ def update(uid, source, now=None, fetch=None, key=None):
         _failed(s, now, _why(NAMES[source], e))
     d = dict(load(uid))                                     # the listener may have changed something meanwhile
     if source in d["sources"] and d["sources"][source].get("user") == s["user"]:
-        d["sources"][source].update({k: s.get(k) for k in ("updated_at", "read_at", "error", "matched", "fails", "retry_at")})
+        d["sources"][source].update({k: s.get(k) for k in ("updated_at", "read_at", "error", "matched", "fails", "retry_at", "more")})
         _save(uid, d)
     return s
 
@@ -1080,7 +1206,7 @@ def update_due(now=None, uids=None):
     for uid in uids if uids is not None else [u["uid"] for u in _users.all()]:
         for source, entry in load(uid)["sources"].items():
             if due(entry, now, source) and allowed(source):
-                r = update(uid, source, now)
+                r = update(uid, source, now) or {"error": "removed while it was read"}
                 done += 1
                 print("%s %s: %s" % (uid, source, r.get("error") or "ok, %d rows" % r.get("matched", 0)))
     return done
@@ -1089,8 +1215,8 @@ def update_due(now=None, uids=None):
 def song_count(uid, source):
     """Different songs in what was read from a source: a song played 40 times is one, and one that is also a pick too."""
     data = _read(data_path(uid, source), {})
-    return len({(norm_artist(r.get("artist")), norm(r.get("title")))
-                for part in ("recent", "top", "loved", "picks", "themes") for r in data.get(part) or []})
+    rows = [r for part in ("top", "loved", "picks", "themes") for r in data.get(part) or []] + _recent(uid, source, data)
+    return len({(norm_artist(r.get("artist")), norm(r.get("title"))) for r in rows})
 
 
 def view(uid, cfg=None, now=None):
@@ -1105,12 +1231,12 @@ def view(uid, cfg=None, now=None):
                      "ready": source != "lastfm" or lastfm_ready(),
                      "user": (s or {}).get("user", ""), "updated_at": (s or {}).get("updated_at"),
                      "read_at": _read_at(uid, source, s) if s else None, "late_since": late.get(source),
-                     "next_at": _due_at(s) if s and KIND[source] == "name" else None,
+                     "next_at": _due_at(s, source) if s and KIND[source] == "name" else None,
                      "pending": bool(s and (s.get("wanted_at") or 0) > (s.get("updated_at") or 0)),
                      "matched": (song_count(uid, source) if KIND[source] == "name" else s.get("matched", 0)) if s else 0,
-                     "error": (s or {}).get("error", "")})
+                     "error": (s or {}).get("error", ""), "plays": _elsewhere().about(uid, source, now) if s else None})
     from sonomill.core import sounddata        # 23 Dec 2026: without it only Discovery uses these sources (recommend.py needs it)
-    return {"level": d["level"], "levels": [{"id": k, "share": v} for k, v in LEVELS.items()], "sources": rows,
+    return {"stats": d.get("stats", True), "level": d["level"], "levels": [{"id": k, "share": v} for k, v in LEVELS.items()], "sources": rows,
             "steers_mixes": sounddata.have()}
 
 

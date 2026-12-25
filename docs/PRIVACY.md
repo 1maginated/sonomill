@@ -82,42 +82,40 @@ Under You > Your music apps a listener can send their own plays to **ListenBrain
 connect them. Navidrome sends the plays, not Sonomill: the artist, title, album and time of each song they play from then on.
 Navidrome keeps the ListenBrainz token or the Last.fm permission until they press Disconnect; Sonomill keeps neither.
 
-### Taste sources (since 15 Dec 2026)
+### Music you play elsewhere (since 15 Dec 2026; "Taste sources" until 25 Dec)
 
-A listener can connect taste sources under You > Taste sources, and Sonomill leans their mixes toward what they play
-there. Each is off until that listener connects it, and the owner can switch each off for everyone in the Admin tab under
+A listener can add what they play outside Sonomill under You > Music you play elsewhere. Sonomill leans their mixes toward it, and
+since 25 Dec 2026 plays with a date also count in their week on Home and in their look back, unless they switch that off. Each is off until that listener connects it, and the owner can switch each off for everyone in the Admin tab under
 Settings > People > What people can do (`listener_dashboard.taste_lastfm`, `listener_dashboard.taste_youtube`, `listener_dashboard.taste_mal`,
 `listener_dashboard.taste_spotify`, `listener_dashboard.taste_listenbrainz`).
 
 - **Last.fm**: only public data is read, by the user name the listener typed: their top songs of the last six months,
   their loved songs and the last 90 days of scrobbles. No Last.fm password or sign-in is asked for or kept.
 - **ListenBrainz** (since 19 Dec 2026): only public data is read, by the user name the listener typed: their loved
-  songs, the last 90 days of listens, and the songs in the newest Weekly Jams, Weekly Exploration and Daily Jams that
+  songs, their listens (song, artist, length, when, and on which service), and the songs in the newest Weekly Jams, Weekly Exploration and Daily Jams that
   ListenBrainz made for them. No ListenBrainz token is asked for or kept, and nothing is posted to ListenBrainz. A
   listener who wants their plays on ListenBrainz connects it under You > Your music apps; Navidrome keeps the token and sends the plays.
-- **YouTube history** (a Google Takeout export): the listener chooses `watch-history.json` on the listener page. Their
-  browser reads the file and sends only the lines that look like music from the last 90 days (video title, channel, how
-  often, when last). Searches, ads, other videos and anything older stay on their device. The server checks those lines
-  again and keeps songs only. Nothing is sent to Google; a newer upload replaces the last one.
+- **YouTube history** (a Google Takeout export): the listener chooses the .zip or `watch-history.json` on the listener page. Their
+  browser reads the file and sends only the lines that look like music (video title, channel and when). Searches, ads and other videos stay
+  on their device. The server checks those lines again and keeps songs only. Nothing is sent to Google.
 - **Playlists from a file** (since 23 Dec 2026; Spotify's own data download, or a CSV): the listener's browser reads the file and
   sends only the artist, title, album and length of the songs in the playlists they tick. Followers, collaborators, dates and
   the rest stay on their device. The names are kept on your server until the playlist is removed, which deletes them at once.
   Nothing is sent to Spotify; YouTube Music sees "artist song" for each song, to find it there. Admins can switch this off
   (`listener_dashboard.playlist_files`).
 - **Spotify history** (since 18 Dec 2026; Spotify's own data download, "Account data" or "Extended streaming
-  history"): the listener chooses the StreamingHistory files on the listener page. Their browser reads them and sends
-  only artist, song title, how many times it played for 30 seconds or more, and when last, for songs of the last year.
-  IP addresses, devices, countries, podcasts and audiobooks stay on their device. The server checks those lines again.
-  Nothing is sent to Spotify; a newer upload replaces the last one.
+  history"): the listener chooses the .zip or the StreamingHistory files on the listener page. Their browser reads them and sends only artist,
+  song title, when each play of 30 seconds or more began and how long it played. IP addresses, devices, countries, podcasts, audiobooks and
+  private sessions stay on their device. The server checks those lines again. Nothing is sent to Spotify.
 - **MyAnimeList**: only the public anime list is read, by the user name the listener typed (no MyAnimeList password or
   sign-in). Shows they are watching or scored 8 or more are looked up on AnimeThemes; Sonomill keeps only those shows'
   openings and endings (artist, title, show name, opening or ending, watching or the score). The rest of the list is not kept.
-- What is kept is reduced to artist, title, play or watch counts and dates, in that listener's own state folder
-  (`digest/users/<uid>/taste/`, the owner's in `digest/taste/`). It is never shown to another listener; the listener
-  page shows only counts and times.
+- What is kept is reduced to artist, title, length, counts and dates (this year and the two before it), in that listener's own state folder
+  (`digest/users/<uid>/taste/`, the owner's in `digest/taste/`). It is never shown to another listener or on the admin's pages. The
+  listener page shows them counts and times, and the songs in their own look back.
 - Together the sources can move a song's score by at most 10% ("A little", the default) or 20% ("More"), or not at all
   ("Off"), and they may add a few new songs to Discovery, at most a quarter of that listener's weekly trial songs.
-- **Disconnect and delete** removes everything kept from that source for that listener right away. When a listener is
+- **Remove and delete** removes everything kept from that source for that listener right away. When a listener is
   removed with `users-admin.py remove`, their taste folder is listed with what is left behind;
   `python taste_sources.py forget --uid <uid>` deletes it. It is in the nightly backup like the rest of `digest/`, and
   older backups age out with the usual keep count.
@@ -133,6 +131,7 @@ Navidrome has the same plays, but forgets those of a song that is deleted.
 - Anyone who can open the server's files, such as the server's owner, can read the file.
 - A listener who unticks every kind under You > Preferences > Look back at has no look back, and no new plays are kept for it.
   The owner can switch it off for everyone (`listener_dashboard.lookback`). What was kept stays until the file is deleted by hand.
+- What they play elsewhere (above) is put in when they open it and isn't kept in this file.
 
 ## The website
 

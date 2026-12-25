@@ -1,99 +1,144 @@
-// taste.js - the Taste sources card on the You page (15 Dec 2026, roadmap 42a to 42c; plan docs/designs/taste-connectors-42.md).
-// GET/POST /api/me/taste (sonoweb/tasteweb.py). A listener connects their public Last.fm name; Sonomill reads their top,
-// loved and recent songs once a week (or on "Update now") and lets them nudge mixes a little or more. The page only ever
-// gets counts and times, never the songs read. No inline styles (CSP style-src 'self').
-// 42b: YouTube history. The listener picks watch-history.json from a Google Takeout export; this page reads it in the
-// browser and sends only lines that can be music from the last 90 days, counted per video (POST /api/me/taste/youtube).
-// The rest of their history (searches, other videos, anything older) never leaves their device.
-// 42e (18 Dec): Spotify history. The listener picks the StreamingHistory files from Spotify's data download (either the
-// "Account data" or the "Extended streaming history" one, several at once); this page counts plays of 30 seconds or more
-// per song for the last year and sends only {artist, title, count, last} (POST /api/me/taste/spotify). IP addresses,
-// devices, podcasts and everything else in those files never leave their device.
+// taste.js - "Music you play elsewhere" on the You page (roadmap 42a to 42e, December 2026; with dates since 83c, 25 Dec 2026;
+// plans docs/designs/taste-connectors-42.md and plays-elsewhere-83c.md). GET/POST /api/me/taste (sonoweb/tasteweb.py).
+// A listener adds what they play on Spotify, YouTube and elsewhere, by themselves and only for themselves. It counts in their week
+// on Home, their look back, their mixes and what Discovery finds. This page only ever gets counts and times, never the songs.
+// Two ways: a public user name that Sonomill reads now and then (ListenBrainz, Last.fm, MyAnimeList), or the file of their own
+// history that Spotify or Google gives them. A file is read here, in the browser, the .zip as it came or the .json files from it:
+// only songs, when each play began and how long it played are sent (POST /api/me/taste/spotify and /youtube). IP addresses, devices,
+// countries, private sessions, podcasts, searches and other videos never leave their device. No inline styles (CSP style-src 'self').
 "use strict";
 (function () {
   const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const say = (m) => (typeof toast === "function" ? toast(m) : null);
   const url = () => (typeof U === "function" ? U("/api/me/taste") : "api/me/taste");
   const LEVEL = { off: "Off", little: "A little", more: "More" };
+  // what the card calls a source: Spotify is two of them, and most people have never heard of ListenBrainz
+  const TITLE = { spotify: "Spotify: what you played before", listenbrainz: "Spotify from now on, and other apps", youtube: "YouTube: what you played before" };
+  const name = (s) => TITLE[s.id] || s.name;
   const WHAT = {
-    lastfm: "Your public Last.fm profile: your top songs of the last six months, your loved songs and the last 90 days of scrobbles. Nothing is posted to Last.fm and no password is needed.",
-    listenbrainz: "Your public ListenBrainz profile: your loved songs, the last 90 days of listens and the songs in the newest Weekly Jams, Weekly Exploration and Daily Jams it made for you. Nothing is posted to ListenBrainz and no token is needed.",
-    mal: "Your public MyAnimeList anime list: shows you're watching or scored 8 or more. Sonomill looks up their openings and endings on AnimeThemes; nothing else from your list is kept.",
-    youtube: "Music you watched on YouTube and YouTube Music in the last 90 days, from your Google Takeout file. Your browser picks out the songs; searches and other videos stay on your device.",
-    spotify: "Songs you played on Spotify in the last year, from Spotify's own download of your data. Your browser counts the plays; IP addresses, devices and podcasts stay on your device.",
+    lastfm: "Your public Last.fm profile, read once a week: your top songs of the last six months, your loved songs and the last 90 days. Nothing is posted there and no password is needed.",
+    listenbrainz: "Through ListenBrainz, a free site that keeps a list of what you play. Link your Spotify to it once, and new plays arrive here a few times a day. Other apps that report to ListenBrainz count too.",
+    mal: "Your public MyAnimeList, read once a week: shows you're watching or scored 8 or more. Sonomill looks up their openings and endings on AnimeThemes; nothing else from your list is kept.",
+    youtube: "Music you played on YouTube and YouTube Music, from the file Google gives you. Good for the phone app, which nothing else can hear.",
+    spotify: "Spotify gives you your own history as a file: the last year, or everything. Add it once.",
   };
-  const HOWTO_YT = `At takeout.google.com, pick only "YouTube and YouTube Music", set its format to JSON and include history. Unzip the export and choose watch-history.json from the history folder.`;
-  const HOWTO_SP = `In Spotify, open your account page, then Privacy, and ask for "Account data" (about five days) or "Extended streaming history" (up to 30). Unzip what Spotify emails you and choose every StreamingHistory_music or Streaming_History_Audio file.`;
-  const HOWTO = HOWTO_YT;
+  const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
+  const SERVICES = "https://listenbrainz.org/settings/music-services/details/";
+  const STEPS = {
+    spotify: [`Open ${link("https://www.spotify.com/account/privacy/", "Spotify's privacy page")} and ask for your data. "Account data" is the last year and takes about five days. "Extended streaming history" is everything and can take 30.`,
+      "Spotify emails you when it's ready. Download the .zip.", "Choose that .zip here."],
+    listenbrainz: [`${link("https://listenbrainz.org/", "Make a free ListenBrainz account")} and add your email there. It needs one before it links Spotify.`,
+      `Open ${link(SERVICES, "Music services")} on ListenBrainz. Under Spotify, press <b>Record listening history</b> and say yes to Spotify.`,
+      "Type your ListenBrainz name here and press Connect."],
+    youtube: [`Open ${link("https://takeout.google.com/", "Google Takeout")}, press <b>Deselect all</b>, then tick only <b>YouTube and YouTube Music</b>.`,
+      "Press <b>All YouTube data included</b> and keep only <b>history</b>. With the button beside it, set history to <b>JSON</b>.",
+      "Press <b>Next step</b> and <b>Create export</b>. Google emails you when the .zip is ready, often within the hour. Choose it here."],
+  };
+  const NOTE = {
+    listenbrainz: "What you play is public on ListenBrainz: anyone can look up your name there. Here, only you see it. Every six months Spotify ends the link. ListenBrainz emails you a month and a week before, and this card tells you if plays stop.",
+    spotify: "Your browser reads the file. Only songs, times and lengths are sent. IP addresses, devices, podcasts and private sessions stay on your device.",
+    youtube: "Your browser reads the file and picks out the music. Searches and other videos stay on your device.",
+  };
+  const PICK = {
+    spotify: { button: "Choose the .zip from Spotify", more: "Add a newer file", files: /(?:^|\/)(?:StreamingHistory(?:_music)?_?\d*|Streaming_History_Audio[^/]*)\.json$/i,
+      wrong: "That isn't Spotify's download. Choose the .zip Spotify gave you, or the StreamingHistory .json files from it." },
+    youtube: { button: "Choose the .zip from Google", more: "Add a newer file", files: /(?:^|\/)watch-history\.json$/i,
+      wrong: "There's no watch-history.json in that. Ask Takeout for your YouTube history again and set its format to JSON." },
+  };
   // 42d (19 Dec 2026): sending plays to ListenBrainz is Navidrome's own feature, so Sonomill keeps no ListenBrainz token
   const SEND = { listenbrainz: "To send your plays to ListenBrainz too, use Your music apps, further down this page." };
   const MAXLEN = { mal: 16, listenbrainz: 64 };
-  const PICK = { youtube: ["Choose watch-history.json", HOWTO_YT, false], spotify: ["Choose your StreamingHistory files", HOWTO_SP, true] };
-  const DAY = 86400, KEEP_DAYS = 90, MAX_ROWS = 4000, SP_KEEP_DAYS = 365, SP_MAX_ROWS = 6000, SP_MIN_MS = 30000;
+  const MIN_S = 30, MAX_PLAYS = 150000, MAX_MB = 400;
   const MUSICY = /\s-\s*Topic$|VEVO$/i;
+  const text = (v) => String(v ?? "").slice(0, 300);
 
-  // watch-history.json -> [{title, channel, count, last, music}], music-looking lines of the last 90 days only
-  function reduce(list) {
-    if (!Array.isArray(list)) throw new Error("That isn't watch-history.json. " + HOWTO);
-    const since = Date.now() / 1000 - KEEP_DAYS * DAY, rows = new Map();
-    for (const e of list) {
-      if (!e || typeof e !== "object" || e.details) continue;               // "details" marks ads
-      const t = Date.parse(e.time) / 1000;
-      const ch = (Array.isArray(e.subtitles) && e.subtitles[0] && e.subtitles[0].name) || "";
-      const title = String(e.title || "");
-      if (!(t >= since) || !ch || !title) continue;
-      const music = e.header === "YouTube Music";
-      if (!music && !MUSICY.test(ch) && !/\s[-\u2013\u2014]\s/.test(title)) continue;
-      const k = title + "\u0000" + ch;
-      const r = rows.get(k) || { title: title.slice(0, 300), channel: String(ch).slice(0, 200), count: 0, last: 0, music };
-      r.count += 1; r.last = Math.max(r.last, Math.round(t)); r.music = r.music || music;
-      rows.set(k, r);
+  // plays [[time it began, seconds, song...]] -> {songs: [song], plays: [[time, which song, seconds]]}, the newest MAX_PLAYS, oldest first
+  function pack(rows) {
+    rows.sort((a, b) => a[0] - b[0]);
+    const songs = [], at = new Map(), plays = [];
+    for (const [t, sec, ...song] of rows.slice(-MAX_PLAYS)) {
+      const k = JSON.stringify(song);
+      if (!at.has(k)) { at.set(k, songs.length); songs.push(song); }
+      plays.push([t, at.get(k), sec]);
     }
-    return [...rows.values()].sort((a, b) => b.count - a.count || b.last - a.last).slice(0, MAX_ROWS);
+    return { songs, plays };
   }
 
-  // Spotify's StreamingHistory files -> [{artist, title, count, last}]: plays of 30 s or more, songs of the last year only.
-  // Account data lines: {endTime "2026-03-01 12:34", artistName, trackName, msPlayed}. Extended lines: {ts, ms_played,
-  // master_metadata_album_artist_name, master_metadata_track_name, ...}; podcasts have no track name and are skipped.
+  // watch-history.json -> music-looking lines, as {songs: [[title, channel, from YouTube Music]], plays}. The file has no lengths, but
+  // it has everything that was opened: something else within 30 seconds means this one was skipped.
+  function reduce(list) {
+    if (!Array.isArray(list)) throw new Error(PICK.youtube.wrong);
+    const all = list.filter((e) => e && typeof e === "object" && !e.details).map((e) => [Math.round(Date.parse(e.time) / 1000), e])   // "details" marks ads
+      .filter(([t]) => t > 0).sort((a, b) => a[0] - b[0]), rows = [];
+    all.forEach(([t, e], i) => {
+      const ch = text(Array.isArray(e.subtitles) && e.subtitles[0] && e.subtitles[0].name), title = text(e.title);
+      if (!ch || !title || (i + 1 < all.length && all[i + 1][0] - t < MIN_S)) return;
+      const music = e.header === "YouTube Music";
+      if (music || MUSICY.test(ch) || /\s[-\u2013\u2014]\s/.test(title)) rows.push([t, 0, title, ch, music]);
+    });
+    return pack(rows);
+  }
+
+  // Spotify's files -> {songs: [[artist, title]], plays}: plays of 30 seconds or more, songs only. Account data lines: {endTime
+  // "2026-03-01 12:34", artistName, trackName, msPlayed}. Extended lines: {ts, ms_played, master_metadata_album_artist_name,
+  // master_metadata_track_name, incognito_mode, ...}; podcasts have no track name. Both say when a play ended, in UTC.
   function reduceSpotify(lists) {
-    const since = Date.now() / 1000 - SP_KEEP_DAYS * DAY, rows = new Map();
+    const rows = [];
     let any = false;
-    for (const list of lists) {
-      if (!Array.isArray(list)) continue;
-      for (const e of list) {
-        if (!e || typeof e !== "object") continue;
-        const artist = e.master_metadata_album_artist_name ?? e.artistName;
-        const title = e.master_metadata_track_name ?? e.trackName;
-        const ms = Number(e.ms_played ?? e.msPlayed);
-        const when = e.ts ? Date.parse(e.ts) : e.endTime ? Date.parse(String(e.endTime).replace(" ", "T") + "Z") : NaN;
-        if (artist == null && title == null) continue;
-        any = true;
-        if (!artist || !title || !(ms >= SP_MIN_MS)) continue;
-        const t = when / 1000;
-        if (!(t >= since)) continue;
-        const k = String(artist).toLowerCase() + "\u0000" + String(title).toLowerCase();
-        const r = rows.get(k) || { artist: String(artist).slice(0, 200), title: String(title).slice(0, 200), count: 0, last: 0 };
-        r.count += 1; r.last = Math.max(r.last, Math.round(t));
-        rows.set(k, r);
-      }
+    for (const e of lists.filter(Array.isArray).flat()) {
+      if (!e || typeof e !== "object") continue;
+      const artist = e.master_metadata_album_artist_name ?? e.artistName, title = e.master_metadata_track_name ?? e.trackName;
+      const sec = Math.round(Number(e.ms_played ?? e.msPlayed) / 1000);
+      const end = e.ts ? Date.parse(e.ts) : e.endTime ? Date.parse(String(e.endTime).replace(" ", "T") + "Z") : NaN;
+      if (artist != null || title != null || "episode_name" in e) any = true;
+      if (artist && title && sec >= MIN_S && end > 0 && e.incognito_mode !== true) rows.push([Math.round(end / 1000) - sec, sec, text(artist), text(title)]);
     }
-    if (!any) throw new Error("Those aren't Spotify StreamingHistory files. " + HOWTO_SP);
-    return [...rows.values()].sort((a, b) => b.count - a.count || b.last - a.last).slice(0, SP_MAX_ROWS);
+    if (!any) throw new Error(PICK.spotify.wrong);
+    return pack(rows);
+  }
+
+  // The files a .zip holds whose name fits, unpacked by the browser itself. Reads the list at the end, then only those files.
+  async function unzip(file, want) {
+    const view = async (from, to) => new DataView(await file.slice(from, to).arrayBuffer());
+    const tail = Math.max(0, file.size - 65557), end = await view(tail, file.size);
+    let i = end.byteLength - 22;
+    while (i >= 0 && end.getUint32(i, true) !== 0x06054b50) i--;
+    if (i < 0) throw new Error("That .zip can't be opened. Download it again.");
+    const count = end.getUint16(i + 10, true), size = end.getUint32(i + 12, true), start = end.getUint32(i + 16, true);
+    if (start === 0xffffffff || count === 0xffff) throw new Error("That .zip is too big to open here. Unzip it first, then choose the .json files from it.");
+    const dir = await view(start, start + size), out = [];
+    for (let p = 0, n = 0; n < count && p + 46 <= dir.byteLength && dir.getUint32(p, true) === 0x02014b50; n++) {
+      const how = dir.getUint16(p + 10, true), packed = dir.getUint32(p + 20, true), full = dir.getUint32(p + 24, true), len = dir.getUint16(p + 28, true);
+      const path = new TextDecoder().decode(new Uint8Array(dir.buffer, dir.byteOffset + p + 46, len)), at = dir.getUint32(p + 42, true);
+      if (want.test(path)) out.push({ how, packed, full, at });
+      p += 46 + len + dir.getUint16(p + 30, true) + dir.getUint16(p + 32, true);
+    }
+    if (out.reduce((sum, f) => sum + f.full, 0) > MAX_MB * 1e6) throw new Error("That history is too big to open here.");
+    return Promise.all(out.map(async (f) => {
+      const head = await view(f.at, f.at + 30), from = f.at + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+      const body = file.slice(from, from + f.packed);
+      if (f.how === 0) return body.text();
+      if (f.how !== 8 || typeof DecompressionStream === "undefined") throw new Error("This browser can't open a .zip. Unzip it first, then choose the .json files from it.");
+      return new Response(body.stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    }));
+  }
+  // what was chosen -> the parsed .json files that hold the history
+  async function open(source, files) {
+    const pick = PICK[source], texts = [];
+    for (const f of files) {
+      if (/\.zip$/i.test(f.name)) texts.push(...await unzip(f, pick.files));
+      else if (/\.json$/i.test(f.name)) texts.push(await f.text());
+    }
+    if (!texts.length) throw new Error(pick.wrong);
+    try { return texts.map((t) => JSON.parse(t)); } catch (e) { throw new Error(pick.wrong); }
   }
 
   async function upload(source, files) {
-    if (!files || !files.length) return null;
-    const howto = source === "spotify" ? HOWTO_SP : HOWTO_YT;
-    if ([...files].some((f) => !/\.json$/i.test(f.name))) throw new Error("Pick the .json file. " + howto);
-    const lists = [];
-    for (const f of files) {
-      try { lists.push(JSON.parse(await f.text())); } catch (e) { throw new Error(`${f.name} couldn't be read as JSON. ` + howto); }
-    }
-    const rows = source === "spotify" ? reduceSpotify(lists) : reduce(lists[0]);
-    if (!rows.length) throw new Error((source === "spotify" ? "No songs from the last year were found in those files. " : "No music from the last 90 days was found in that file. ") + howto);
-    const path = source === "spotify" ? "/api/me/taste/spotify" : "/api/me/taste/youtube";
-    const u = typeof U === "function" ? U(path) : path.slice(1);
-    const r = await fetch(u, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Sonomill": "1" }, body: JSON.stringify({ rows }) });
+    const lists = await open(source, files);
+    const body = source === "spotify" ? reduceSpotify(lists) : reduce(lists.flat());
+    if (!body.plays.length) throw new Error("No songs were found in that.");
+    const path = "/api/me/taste/" + source;
+    const r = await fetch(typeof U === "function" ? U(path) : path.slice(1), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Sonomill": "1" }, body: JSON.stringify(body) });
     let d = {}; try { d = await r.json(); } catch (e) { /* empty */ }
     if (!r.ok) { const err = new Error(d.error || "Something went wrong. Try again."); err.status = r.status; throw err; }
     return d;
@@ -118,9 +163,20 @@
     return m <= 10 ? "in the next few minutes" : m < 60 ? `in about ${m} minutes` : m < 1380 ? `in about ${Math.round(m / 60)} h` : m < 2880 ? "tomorrow" : `in ${Math.round(m / 1440)} days`;
   }
 
+  const num = (n) => Number(n || 0).toLocaleString();
+  const plays = (n) => `${num(n)} ${n === 1 ? "play" : "plays"}`;
+  const day = (t) => new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  // "4,210 plays, from 3 June 2026 to 24 December 2026: 4,000 on Spotify, 210 on YouTube."
+  function counted(p) {
+    if (!p || !p.plays) return "";
+    const where = p.places.length > 1 ? `: ${p.places.map(([n, k]) => `${num(k)} ${n === "Other apps" ? "in other apps" : `on ${h(n)}`}`).join(", ")}` : "";
+    return `${plays(p.plays)}, from ${day(p.first)} to ${day(p.last)}${where}.${p.more ? " Older ones are still coming in." : ""}`;
+  }
+  const relink = (p) => (p && p.quiet ? `<p class="err small">No Spotify plays have come in since ${day(p.quiet)}. If you've used Spotify since, its link with ListenBrainz has most likely ended. Open ${link(SERVICES, "Music services")} there and press <b>Record listening history</b> again.</p>` : "");
+
   function state(s) {
-    if (s.kind === "file") return `<span class="muted small">${Number(s.matched || 0).toLocaleString()} songs kept, uploaded ${when(s.updated_at)}.</span>`;
-    const read = s.read_at ? `${Number(s.matched || 0).toLocaleString()} different songs, read ${when(s.read_at)}.` : "Not read yet.";
+    if (s.kind === "file") return `<span class="muted small">${counted(s.plays) || `${num(s.matched)} songs, without dates. Choose the file again and they count in your week and look back too.`} Added ${when(s.updated_at)}.</span>`;
+    const read = s.read_at ? `${counted(s.plays) || `${num(s.matched)} different songs.`} Read ${when(s.read_at)}.` : "Not read yet.";
     if (s.late_since) {      // the server's own job isn't reading it: say so instead of "in the next few minutes"
       return `<span class="err small">${s.error ? h(s.error) + " " : ""}${read} The next read was due ${when(s.late_since)}, so this server isn't doing it. Ask the admin whether the library sync runs the taste step.</span>`;
     }
@@ -129,74 +185,76 @@
     return `<span class="muted small">${read}</span>`;
   }
 
-  function fileInput(s, label) {
-    const [, howto, many] = PICK[s.id] || ["", HOWTO, false];
-    return `<label class="drop"><input type="file" accept=".json,application/json" data-file="${h(s.id)}"${many ? " multiple" : ""}><b>${h(label)}</b><span class="muted small">${h(howto)}</span></label>`;
-  }
+  const steps = (s) => (STEPS[s.id] ? `<ol class="lssteps small">${STEPS[s.id].map((x) => `<li>${x}</li>`).join("")}</ol>` : "") + (NOTE[s.id] ? `<p class="muted small">${NOTE[s.id]}</p>` : "");
+  const fileInput = (s, label) => `<label class="drop"><input type="file" accept=".zip,.json,application/zip,application/json" data-file="${h(s.id)}" multiple><b>${h(label)}</b></label>`;
+  const what = (s, inner) => `<div class="what"><b>${h(name(s))}</b>${inner}</div>`;
+  const how = (s, inner, label = "How to") => `<details class="tsteps"><summary>${label}</summary>${steps(s)}${inner}</details>`;
 
   function row(s) {
-    if (s.kind === "file") {
-      return `<li class="taste-src"><div class="what"><b>${h(s.name)}</b><span>${s.connected ? state(s) : h(WHAT[s.id] || "")}</span></div>
-        <div class="srcform">${fileInput(s, s.connected ? (s.id === "spotify" ? "Upload newer files" : "Upload a newer file") : (PICK[s.id] || ["Choose the file"])[0])}</div>
-        ${s.connected ? `<div class="row end"><button class="small-btn" data-disconnect="${h(s.id)}" data-name="${h(s.name)}">Disconnect and delete</button></div>` : ""}</li>`;
-    }
     if (!s.connected && s.ready === false) {        // only Last.fm, so far: a form here would only end in an error
-      return `<li class="taste-src"><div class="what"><b>${h(s.name)}</b><span>This server can't read ${h(s.name)} right now: since December 2026 Last.fm only answers a server whose key has a Pro subscription. ListenBrainz works without one.</span></div></li>`;
+      return `<li class="taste-src">${what(s, `<span>This server can't read ${h(s.name)} right now: since December 2026 Last.fm only answers a server whose key has a Pro subscription. ListenBrainz works without one.</span>`)}</li>`;
     }
-    if (!s.connected) {
-      return `<li class="taste-src"><div class="what"><b>${h(s.name)}</b><span>${h(WHAT[s.id] || "")}</span>${SEND[s.id] ? `<span class="muted small">${h(SEND[s.id])}</span>` : ""}</div>
-        <form class="srcform" data-connect="${h(s.id)}">
-          <label>Your ${h(s.name)} user name <input name="user" maxlength="${MAXLEN[s.id] || 15}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-          <div class="row end"><button class="primary" type="submit">Connect ${h(s.name)}</button></div>
-        </form></li>`;
+    const send = SEND[s.id] ? `<span class="muted small">${h(SEND[s.id])}</span>` : "";
+    const off = `<button class="small-btn" data-disconnect="${h(s.id)}" data-name="${h(name(s))}">Remove and delete</button>`;
+    if (s.kind === "file") {
+      const pick = PICK[s.id];
+      return s.connected ? `<li class="taste-src">${what(s, state(s))}<div class="row end">${fileInput(s, pick.more)}${off}</div></li>`
+        : `<li class="taste-src">${what(s, `<span>${WHAT[s.id]}</span>${how(s, fileInput(s, pick.button), "Add it: three steps")}`)}</li>`;
     }
-    return `<li class="taste-src"><div class="what"><b>${h(s.name)}</b><span>Connected as ${h(s.user)}. ${state(s)}</span>${SEND[s.id] ? `<span class="muted small">${h(SEND[s.id])}</span>` : ""}</div>
-      <div class="row end"><button class="small-btn" data-update="${h(s.id)}" ${s.pending && !s.late_since ? "disabled" : ""}>Update now</button>
-      <button class="small-btn" data-disconnect="${h(s.id)}" data-name="${h(s.name)}">Disconnect and delete</button></div></li>`;
+    const form = `<form class="srcform" data-connect="${h(s.id)}">
+          <label>Your ${h(s.name)} name <input name="user" maxlength="${MAXLEN[s.id] || 15}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+          <div class="row end"><button class="primary" type="submit">Connect</button></div></form>`;
+    if (!s.connected) return `<li class="taste-src">${what(s, `<span>${h(WHAT[s.id] || "")}</span>${STEPS[s.id] ? how(s, form, "Set it up: three steps") : ""}`)}${STEPS[s.id] ? "" : form}</li>`;
+    return `<li class="taste-src">${what(s, `<span>Connected as ${h(s.user)}. ${state(s)}</span>${relink(s.plays)}${send}`)}
+      <div class="row end"><button class="small-btn" data-update="${h(s.id)}" ${s.pending && !s.late_since ? "disabled" : ""}>Update now</button>${off}</div></li>`;
   }
 
-  function list(names) { return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]; }
-
-  function again(srcs) {      // only what this page shows, so a new source is never left out
-    const of = (kind) => srcs.filter((s) => s.kind === kind).map((s) => h(s.name));
-    const [read, file] = [of("name"), of("file")];
-    return [read.length ? `${list(read)} ${read.length > 1 ? "are" : "is"} read again once a week.` : "",
-      file.length ? `${list(file)} change${file.length > 1 ? "" : "s"} only when you upload newer files.` : ""].filter(Boolean).join(" ");
-  }
-
+  const head = (sub) => `<div class="hhead"><h2 id="tasteT">Music you play elsewhere</h2>${sub ? `<span class="muted small">${sub}</span>` : ""}</div>`;
+  const ORDER = ["spotify", "listenbrainz", "youtube"];
   function paint(el, d) {
-    const srcs = (d.sources || []).filter((s) => s.allowed || s.connected);
+    const place = (s) => (ORDER.indexOf(s.id) + 1 || 9), srcs = (d.sources || []).filter((s) => s.allowed || s.connected).sort((a, b) => place(a) - place(b));
     if (!srcs.length) {
-      el.innerHTML = `<div class="hhead"><h2 id="tasteT">Taste sources</h2></div><p class="calm">The admin hasn't switched on any taste sources on this server.</p>`;
+      el.innerHTML = head() + '<p class="calm">The admin has switched this off on this server.</p>';
       return;
     }
-    const any = srcs.some((s) => s.connected);
+    const any = srcs.some((s) => s.connected), dated = srcs.some((s) => s.plays);
     const levels = (d.levels || []).map((l) => `<button type="button" role="radio" data-level="${h(l.id)}" aria-checked="${l.id === d.level}">${h(LEVEL[l.id] || l.id)}</button>`).join("");
-    el.innerHTML = `<div class="hhead"><h2 id="tasteT">Taste sources</h2><span class="muted small">what you listen to elsewhere</span></div>
-      <p class="small muted">${d.steers_mixes === false
-        ? "Connect a service you use and Sonomill picks some of your weekly Discovery songs from what you play there. It can't steer your mixes yet: this server has no sound data of its songs."
-        : "Connect a service you use and Sonomill leans your mixes toward what you play there. Songs you already played here aren't counted twice."} ${again(srcs)}</p>
+    const most = Math.round(((d.levels || []).find((l) => l.id === "more") || { share: 0.2 }).share * 100);
+    el.innerHTML = `${head("only you see it")}
+      <p>Play music on Spotify or YouTube too? Add it here, and it counts in your week, your look back${d.steers_mixes === false ? "" : ", your mixes"} and the new songs Sonomill finds for you. A song that reaches Sonomill two ways is counted once.</p>
       <ul class="list compact wrap">${srcs.map(row).join("")}</ul>
-      ${any ? `<div class="lk"><span class="lbl">How much it counts <span class="muted small">at most ${Math.round(((d.levels || []).find((l) => l.id === "more") || { share: 0.2 }).share * 100)}% of a song's score</span></span>
-        <div class="seg" role="radiogroup" aria-label="How much taste sources count">${levels}</div></div>` : ""}
-      <p class="small muted">Disconnecting deletes everything read from that service at once.</p>`;
+      ${dated ? `<div class="lk"><span class="lbl">Count these plays in my week and look back</span>
+        <div class="seg" role="radiogroup" aria-label="Count these plays in my week and look back">${[[true, "Yes"], [false, "No"]].map(([v, t]) => `<button type="button" role="radio" data-stats="${v}" aria-checked="${v === (d.stats !== false)}">${t}</button>`).join("")}</div></div>` : ""}
+      ${any ? `<div class="lk"><span class="lbl">How much it steers ${d.steers_mixes === false ? "Discovery" : "my mixes"} <span class="muted small">at most ${most}% of a song's score</span></span>
+        <div class="seg" role="radiogroup" aria-label="How much it steers my mixes">${levels}</div></div>` : ""}
+      ${d.steers_mixes === false ? '<p class="small muted">It can\'t steer your mixes yet: this server has no sound data of its songs.</p>' : ""}
+      <p class="small muted">Removing one deletes everything Sonomill has from it, here and in your look back.</p>`;
   }
 
+  const changed = () => { if (window.loadHome && window.loadHome.stale) window.loadHome.stale(); };
   async function act(el, body, btn) {
     if (btn) btn.disabled = true;
-    try { const d = await req(body); paint(el, d); return d; }
+    try { const d = await req(body); paint(el, d); changed(); return d; }
     catch (x) { say(x.message); if (x.status === 401 && typeof show === "function") show("login"); }
     finally { if (btn && btn.isConnected) btn.disabled = false; }
     return null;
   }
 
+  let wanted = false;
+  const jump = () => { const el = document.querySelector("#tasteCard"); if (el) el.scrollIntoView({ block: "start" }); };
   window.SonoTaste = {
-    _reduce: reduce, _reduceSpotify: reduceSpotify, _state: state, _row: row, _again: again,     // for tests/test_taste_sources.py
+    _reduce: reduce, _reduceSpotify: reduceSpotify, _state: state, _row: row, _open: open,     // for tests/test_taste_sources.py and test_elsewhere.py
+    open() {                                          // from Home and the look back
+      const el = document.querySelector("#tasteCard");
+      wanted = !(el && el.dataset.drawn);             // not drawn yet: render() scrolls to it
+      show("you", { focus: false });
+      if (!wanted) jump();
+    },
     // el = an empty <section> on the You page
     async render(el) {
       el.className = "hcard glass thick rise wide tastecard";
       el.setAttribute("aria-labelledby", "tasteT");
-      el.innerHTML = `<div class="hhead"><h2 id="tasteT">Taste sources</h2></div>${typeof skel === "function" ? skel(1) : ""}`;
+      el.innerHTML = head() + (typeof skel === "function" ? skel(1) : "");
       if (!el.dataset.wired) {
         el.dataset.wired = "1";
         el.addEventListener("submit", async (e) => {
@@ -211,23 +269,30 @@
           if (!b) return;
           if (b.dataset.update) { const d = await act(el, { action: "update", source: b.dataset.update }, b); if (d) say("Reading it again in the next few minutes."); }
           else if (b.dataset.disconnect) {
-            if (!window.confirm(`Disconnect ${b.dataset.name} and delete what was read from it?`)) return;
-            const d = await act(el, { action: "disconnect", source: b.dataset.disconnect }, b); if (d) say(`${b.dataset.name} disconnected and deleted.`);
-          } else if (b.dataset.level) await act(el, { action: "level", level: b.dataset.level }, b);
+            if (!window.confirm(`Remove "${b.dataset.name}" and delete everything Sonomill has from it?`)) return;
+            const d = await act(el, { action: "disconnect", source: b.dataset.disconnect }, b); if (d) say("Removed and deleted.");
+          } else if (b.dataset.stats) { const d = await act(el, { action: "stats", on: b.dataset.stats === "true" }, b); if (d) say(d.stats ? "They count from now on." : "They don't count there any more."); }
+          else if (b.dataset.level) await act(el, { action: "level", level: b.dataset.level }, b);
         });
         el.addEventListener("change", async (e) => {
           const inp = e.target.closest("input[data-file]");
           if (!inp || !inp.files || !inp.files[0]) return;
           inp.disabled = true;
-          const src = inp.dataset.file;
-          say(src === "spotify" ? "Reading your files. Only songs and play counts are sent." : "Reading your file. Only the music lines are sent.");
-          try { const d = await upload(src, inp.files); if (d) { paint(el, d); say(src === "spotify" ? "Spotify history added." : "YouTube history added."); } }
+          const label = inp.parentElement.querySelector("b"), was = label.textContent;
+          label.textContent = "Reading it on your device...";
+          try {
+            const d = await upload(inp.dataset.file, [...inp.files]), got = d.sources.find((x) => x.id === inp.dataset.file);
+            paint(el, d); changed(); say(`Added. ${plays(got && got.plays ? got.plays.plays : 0)} in total.`);
+          }
           catch (x) { say(x.message); if (x.status === 401 && typeof show === "function") show("login"); }
-          finally { if (inp.isConnected) { inp.disabled = false; inp.value = ""; } }
+          finally { if (inp.isConnected) { inp.disabled = false; inp.value = ""; label.textContent = was; } }
         });
       }
       try { paint(el, await req()); }
-      catch (x) { el.innerHTML = `<div class="hhead"><h2 id="tasteT">Taste sources</h2></div><p class="calm">${h(x.message)}</p>`; }
+      catch (x) { el.innerHTML = head() + `<p class="calm">${h(x.message)}</p>`; }
+      el.dataset.drawn = "1";
+      if (wanted) { wanted = false; jump(); }
     },
   };
+  if (typeof document !== "undefined") document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-elsewhere]")) window.SonoTaste.open(); });
 })();

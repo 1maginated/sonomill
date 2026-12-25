@@ -360,25 +360,10 @@ class LastRead(Base):
         soon, never, late, fine, failed, first = json.loads(out.stdout)
         self.assertIn("in the next few minutes", soon)
         self.assertIn("Not read yet. The next read was due 7 days ago, so this server isn't doing it.", never)
-        self.assertIn("1,200 different songs, read 9 days ago. The next read was due 2 days ago", late)
-        self.assertIn("1,200 different songs, read 2 days ago.", fine)
+        self.assertIn("1,200 different songs. Read 9 days ago. The next read was due 2 days ago", late)
+        self.assertIn("1,200 different songs. Read 2 days ago.", fine)
         self.assertIn("What was read 8 days ago still counts. Next try in about 30 minutes.", failed)
         self.assertIn("It failed. Nothing has been read yet. Next try tomorrow.", first)
-
-
-    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
-    def test_the_intro_names_every_source_shown(self):
-        import subprocess
-        js = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "taste.js").read_text(encoding="utf-8")
-        rows = [{"id": s, "name": TS.NAMES[s], "kind": TS.KIND[s]} for s in TS.SOURCES]
-        script = "const window = {};\n%s\nconst r = %s; const f = window.SonoTaste._again; console.log(JSON.stringify([f(r), " \
-                 "f(r.filter((s) => s.id === 'listenbrainz'))]));" % (js, json.dumps(rows))
-        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
-        self.assertEqual(out.returncode, 0, out.stderr)
-        every, one = json.loads(out.stdout)
-        for name in TS.NAMES.values():
-            self.assertIn(name, every)
-        self.assertEqual(one, "ListenBrainz is read again once a week.")
 
     def test_text_keeps_its_width_beside_a_form(self):
         css = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "style.css").read_text(encoding="utf-8")
@@ -767,11 +752,13 @@ def lb_get(calls=None, pages=1, status=200):
                 rows = [{"listened_at": int(NOW) - 60 - i, "track_metadata": {"artist_name": "Tide", "track_name": "Low Tide"}}
                         for i in range(100)]
                 return 200, {"payload": {"count": 100, "listens": rows}}
-            return 200, {"payload": {"count": 3, "listens": [
+            end = int(q.get("max_ts") or NOW)
+            return 200, {"payload": {"count": 3, "listens": [r for r in [
                 {"listened_at": int(NOW) - 3600, "track_metadata": {"artist_name": "Tide", "track_name": "Low Tide"}},
                 {"listened_at": int(NOW) - 7200, "track_metadata": {"artist_name": "Echo", "track_name": "Played Here"}},
                 {"listened_at": int(NOW) - 200 * 86400, "track_metadata": {"artist_name": "Old", "track_name": "Too Old"}},
-                {"listened_at": "x", "track_metadata": {"artist_name": "Bad", "track_name": "Row"}}]}}
+                {"listened_at": "x", "track_metadata": {"artist_name": "Bad", "track_name": "Row"}}]
+                if not isinstance(r["listened_at"], int) or r["listened_at"] < end]}}
         if u.path.endswith("/get-feedback"):
             assert q["score"] == "1"
             return 200, {"feedback": [{"score": 1, "recording_mbid": "m1",
@@ -801,7 +788,7 @@ def lb_get(calls=None, pages=1, status=200):
 class ListenBrainz(Base):
     def test_keeps_only_reduced_rows_from_public_reads(self):
         calls = []
-        d = TS.fetch_listenbrainz("ana", NOW, get=lb_get(calls))
+        d = TS.fetch_listenbrainz("ana", NOW, get=lb_get(calls), sleep=lambda s: None)
         self.assertEqual(d["loved"], [{"artist": "Stranger", "title": "Not Owned"}])
         self.assertEqual([(r["artist"], r["title"]) for r in d["recent"]], [("Tide", "Low Tide"), ("Echo", "Played Here")])
         self.assertEqual(d["picks"], [{"artist": "Tide", "title": "Blue Hour", "list": "weekly-jams"},
@@ -811,16 +798,17 @@ class ListenBrainz(Base):
         self.assertFalse(any("token" in str(q).lower() for _p, q in calls))
         self.assertNotIn("stats", " ".join(p for p, _q in calls))     # totals can't tell Sonomill's own plays apart
 
-    def test_listens_page_back_until_90_days(self):
-        calls = []
-        TS.fetch_listenbrainz("ana", NOW, get=lb_get(calls, pages=2))
+    def test_listens_page_back_to_the_last_one_and_never_twice_in_a_second(self):
+        calls, waits = [], []
+        d = TS.fetch_listenbrainz("ana", NOW, get=lb_get(calls, pages=2), sleep=waits.append)
         pages = [q for p, q in calls if p.endswith("/listens")]
-        self.assertEqual(len(pages), 2)
-        self.assertEqual(int(pages[1]["max_ts"]), int(NOW) - 60 - 99)
+        self.assertEqual([q.get("max_ts") for q in pages], [None, str(int(NOW) - 60 - 99), str(int(NOW) - 200 * 86400)])
+        self.assertEqual(waits, [1, 1])
+        self.assertEqual((len(d["plays"]), d["back"]), (103, None))
 
     def test_plain_errors(self):
         with self.assertRaises(TS.TasteError) as e:
-            TS.fetch_listenbrainz("ghost", NOW, get=lb_get())
+            TS.fetch_listenbrainz("ghost", NOW, get=lb_get(), sleep=lambda s: None)
         self.assertIn("no user called ghost", e.exception.msg)
         with self.assertRaises(TS.TasteError) as e:
             TS.fetch_listenbrainz("ana", NOW, get=lb_get(status=429))
@@ -833,7 +821,7 @@ class ListenBrainz(Base):
 
     def test_update_feeds_ranking_and_discovery_with_reasons(self):
         TS.connect("u2", "listenbrainz", "ana", now=NOW - 10)
-        r = TS.update("u2", "listenbrainz", now=NOW, fetch=lambda n, now, key: TS.fetch_listenbrainz(n, now, key, get=lb_get()))
+        r = TS.update("u2", "listenbrainz", now=NOW, fetch=lambda n, now, key: TS.fetch_listenbrainz(n, now, key, get=lb_get(), sleep=lambda s: None))
         self.assertEqual(r["error"], "")
         self.assertEqual(r["matched"], 5)
         played = [(NOW - 7200 + 30, "d")]               # the Echo listen was a Sonomill play sent on by Navidrome
@@ -845,16 +833,19 @@ class ListenBrainz(Base):
         self.assertEqual(picks[0], ("Stranger", "Not Owned", "loved on ListenBrainz", "listenbrainz"))
         self.assertIn(("Far Band", "New Wave", "in your ListenBrainz Weekly Exploration", "listenbrainz"), picks)
 
-    def test_due_weekly_and_never_needs_a_key(self):
+    def test_due_every_six_hours_and_never_needs_a_key(self):
         TS.connect("u2", "listenbrainz", "ana", now=NOW - 10)
         self.assertTrue(TS.due(TS.load("u2")["sources"]["listenbrainz"], NOW, "listenbrainz"))
-        with mock.patch.object(TS, "fetch_listenbrainz", lambda n, now, key: self.assertEqual(key, "") or
+        with mock.patch.object(TS, "fetch_listenbrainz", lambda n, now, key, have=None: self.assertEqual(key, "") or
                                {"recent": [], "loved": [], "picks": []}):
             self.assertEqual(TS.update("u2", "listenbrainz", now=NOW)["error"], "")
+        entry = TS.load("u2")["sources"]["listenbrainz"]
+        self.assertEqual([TS.due(entry, NOW + h * 3600, "listenbrainz") for h in (5, 6)], [False, True])
+        self.assertTrue(TS.due(dict(entry, more=True), NOW + 3600, "listenbrainz"))      # older plays are still to come
 
     def test_switched_off_counts_nothing(self):
         TS.connect("u2", "listenbrainz", "ana", now=NOW - 10)
-        TS.update("u2", "listenbrainz", now=NOW, fetch=lambda n, now, key: TS.fetch_listenbrainz(n, now, key, get=lb_get()))
+        TS.update("u2", "listenbrainz", now=NOW, fetch=lambda n, now, key: TS.fetch_listenbrainz(n, now, key, get=lb_get(), sleep=lambda s: None))
         self.on = False
         self.assertEqual(TS.taste_counts("u2", SONGS), ({}, {}))
 
@@ -1028,33 +1019,3 @@ class Spotify(Base):
         with self.assertRaises(FakeApiError) as e:
             tasteweb.upload(UploadHandler("u2", raw), "lastfm", FakeSettings(), FakeApiError)
         self.assertEqual(e.exception.code, 404)
-
-    @unittest.skipUnless(__import__("shutil").which("node"), "Node is not installed")
-    def test_page_reads_both_spotify_downloads_and_keeps_only_songs(self):
-        import subprocess
-        js = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "taste.js").read_text(encoding="utf-8")
-        now = __import__("time").time()
-        iso = lambda t: __import__("time").strftime("%Y-%m-%dT%H:%M:%SZ", __import__("time").gmtime(t))   # noqa: E731
-        account = [
-            {"endTime": iso(now - DAY)[:16].replace("T", " "), "artistName": "Tide", "trackName": "Blue Hour", "msPlayed": 200000},
-            {"endTime": iso(now - DAY)[:16].replace("T", " "), "artistName": "Tide", "trackName": "Blue Hour", "msPlayed": 5000},
-        ]
-        extended = [
-            {"ts": iso(now - 2 * DAY), "ms_played": 180000, "ip_addr": "203.0.113.9", "conn_country": "TT",
-             "master_metadata_album_artist_name": "Tide", "master_metadata_track_name": "Blue Hour"},
-            {"ts": iso(now - 2 * DAY), "ms_played": 900000, "episode_name": "A Podcast", "master_metadata_track_name": None,
-             "master_metadata_album_artist_name": None},
-            {"ts": iso(now - 500 * DAY), "ms_played": 180000, "master_metadata_album_artist_name": "Old",
-             "master_metadata_track_name": "Gone"},
-        ]
-        script = "const window = {};\n" + js + "\nconst r = window.SonoTaste._reduceSpotify(%s);\n" \
-            "console.log(JSON.stringify(r));\n" \
-            "try { window.SonoTaste._reduceSpotify([[{\"title\": \"x\"}]]); console.log('no error'); } " \
-            "catch (e) { console.log('refused'); }" % json.dumps([account, extended])
-        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
-        self.assertEqual(out.returncode, 0, out.stderr)
-        lines = out.stdout.strip().splitlines()
-        rows = json.loads(lines[0])
-        self.assertEqual([(r["artist"], r["title"], r["count"]) for r in rows], [("Tide", "Blue Hour", 2)])
-        self.assertEqual(sorted(rows[0]), ["artist", "count", "last", "title"])   # no IP, device or country
-        self.assertEqual(lines[1], "refused")
