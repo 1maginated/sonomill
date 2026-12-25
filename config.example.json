@@ -134,6 +134,10 @@
     "soundcloud": true,
     "grow_enabled": true,
     "grow_per_night": 5,
+    "radar_enabled": true,
+    "radar_songs": 30,
+    "radar_weeks": 4,
+    "radar_storage_gb": 3.0,
     "trusted": [],
     "banned": [],
     "blocked_terms": []

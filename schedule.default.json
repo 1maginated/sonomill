@@ -38,6 +38,7 @@
         {"name": "tempo-tags", "run": "tempo_tags.py", "args": ["--apply"], "timeout": 300, "soft": true, "locks": ["genre-tagger.lock"]},
         {"name": "activity-tags", "run": "activity_tags.py", "args": ["--apply"], "timeout": 300, "soft": true, "locks": ["genre-tagger.lock"]},
         {"name": "grow", "run": "sonoweb/grow.py", "timeout": 300, "soft": true},
+        {"name": "radar", "run": "sonoweb/radar.py", "timeout": 600, "soft": true},
         {"name": "source-promote", "run": "extsources.py", "args": ["promote", "auto", "--apply"], "timeout": 180, "soft": true},
         {"name": "merged-lists", "run": "extsources.py", "args": ["playlists"], "timeout": 120, "soft": true},
         {"name": "source-covers", "run": "extsources.py", "args": ["covers", "all", "--apply"], "timeout": 180, "soft": true},

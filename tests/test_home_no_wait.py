@@ -102,7 +102,7 @@ class Timing(unittest.TestCase):
         with mock.patch.object(mydash, "numbers", side_effect=RuntimeError("x")):
             out = mydash.overview(user, timing=timing)
         self.assertIn("error", out["numbers"])                         # one broken card still gets a time
-        self.assertEqual(set(timing), {"numbers", "stats", "taste", "discovery", "sources", "prefs", "total"})
+        self.assertEqual(set(timing), {"numbers", "stats", "taste", "discovery", "radar", "sources", "prefs", "total"})
         self.assertTrue(all(isinstance(v, float) for v in timing.values()))
 
     def test_navidrome_cards_load_side_by_side(self):

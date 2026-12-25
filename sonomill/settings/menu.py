@@ -73,7 +73,7 @@ ADVANCED = (
     "players.", "playlistbox.model", "playlistbox.big_model", "tempo_tags.names", "tempo_tags.fewer_share",
     "tempo_tags.title_only", "tempo_tags.tiers", "worker.wait_sec", "worker.unload_idle_min", "worker.blocked_programs", "worker.cpu_max_pct",
     "worker.gpu_", "worker.ram_", "worker.vram_", "assistant.wake", "assistant.model", "config.cover_vision_model",
-    "listener_dashboard.password_", "listener_dashboard.wallpaper_mb", "requests.per_hour_server", "requests.grow_", "onboarding.previews",
+    "listener_dashboard.password_", "listener_dashboard.wallpaper_mb", "requests.per_hour_server", "requests.grow_", "requests.radar_per_", "onboarding.previews",
     "onboarding.starter_size", "backup.check_day")
 
 

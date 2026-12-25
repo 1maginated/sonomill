@@ -286,7 +286,7 @@ def _kind(name):
         return "daily"
     if n.startswith("[box]"):
         return "box"
-    if n.startswith("sonomill - ") or n in ("starter mix", "new for you", "requested"):
+    if n.startswith("sonomill - ") or n in ("starter mix", "new for you", "requested", "release radar"):
         return "sonomill"
     return "other"
 
@@ -647,7 +647,7 @@ def prefs(uid):
             "discovery_max": S.dash()["discovery_max_per_week"],
             "discovery_locked": owner,
             "onboarding_pool": user_pool(uid) or "default", "pool_default": S.onboarding()["pool"],
-            "notifications": None, **_tempo_prefs(uid), **_video_prefs(uid)}
+            "notifications": None, **_tempo_prefs(uid), **_video_prefs(uid), **_radar_prefs(uid)}
 
 
 def _tempo_prefs(uid):
@@ -677,6 +677,46 @@ def _video_prefs(uid):
     except Exception:
         default = "list"
     return {"video_mixes": p if p in VIDEO_CHOICES else None, "video_default": default, "video_asked": p in VIDEO_CHOICES}
+
+
+def radar(uid):
+    """25 Dec 2026 (roadmap 82): this listener's Release Radar, for the card on Mixes."""
+    from sonoweb import radar as rr
+    return rr.view(uid)
+
+
+def _radar_prefs(uid):
+    from sonoweb import radar as rr
+    c, cfg = rr.choices(uid), S.requests()
+    return {"radar": c["on"], "radar_songs": c["songs"], "radar_allowed": bool(cfg["radar_enabled"] and cfg["enabled"] and cfg["youtube_music"])}
+
+
+def _save_radar(uid, changes):
+    """Release Radar on or off, its number of songs, and an artist to leave out or take back. Read by the nightly run."""
+    f = _prefs_file(uid)
+    cur = _read_json(f, {}) or {}
+    if "radar" in changes:
+        cur["radar"] = changes["radar"] is True
+    if "radar_songs" in changes:
+        n = changes["radar_songs"]
+        if isinstance(n, bool) or not isinstance(n, int) or not 5 <= n <= 100:
+            raise ValueError("Pick between 5 and 100 songs for Release Radar.")
+        cur["radar_songs"] = n
+    muted = [str(a) for a in cur.get("radar_muted") or []]
+    for key in ("radar_mute", "radar_unmute"):
+        name = " ".join(str(changes.get(key) or "").split())[:200]
+        if name:
+            muted = [a for a in muted if a.casefold() != name.casefold()] + ([name] if key == "radar_mute" else [])
+    if len(muted) > 500:
+        raise ValueError("That's as many artists as can be left out.")
+    cur["radar_muted"] = muted
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+    replace_retry(tmp, f)
+
+
+RADAR_KEYS = ("radar", "radar_songs", "radar_mute", "radar_unmute")
 
 
 def save_prefs(uid, changes):
@@ -719,6 +759,8 @@ def save_prefs(uid, changes):
         tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
         replace_retry(tmp, f)
         msgs.append("YouTube mixes")
+    if any(k in changes for k in RADAR_KEYS):
+        _save_radar(uid, changes)
     if "discovery" in changes or "discovery_per_week" in changes:
         if uid == u.OWNER_UID:
             raise ValueError("Your own Discovery settings stay in users.py.")
@@ -837,7 +879,7 @@ def overview(user, sub=None, timing=None, wait=None):
     gets each part's milliseconds and the whole's as "total" (21 Dec 2026, roadmap 69: sent as Server-Timing, logged when
     the whole is slow). wait: seconds to wait for the parts that can be slow (LATE above); None = until all are there."""
     uid = user["uid"]
-    quick = {"stats": lambda: stats(uid), "taste": lambda: taste(uid), "discovery": lambda: discovery(uid), "prefs": lambda: prefs(uid)}
+    quick = {"stats": lambda: stats(uid), "taste": lambda: taste(uid), "discovery": lambda: discovery(uid), "radar": lambda: radar(uid), "prefs": lambda: prefs(uid)}
     out = {"name": user.get("name") or user["username"],
            "playlist_files": bool(S.dash()["playlist_files"] and S.dash()["self_sources"])}
     got, behind = _gather(user, _late_parts(user, sub), quick, timing, wait)

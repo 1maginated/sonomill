@@ -132,6 +132,46 @@
        ${counts ? `<p class="small muted">So far: ${counts}.</p>` : ""}`, "wide");
   }
 
+  // 25 Dec 2026 (roadmap 82): Release Radar, new songs by the artists this listener plays (sonoweb/radar.py). The songs play
+  // from their app; here they see what is on it and why, and can leave an artist out. The change counts from the next night.
+  function radarRow(s) {
+    return `<li><div class="what"><b>${h(s.title)}</b><span>${s.here ? h(day(s.date)) : "On its way"} · ${h(s.artist)}${s.album && s.album !== s.title ? " · " + h(s.album) : ""}</span></div>
+      <button type="button" class="small-btn" data-rmute="${h(s.by)}" aria-label="Leave out ${h(s.by)}" title="No more new songs by ${h(s.by)}">Leave out</button></li>`;
+  }
+  function radarCard(r) {
+    if (!r || r.error) return card("hRadar", "Release Radar", "", unavailable(r));
+    if (!r.allowed) return "";
+    if (!r.on) return card("hRadar", "Release Radar", "", `<p class="calm">Release Radar is off. Turn it on under Preferences to get new songs by the artists you play.</p>`);
+    const muted = new Set(r.muted.map((a) => a.toLowerCase())), songs = r.songs.filter((s) => !muted.has(String(s.by).toLowerCase()));
+    const weeks = r.weeks === 1 ? "a week" : `${nf(r.weeks)} weeks`;
+    return card("hRadar", "Release Radar", r.artists ? `new from ${nf(r.artists)} artist${r.artists === 1 ? "" : "s"} you play` : "",
+      `<p class="small muted">New songs by the artists you play most, also a playlist in your app. A song stays ${weeks}. Give it a heart, play it twice or add it to a playlist of yours, and it's yours to keep.</p>
+       ${songs.length ? `<ul class="list compact">${songs.slice(0, 8).map(radarRow).join("")}</ul>${songs.length > 8 ? `<details><summary>Show all ${songs.length}</summary><ul class="list compact">${songs.slice(8).map(radarRow).join("")}</ul></details>` : ""}`
+        : `<p class="calm">${!r.ready ? "Your first new songs arrive overnight." : r.artists ? "Nothing new right now. Sonomill looks again every night." : "Play a few songs by the same artist and their new ones show up here."}</p>`}
+       ${r.muted.length ? `<details data-rgone><summary>Left out (${r.muted.length})</summary><ul class="list compact">${r.muted.map((a) => `<li><div class="what"><b>${h(a)}</b></div><button type="button" class="small-btn" data-runmute="${h(a)}" aria-label="Take back ${h(a)}">Take back</button></li>`).join("")}</ul></details>` : ""}
+       ${r.unknown.length ? `<details><summary>Not followed (${r.unknown.length})</summary><p class="small muted">Sonomill couldn't tell which artist these are, so it leaves them out and doesn't guess.</p><p>${r.unknown.map(h).join(", ")}</p></details>` : ""}`, "wide");
+  }
+  window.SonoRadar = { _card: radarCard };                 // tests read the card without a browser
+
+  function wireRadar(root, d) {
+    const box = q("#hRadar", root); if (!box) return;
+    box.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-rmute], [data-runmute]"); if (!b) return;
+      const out = b.hasAttribute("data-rmute"), name = out ? b.dataset.rmute : b.dataset.runmute;
+      b.disabled = true;
+      try { await call("/api/home/prefs", out ? { radar_mute: name } : { radar_unmute: name }); }
+      catch (err) { b.disabled = false; say(err.message); return; }
+      d.radar.muted = d.radar.muted.filter((a) => a.toLowerCase() !== name.toLowerCase()).concat(out ? [name] : []);
+      say(out ? `No new songs by ${name} from now on. The ones already in the playlist leave when their time is over.` : `${name} is back from tonight.`);
+      const x = window.scrollX, y = window.scrollY, gone = q("#hRadar details[data-rgone]"), open = gone && gone.open;
+      q("#hRadar").outerHTML = radarCard(d.radar);
+      const now = q("#hRadar details[data-rgone]"); if (now && open) now.open = true;
+      window.scrollTo(x, y);
+      wireRadar(document, d);
+      const to = q("#hRadar button") || q("#hRadar summary"); if (to) to.focus({ preventScroll: true });
+    });
+  }
+
   window.SonoDiscovery = { _card: discoveryCard };        // tests read the card without a browser
   // Play uses the page's own player; one pick plays at a time, and the card can be redrawn while it plays.
   const DPLAY = { id: null };
@@ -268,6 +308,8 @@
     return card("hPrefs", "Preferences", "", `<form id="prefForm" class="kv">
         <label>Discovery (new songs to try each week) <input class="check" type="checkbox" name="discovery" ${p.discovery ? "checked" : ""} ${p.discovery_locked ? "disabled" : ""}></label>
         <label>Discovery songs a week <input type="number" name="discovery_per_week" min="0" max="${p.discovery_max}" value="${p.discovery_per_week}" ${p.discovery_locked ? "disabled" : ""}></label>
+        ${p.radar_allowed ? `<label>Release Radar (new songs by the artists I play) <input class="check" type="checkbox" name="radar" ${p.radar ? "checked" : ""}></label>
+        <label>Songs in Release Radar <input type="number" name="radar_songs" min="5" max="100" value="${p.radar_songs}"></label>` : ""}
         <label>Starting picks come from <select name="onboarding_pool">${pools.map(([v, l]) => `<option value="${v}" ${p.onboarding_pool === v ? "selected" : ""}>${h(l)}</option>`).join("")}</select></label>
         ${p.tempo_on === false ? "" : `<label>Slowed and sped-up songs in mixes <select name="tempo_in_mixes">${tempoOpts(p).map(([v, l]) => `<option value="${v}" ${p.tempo_in_mixes === v ? "selected" : ""}>${h(l)}</option>`).join("")}</select></label>`}
         <label>Long YouTube mixes <select name="video_mixes">${VIDEO_OPTS.map(([v, l]) => `<option value="${v}" ${(p.video_mixes || p.video_default) === v ? "selected" : ""}>${h(l)}${v === p.video_default ? " (server default)" : ""}</option>`).join("")}</select></label>
@@ -407,7 +449,7 @@
     else grid = `<div class="mixgrid">${m.map((p) => mixCard(p, "mix", `${h(KIND[p.kind])} · ${nf(p.songs)} songs${p.changed ? " · " + h(day(p.changed)) : ""}`)).join("")}</div>`;
     return `<section class="glass thick panel rise" id="hMixes" aria-labelledby="hMixT"><div class="hhead"><h2 id="hMixT">Your mixes</h2><span class="muted small">tap one to see its songs or keep a copy</span></div>${grid}</section>`;
   }
-  const mixesPage = (m, disc, taste) => mixesPanel(m) + discoveryCard(disc) + tasteCard(taste);
+  const mixesPage = (m, disc, taste, radar) => mixesPanel(m) + radarCard(radar) + discoveryCard(disc) + tasteCard(taste);
 
   // numbers count up once when they first appear
   function countUp(root) {
@@ -456,6 +498,7 @@
   function wire(root, d) {
     applySizes(root); wireTips(root);
     wireDiscovery(root, d);
+    wireRadar(root, d);
     const sf = q("#srcForm", root);
     if (sf) wireSpotify(sf);
     if (sf) sf.addEventListener("submit", async (e) => {
@@ -479,6 +522,7 @@
       e.preventDefault();
       const body = { onboarding_pool: pf.onboarding_pool.value };
       if (pf.tempo_in_mixes) body.tempo_in_mixes = pf.tempo_in_mixes.value;
+      if (pf.radar) { body.radar = pf.radar.checked; body.radar_songs = +pf.radar_songs.value; }
       if (pf.video_mixes) body.video_mixes = pf.video_mixes.value;
       if (!d.prefs.discovery_locked) { body.discovery = pf.discovery.checked; body.discovery_per_week = +pf.discovery_per_week.value; }
       try { const r = await call("/api/home/prefs", body); say(r.message); d.prefs = r.prefs; }
@@ -543,7 +587,7 @@
     home.innerHTML = `${videoAsk(d.prefs)}<div class="hero">${heroCard(d.now)}${weekCard(d.numbers, d.stats)}</div>${shelf(d.mixes)}
       <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${sourcesMini(d.sources)}</div>
       ${detailCards(d.stats)}`;
-    mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste);
+    mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste, d.radar);
     // 24 Dec 2026 (roadmap 86): what a listener comes here for first, then the rest. Your playlists and preferences come before
     // how the page looks and the once-only setup; the starting picks have their own card under this list (index.html), away from Sign out.
     you.innerHTML = `${sourcesCard(d.sources, d)}${prefsCard(d.prefs)}<section class="glass thick panel rise" id="lookCard"></section><section id="listensCard"></section><section id="tasteCard"></section><section id="pwCard"></section>`;

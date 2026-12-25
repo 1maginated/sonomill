@@ -108,6 +108,9 @@ $extraFail = 0
   # Added 30 Nov (listener page): nightly "growing your library": a few new songs per listener who finished onboarding, from their
   # top artists, as requests into their "New for you" playlist (sonoweb\grow.py). Quiet while requests.grow_enabled is false; not part of the exit code.
   $null = Invoke-Extra 'grow' ($Nav + '\sonoweb\grow.py') 300
+  # 25 Dec 2026 (roadmap 82): Release Radar, each listener's playlist of new songs by the artists they play. Quiet while
+  # requests.radar_enabled is false; not part of the exit code.
+  $null = Invoke-Extra 'radar' ($Nav + '\sonoweb\radar.py') 600
   # Added 30 Nov (section A): the owner's SoundCloud / Bandcamp lists and every user's "All my music" list across platforms
   # (extsources.py playlists; writes list files only, never a song). Not part of the digest's exit code.
   # 1 Dec 2026: the nightly promote step for SoundCloud / Bandcamp songs (extsources.py promote auto). Moves nothing while

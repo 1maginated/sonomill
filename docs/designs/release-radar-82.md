@@ -1,0 +1,42 @@
+# Release Radar (roadmap 82)
+
+25 Dec 2026. Read this before changing `sonoweb/radar.py`. The owner, 23 Dec: "a playlist called like Release Radar that
+maybe encapsulates all the new songs by artists that you listen to". It can be switched off, since the songs take storage.
+
+## What others do, and where Sonomill can do better
+
+Spotify's own forum has long threads on its Release Radar. Three complaints stand out:
+
+| Complaint there | Here |
+|---|---|
+| Songs by another artist with the same name | The name alone never decides. Sonomill asks who made a song the listener already has; failing that, a same-named artist counts only if one of their songs is in the listener's library. Otherwise the artist is left out and named on the page. |
+| At most 30 songs | 30 to start with; each listener picks 5 to 100. |
+| Songs disappear | A song stays four weeks (a setting). A heart, two plays or a playlist of their own keeps it. |
+
+Self-hosted tools such as Explo make discovery lists; Lidarr follows artists you add by hand. Neither was tried here.
+
+## How it works
+
+The top of `sonoweb/radar.py` has the steps. The choices behind them:
+
+- **YouTube Music first, MusicBrainz second.** The songs come from YouTube Music, so a release that isn't there can't be got,
+  and small artists are often missing from MusicBrainz. MusicBrainz (item 53's code) steps in for an artist when YouTube
+  Music's pages change or don't show them.
+- **"New" is the day the song came out**, and its album's own year has to match, so an old record that reaches YouTube now
+  isn't news.
+- **Through the request queue**, so its hourly limit, storage cap and blocked words hold. Release Radar songs use up none of
+  the person's requests and aren't shown as theirs. "Nightly new songs wait for your OK" covers them too.
+- **No heart by itself.** Requested songs get one; here the heart is how a listener keeps a song.
+- **Leaving is careful.** Nothing leaves when Navidrome's plays can't be read. A file goes only when nobody else asked for it
+  and no playlist or source on the server has it. It waits 30 days in `radar-removed` in the music folder, then it's deleted.
+
+## Limits (Settings > People)
+
+On or off, songs (30), weeks (4), new songs a night per person (8), songs from one album (3), storage for everybody's
+Release Radar together (3 GB). At most 40 artists per listener, those they play most, with at least two songs heard.
+
+## Not checked yet
+
+YouTube Music isn't reachable from the computer this was built on, so its answers are stand-ins in the tests, written after
+ytmusicapi 1.12's own documentation. On a server: `python -m sonoweb.radar --dry-run` lists what it would add, and changes
+nothing.

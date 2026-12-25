@@ -124,6 +124,13 @@ REQ_DEFAULTS = {
     "grow_per_night": 5,
     "grow_per_night_new": 8,      # during the first new_user_days
     "grow_needs_approval": False, # growth picks are the admin's own feature, so they skip approval by default
+    # 25 Dec 2026 (roadmap 82): Release Radar, a playlist per listener of new songs by the artists they play (sonoweb/radar.py)
+    "radar_enabled": True,        # each listener can switch their own off
+    "radar_songs": 30,            # songs in somebody's list until they pick a number themselves
+    "radar_weeks": 4,             # how far back "new" goes, and how long a song stays unless they keep it
+    "radar_per_night": 8,         # new songs per person and night
+    "radar_per_release": 3,       # songs from one album
+    "radar_storage_gb": 3.0,      # everybody's Release Radar songs together; nothing new is added above it
     "worker_poll_s": 10,
 }
 
@@ -229,6 +236,8 @@ def requests(refresh=False):
     d = _block("requests", REQ_DEFAULTS, "SONO_REQ_", refresh)
     if d["who"] not in ("off", "approval", "trusted"):
         d["who"] = "approval"
+    for k, lo, hi in (("radar_songs", 5, 100), ("radar_weeks", 1, 12), ("radar_per_night", 0, 30), ("radar_per_release", 1, 30)):
+        d[k] = min(hi, max(lo, d[k]))
     return d
 
 
@@ -240,6 +249,7 @@ def reset():
 EDITABLE = {
     "requests": ("enabled", "who", "per_day", "per_week", "bulk_per_day", "per_hour_server", "storage_cap_gb",
                  "max_minutes", "youtube_music", "soundcloud", "albums", "grow_enabled", "grow_per_night", "grow_per_night_new", "grow_needs_approval",
+                 "radar_enabled", "radar_songs", "radar_weeks", "radar_per_night", "radar_per_release", "radar_storage_gb",
                  "trusted", "banned",
                  "blocked_terms"),
     "onboarding": ("enabled", "pool", "previews", "starter_size", "popular_row"),
