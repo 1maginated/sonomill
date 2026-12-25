@@ -449,7 +449,8 @@ def _health_lines():
         from sonomill.ops import feedhealth
         for r in feedhealth._user_checks():
             if str(r.get("key", "")).startswith("users:"):
-                v[r["key"][6:]] = {"level": r.get("level"), "text": r.get("text")}
+                text = str(r.get("text") or "").removeprefix(r["key"][6:] + ": ")     # it stands on that person's own card
+                v[r["key"][6:]] = {"level": r.get("level"), "text": text[:1].upper() + text[1:]}
     except Exception:
         pass
     _health.update(t=time.time(), v=v)

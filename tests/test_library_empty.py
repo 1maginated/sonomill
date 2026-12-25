@@ -29,7 +29,8 @@ class Empty(unittest.TestCase):
     def test_only_a_library_with_nothing_at_all(self):
         f = "(m, a) => a.map(m.libraryEmpty)"
         self.assertEqual(self.run_js(f, [{"library": 0, "others_songs": None}, {"library": 0, "others_songs": 40},
-                                         {"library": 12}, None]), [True, False, False, False])
+                                         {"library": 12}, None, {"library": 0, "everyone": {"songs": 72, "libraries": 1}},
+                                         {"library": 0, "everyone": {"songs": 0, "libraries": 1}}]), [True, False, False, False, False, True])
 
     def test_names_the_step_that_is_left(self):
         steps = [{"kind": "required", "status": "done", "title": "Music folder"},

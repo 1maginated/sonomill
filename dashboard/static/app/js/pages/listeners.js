@@ -31,7 +31,7 @@ function personCard(p, d, accounts) {
     a.found === false ? '<span class="tag solid">No Navidrome account</span>' : '', !p.owner && a.admin ? '<span class="tag solid">Admin</span>' : ''].join(' ');
   const kpis = `<div class="kpis">
     <div class="kpi"><b>${p.owner ? 'all' : p.songs_on_disk != null ? num(p.songs_on_disk) : num(p.songs)}</b><span>${p.owner || p.songs_on_disk == null ? 'songs held' : 'songs on disk'}</span><i>${p.owner ? 'your folders' : (p.songs_on_disk != null && p.songs > p.songs_on_disk ? num(p.songs - p.songs_on_disk) + ' waiting · ' : '') + (cap ? 'cap ' + num(cap) : 'no cap')}</i></div>
-    <div class="kpi"><b>${num(a.plays14)}</b><span>Navidrome plays, last 14 × 24 h</span><i>${a.plays_all != null ? num(a.plays_all) + ' all time · ' : ''}last ${esc(when(a.last_play))}</i></div>
+    <div class="kpi"><b>${num(a.plays14)}</b><span>Navidrome plays, last 14 days</span><i>${a.plays_all != null ? num(a.plays_all) + ' all time · ' : ''}last ${esc(when(a.last_play))}</i></div>
     <div class="kpi"><b>${num(a.playlists)}</b><span>playlists</span><i>${p.owner ? 'brain cap ' + num(b.playlist_cap) : 'given to them'}</i></div>
     <div class="kpi"><b>${p.sources.filter(s => s.has_link).length}/${p.sources.length}</b><span>sources linked</span><i>${p.owner ? 'read with your cookies' : 'no cookies'}</i></div></div>`;
   const health = p.health ? `<p class="calm-line lx-gap">${icon(p.health.level === 'warn' ? 'triangle-alert' : 'info')}${esc(p.health.text)}</p>` : '';

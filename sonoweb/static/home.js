@@ -415,7 +415,7 @@
     if (sr && (sr.artists || []).length) rows.push([sr.artists[0].artist, `your most played artist, ${nf(sr.artists[0].plays)} plays`]);
     return `<article class="weekcard glass rise" aria-labelledby="hWeekT">
       <div class="hhead"><h2 id="hWeekT">Your week</h2><span class="muted small">${counted}</span></div>
-      <div class="weekbig"><b class="big" data-count="${all ?? ""}">${all == null ? "–" : nf(all)}</b><span class="muted">${away ? "plays everywhere, last 7 × 24 hours" : "plays in your music apps, last 7 × 24 hours"},<br>${h(cmp)}</span></div>${loading(n) ? `<span class="sr" aria-busy="true">Loading</span>` : ""}
+      <div class="weekbig"><b class="big" data-count="${all ?? ""}">${all == null ? "–" : nf(all)}</b><span class="muted">${away ? "plays everywhere, last 7 days" : "plays in your music apps, last 7 days"},<br>${h(cmp)}</span></div>${loading(n) ? `<span class="sr" aria-busy="true">Loading</span>` : ""}
       ${away && away.places.length ? `<p class="wkplaces">${away.places.map(([where, k]) => `<span><b>${nf(k)}</b> ${where === "Sonomill" ? "in your music apps" : where === "Other apps" ? "in other apps" : `on ${h(where)}`}</span>`).join("")}</p>` : ""}
       ${away && away.quiet ? `<button type="button" class="linkbtn wkadd" data-elsewhere>No Spotify plays since ${h(day(new Date(away.quiet * 1000).toISOString().slice(0, 10)))}. See how to link it again ${ICON.arrow}</button>` : ""}
       ${spark}${spark ? `<p class="small muted">Bars: plays per day${away ? "" : ", counted last night, browser plays included"}.</p>` : ""}

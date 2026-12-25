@@ -22,6 +22,12 @@
 .cmdbar:hover { color: var(--text); background: var(--surface); }
 .cmdbar:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (max-width: 1279px) { .cmdbar { width: clamp(200px, 26vw, 320px); } }
+@media (min-width: 1024px) {   /* the search bar gives way to a long page title ("Sign-in and security"), so the title stays on one line */
+  .head { flex-wrap: nowrap; }
+  .head .ttl { flex: 1 0 auto; }
+  .head .tools { flex: 0 1 auto; min-width: 0; }
+  .head .cmdbar { flex: 0 1 auto; min-width: 140px; }
+}
 @media (max-width: 1023px) {
   .cmdbar { width: var(--hit); min-width: var(--hit); padding: 0; justify-content: center; }
   .cmdbar .t, .cmdbar kbd { display: none; }

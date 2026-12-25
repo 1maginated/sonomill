@@ -94,8 +94,8 @@ def get():
     month = datetime.now().strftime("%Y-%m")
     used = (state.get("by_month") or {}).get(month, 0)
     blocks.append({"type": "kv", "items": [
-        ["Auto-write tiers (artist-write-tiers.txt)", ", ".join(written) or "none"],
-        ["Web lookup answers", f"{len(web)}  (" + ", ".join(f"{k} {v}" for k, v in wt.most_common(5)) + ")"],
+        ["Artist answers written without asking", ", ".join(written) or "none"],
+        ["Web lookup answers", f"{len(web)}  (" + ", ".join(f"{k} {v}" for k, v in wt.most_common(5)) + ")" if web else "none yet"],
         ["Search budget this month", f"{used} of {SEARCH_BUDGET}"],
     ]})
     if used >= SEARCH_BUDGET:

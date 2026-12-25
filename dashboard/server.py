@@ -1087,21 +1087,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(405, {"error": "POST only"})
             if path == "/api/feed":
                 # 16 Dec 2026: plus the installed version, so an admin page opened before an update offers a reload
-                snap = dict(feedlib.snapshot(), sonomill=installed_version())
+                import listenernames
+                snap = listenernames.feed(dict(feedlib.snapshot(), sonomill=installed_version()))
                 return self._send(200, strip_hidden(snap) if self._proxied else snap)
             if path == "/api/history":
                 import histutil
                 names = [n for n in (q.get("series") or ["cpu"])[0].split(",") if n]
                 return self._send(200, histutil.series(names, (q.get("range") or ["24h"])[0]))
             if path == "/api/events":                       # Phase 6 (S7): journal rows plus read-only adapters, newest first
-                import events_journal
+                import events_journal, listenernames
                 try:
                     res = events_journal.events((q.get("since") or [None])[0], (q.get("source") or [None])[0],
                                                 (q.get("level") or [None])[0], (q.get("limit") or [500])[0],
                                                 (q.get("offset") or [0])[0])
                 except (TypeError, ValueError):
                     return self._send(400, {"error": "since and limit must be numbers"})
-                return self._send(200, res)
+                return self._send(200, listenernames.events(res))
             if path == "/api/logs":                         # Phase 6 (S7): the registry only; file contents still come from /api/text (roots and deny list unchanged)
                 import events_journal
                 return self._send(200, events_journal.logs(lambda p: bool(safe_path(p)) and file_kind(p, os.path.basename(p)) == "text"))
