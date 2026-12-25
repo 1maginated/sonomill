@@ -1,4 +1,4 @@
-// lookback.js - the look back page (25 Dec 2026, roadmap 83): your year, half year or month, from the plays Sonomill keeps for you.
+// lookback.js - the look back page (25 Dec 2026, roadmap 83): your year, half year or month, or all time, from the plays Sonomill keeps for you.
 // Server side: sonoweb/lookbackweb.py. Home opens it from a card (home.js) and any button with data-lookback="<period>". The charts,
 // the numbers and the calls are Home's own (window.SonoHome). "Save a picture" draws on a canvas here; it is never sent anywhere.
 "use strict";
@@ -8,14 +8,15 @@
   const { q, qa, h, nf, pct, call, say, art, periodName: label, periodTitle: title } = H;
   const at = (iso) => new Date(iso + "T12:00");
   const fmt = (iso, o) => at(iso).toLocaleDateString(undefined, o);
-  const dayMonth = (iso) => fmt(iso, { day: "numeric", month: "long" });
+  let YEARS = false;                                    // all time: a day says its year too
+  const dayMonth = (iso) => fmt(iso, { day: "numeric", month: "long", ...(YEARS ? { year: "numeric" } : {}) });
   const month = (iso, o = "long") => fmt(iso.length === 7 ? iso + "-15" : iso, { month: o });
-  const short = (iso) => fmt(iso, { day: "numeric", month: "short" });
+  const short = (iso) => fmt(iso, { day: "numeric", month: "short", ...(YEARS ? { year: "numeric" } : {}) });
   const plural = (n, one, many) => `${nf(n)} ${n === 1 ? one : many || one + "s"}`;
   // under two hours in minutes, so a quiet month doesn't read as "0 hours"
   const time = (m) => (m >= 120 ? [nf(Math.round(m / 60)), "hours"] : [nf(m), m === 1 ? "minute" : "minutes"]);
   const hours = (m) => time(m).join(" ");
-  const KIND = { year: "Year", half: "Six months", month: "Month" };
+  const KIND = { year: "Year", half: "Six months", month: "Month", all: "All time" };
 
   // ---------------------------------------------------------------------------------------------- the parts
   const card = (cls, name, sub, body) => `<section class="glass thick panel rise ${cls}"><div class="hhead"><h2>${h(name)}</h2>${sub ? `<span class="muted small">${h(sub)}</span>` : ""}</div>${body}</section>`;
@@ -58,12 +59,12 @@
   }
 
   function months(d, ids) {
-    const all = d.months.filter((m) => m.plays || !d.since || m.id >= d.since.slice(0, 7)).filter((m) => m.id <= d.counted_to.slice(0, 7));
+    const all = d.years || d.months.filter((m) => m.plays || !d.since || m.id >= d.since.slice(0, 7)).filter((m) => m.id <= d.counted_to.slice(0, 7));
     const max = Math.max(1, ...all.map((m) => m.minutes));
-    return card("lb-full", "Month by month", "time, and what led each one", `<ul class="lbmonths">${all.map((m) => {
+    return card("lb-full", d.years ? "Year by year" : "Month by month", "time, and what led each one", `<ul class="lbmonths">${all.map((m) => {
       const [n, unit] = time(m.minutes), open = ids.has(m.id);
       const lead = m.plays ? `${m.artist ? `<b>${h(m.artist)}</b>` : ""}${m.song ? `<span>${h(m.song.title)}</span>` : ""}${m.genre ? `<span>${h(m.genre.name)} ${pct(m.genre.share)}</span>` : ""}` : `<span>No plays</span>`;
-      const in_ = `<span class="lbm">${h(month(m.id))}</span><span class="track"><i data-w="${m.minutes / max}"></i></span><span class="lbn">${n} ${unit}</span><span class="lblead2">${lead}</span>`;
+      const in_ = `<span class="lbm">${h(d.years ? m.id : month(m.id))}</span><span class="track"><i data-w="${m.minutes / max}"></i></span><span class="lbn">${n} ${unit}</span><span class="lblead2">${lead}</span>`;
       return `<li>${open ? `<button type="button" data-lookback="${h(m.id)}">${in_}</button>` : `<div>${in_}</div>`}</li>`;
     }).join("")}</ul>`);
   }
@@ -133,7 +134,8 @@
   const row = (a, b) => (a && b ? a + b : (a || b).replace(/ lb-[ab]"/, ' lb-full"'));
   function page(v) {
     const d = v.look, ids = new Set(v.periods.map((p) => p.id));
-    return hero(d, v.story) + row(songs(d), artists(d)) + (d.months ? months(d, ids) : days(d)) + shifts(d) + row(fresh(d), genres(d)) + when(d) + moments(d) + foot(d);
+    YEARS = d.kind === "all";
+    return hero(d, v.story) + row(songs(d), artists(d)) + (d.months || d.years ? months(d, ids) : days(d)) + shifts(d) + row(fresh(d), genres(d)) + when(d) + moments(d) + foot(d);
   }
   function picker(v) {
     const kinds = Object.keys(KIND).filter((k) => v.periods.some((p) => p.kind === k)), same = v.periods.filter((p) => p.kind === v.look.kind);
@@ -254,7 +256,7 @@
   // a cover that doesn't come: the same record as a song without one
   document.addEventListener("error", (e) => {
     const i = e.target;
-    if (i && i.tagName === "IMG" && i.closest("#lookbackBody, #hStory")) i.outerHTML = art("", i.className);
+    if (i && i.tagName === "IMG" && i.closest("#lookbackBody, #hStory, #hLook")) i.outerHTML = art("", i.className);
   }, true);
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("button"); if (!b) return;

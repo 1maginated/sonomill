@@ -1091,6 +1091,8 @@ with any check still to run on the server named.
     83c. **Built** 25 Dec: plays from elsewhere (Spotify's and Google's own files, and ListenBrainz) in one store that the look
     back, the story, Home's numbers and the mixes all read, each play counted once (docs/designs/plays-elsewhere-83c.md). To
     check **[PC]**: a real file from Spotify and from Google, and a real ListenBrainz account.
+    83d. **Built** 25 Dec: a story for a month, a half year and all time, and all time on the look back page
+    (docs/designs/look-back-more-83d.md). To check **[PC]**: a real month, and the card on Home on the first days of January.
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.

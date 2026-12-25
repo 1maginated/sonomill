@@ -80,7 +80,8 @@ DASH_DEFAULTS = {                 # 30 Nov 2026 (#17): the listener's own Home t
     "playlist_files": True,       # 23 Dec 2026 (roadmap 52): listeners may add playlists from a file (Spotify's data download, a CSV)
     "lookback": True,             # 25 Dec 2026 (roadmap 83): each listener's look back at their month and year; off also stops keeping plays for it
     # 25 Dec 2026 (roadmap 83b): the year as a click-through on top of Home, from the first to the last of these days (month-day)
-    "story": True, "story_from": "12-01", "story_to": "12-31",
+    # story_more: a month, a half year and all time play as a story too, from their card on Home and the look back page
+    "story": True, "story_from": "12-01", "story_to": "12-31", "story_more": True,
     "taste_lastfm": True,
     "taste_youtube": True,        # 42b: listeners may upload their YouTube history from a Google Takeout export
     "taste_mal": True,            # 42c: listeners may connect their public MyAnimeList list (needs the mal_client_id key)
@@ -271,7 +272,7 @@ EDITABLE = {
     "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",
                            "password_min_length", "password_tries_per_10min", "password_reset",
                            "wallpaper_account", "wallpaper_mb", "taste_lastfm", "taste_youtube", "taste_mal",
-                           "taste_spotify", "taste_listenbrainz", "playlist_files", "lookback", "story", "story_from", "story_to"),
+                           "taste_spotify", "taste_listenbrainz", "playlist_files", "lookback", "story", "story_more", "story_from", "story_to"),
 }
 _DEFAULTS_FOR = {"requests": REQ_DEFAULTS, "onboarding": ONB_DEFAULTS, "listener_dashboard": DASH_DEFAULTS}
 

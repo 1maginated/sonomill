@@ -31,6 +31,12 @@ class Numbers(Base):
         self.assertEqual(s["artist_covers"], ["nd-a"])
         self.assertEqual([x["title"] for x in s["guess"]], ["Song a", "Song b", "Song c"])   # a long mix is never one of them
 
+    def test_a_month_has_a_cover_for_each_day(self):
+        P = self.keep(run(date(2026, 11, 1), 10, "a") + run(date(2026, 11, 5), 3, "b", 2) + run(date(2026, 11, 20), 2, "m", 9), date(2026, 12, 25))
+        c = L.story(P, "2026-11")["day_covers"]
+        self.assertEqual((len(c), c[0], c[4], c[7], c[10], c[19]), (30, "nd-a", "nd-b", "nd-a", None, None))      # a long mix has no song to show
+        self.assertNotIn("day_covers", L.story(P, "2026"))
+
     def test_no_guess_without_a_clear_answer(self):
         P = self.keep(run(date(2026, 1, 1), 20, "a") + run(date(2026, 2, 1), 20, "b") + run(date(2026, 3, 1), 3, "c"), date(2026, 12, 25))
         self.assertIsNone(L.story(P, "2026")["guess"])
@@ -104,10 +110,30 @@ class Banner(Base):
         mydash.save_prefs("u1", {"lookback": ["month"]})
         self.assertIsNone(W.home("u1")["story"])                          # they don't want their year
 
-    def test_only_a_year_has_one(self):
-        self.assertEqual(len(W.view("u1", "2026")["story"]["minutes"]), 365)
-        self.assertNotIn("story", W.view("u1", "2026-H1"))
-        for pid, state in (("2026-12", "watched"), ("2026", "liked"), ("../x", "hidden"), ("", "")):
+    def test_every_period_has_one_and_the_admin_can_keep_it_to_the_year(self):
+        self.assertEqual([len(W.view("u1", p)["story"]["minutes"]) for p in ("2026", "2026-H1", "2026-04", "all")], [365, 181, 30, 294])
+        self.cfg["story_more"] = False
+        self.assertIn("story", W.view("u1", "2026"))
+        for p in ("2026-H1", "2026-04", "all"):
+            self.assertNotIn("story", W.view("u1", p))
+        self.cfg.update(story=False, story_more=True)
+        self.assertNotIn("story", W.view("u1", "2026-04"))                 # the first switch is for all of them
+        self.assertTrue(settings.DASH_DEFAULTS["story_more"])
+        self.assertIn("story_more", settings.EDITABLE["listener_dashboard"])
+
+    def test_a_month_that_just_ended_can_be_played_from_its_card(self):
+        self.today = date(2026, 9, 3)
+        L.keep(self.dir / "u1", run(date(2026, 3, 1), 200, "a"), S, {"a": "nd-a"}, now=ts(self.today, 3, 30))
+        self.assertEqual(W.home("u1")["card"], {"id": "2026-08", "kind": "month", "done": True, "plays": 31, "story": True, "covers": ["nd-a"]})
+        self.cfg["story_more"] = False
+        self.assertNotIn("story", W.home("u1")["card"])
+        W.seen("u1", "all")                                                # all time has no card: nothing to note
+        self.assertEqual(W._prefs("u1"), {})
+        W.seen("u1", "2026-08")
+        self.assertIsNone(W.home("u1")["card"])
+
+    def test_only_the_year_has_a_banner_to_mark(self):
+        for pid, state in (("2026-12", "watched"), ("all", "watched"), ("2026", "liked"), ("../x", "hidden"), ("", "")):
             with self.assertRaises(ValueError):
                 W.story_mark("u1", pid, state)
 
@@ -137,25 +163,29 @@ class Cards(unittest.TestCase):
       const fs = require("fs"), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
       global.window = { SonoHome: { q: () => null, qa: () => [], h: esc, nf: (n) => Number(n).toLocaleString("en-US"), pct: (x) => Math.round(x * 100) + "%", call() {}, say() {}, art: (id) => "<img " + id + ">" } };
       global.document = { addEventListener() {} };
+      const home = fs.readFileSync(process.env.HOME_JS, "utf8"), at = home.indexOf("  function periodName(");
+      const art = window.SonoHome.art, nf = window.SonoHome.nf, h = esc;
+      Object.assign(window.SonoHome, eval("(() => {" + home.slice(at, home.indexOf("  function detailCards(")) + "return { periodName, periodTitle, lookCard }; })()"));
       eval(fs.readFileSync(process.env.PAGE, "utf8"));
-      const { _build, _look, banner } = window.SonoStory, out = [];
+      const { _build, _look, _mine, banner } = window.SonoStory, out = [];
       for (const v of JSON.parse(process.env.VIEWS)) {
         const cards = _build(v.look, v.story), bad = [];
         for (const c of cards) for (const [B, R] of [[{ x: 24, y: 80, w: 327, h: 250 }, { port: true, u: .9 }], [{ x: 700, y: 90, w: 640, h: 700 }, { port: false, u: 1.2 }]]) {
           const s = c.scene(B, R), num = (o, ks, what) => ks.forEach((k) => { if (!Number.isFinite(o[k])) bad.push(c.key + " " + what + "." + k); });
-          num(s.wheel, ["x", "y", "R"], "wheel"); if (s.grains.length !== v.story.minutes.length) bad.push(c.key + " grains " + s.grains.length);
+          num(s.wheel, ["x", "y", "R"], "wheel"); if (s.grains.length !== cards[0].scene(B, R).grains.length || s.grains.length < 200 || s.grains.length > 800) bad.push(c.key + " grains " + s.grains.length);
           for (const g of s.grains) { num(g, ["x", "y", "w", "h", "a"], "grain"); if (g.a > .05 && (g.x < B.x - 2 || g.x > B.x + B.w + 2 || g.y < B.y - 2 || g.y > B.y + B.h + 2)) bad.push(c.key + " grain outside"); }
           for (const t of s.tiles) { if (!t.c) bad.push(c.key + " tile without a cover"); num(t, t.orbit ? ["s"] : ["x", "y", "s"], "tile"); if (c.key !== "open" && !t.orbit && (t.x - t.s / 2 < B.x - 12 || t.x + t.s / 2 > B.x + B.w + 12)) bad.push(c.key + " tile outside"); }
           for (const l of s.labels || []) num(l, ["x", "y", "size"], "label");
           if (c.picks) c.spots(B, R).forEach((p) => num(p.box, ["x", "y", "w", "h"], "guess"));
         }
         const five = cards.find((c) => c.key === "five"); if (five && five.scene({ x: 0, y: 0, w: 300, h: 300 }, { port: true, u: 1 }).tiles.length !== Math.min(5, v.look.top_songs.length)) bad.push("five: a song without a cover has no place");
-        out.push({ keys: cards.map((c) => c.key), bad: [...new Set(bad)], lit: Object.fromEntries(cards.map((c) => [c.key, c.scene({ x: 0, y: 0, w: 300, h: 300 }, { port: true, u: 1 }).grains.filter((g) => g.a > .05 && g.k).length])),
+        out.push({ mine: _mine(v.look), keys: cards.map((c) => c.key), bad: [...new Set(bad)], lit: Object.fromEntries(cards.map((c) => [c.key, c.scene({ x: 0, y: 0, w: 300, h: 300 }, { port: true, u: 1 }).grains.filter((g) => g.a > .05 && g.k).length])),
           words: Object.fromEntries(cards.map((c) => [c.key, [false, true].map((me) => c.words(me, { guess: null }))])) });
       }
       const lum = (c) => c.map((v) => v / 255).map((v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0), low = [];
       for (let hue = 0; hue < 360; hue += 15) for (const c of [0, .05, .13]) for (const m of ["deep", "vivid", "pale"]) { const l = _look({ h: hue, c, h2: (hue + 180) % 360, c2: Math.max(c, .07) }, m), a = lum(l.ink), b = lum(l.ground), r = (Math.max(a, b) + .05) / (Math.min(a, b) + .05); if (r < 5.5) low.push([hue, c, m, r]); }
-      console.log(JSON.stringify({ out, low, banners: [banner(null), banner({ id: "2026", plays: 5, needed: 20 }), banner({ id: "2026", plays: 50, covers: ["a", "b", "c"], watched: false })] }));"""
+      const cardOf = (c) => window.SonoHome.lookCard({ card: Object.assign({ id: "2026-11", kind: "month", done: true, plays: 50 }, c) });
+      console.log(JSON.stringify({ out, low, home: [cardOf({}), cardOf({ story: true, covers: ["a", "b", "c"] })], banners: [banner(null), banner({ id: "2026", plays: 5, needed: 20 }), banner({ id: "2026", plays: 50, covers: ["a", "b", "c"], watched: false })] }));"""
 
     @classmethod
     def setUpClass(cls):
@@ -164,11 +194,14 @@ class Cards(unittest.TestCase):
         songs = {v: {"title": "Song %s" % v, "artist": a, "duration": 200, "genres": [g]} for v, a, g in (("a", "Ann", "Pop"), ("b", "Ben", "Rock"), ("c", "Cat", "Pop"), ("d", "Ann", "Jazz"), ("e", "", "Pop"), ("f", "Fay", "Rock"))}
         year = run(date(2026, 1, 1), 180, "a", 2) + run(date(2026, 3, 1), 200, "b", 1) + run(date(2026, 8, 1), 140, "c", 2) + run(date(2026, 5, 1), 60, "d") + run(date(2026, 9, 1), 30, "e") + run(date(2026, 10, 1), 20, "f")
         cases = {"year": (year, songs, "2026"), "late": ([(t, v) for t, v in year if t > ts(date(2026, 11, 5))], songs, "2026"), "thin": (run(date(2026, 12, 1), 24, "a"), songs, "2026"),
-                 "bare": (run(date(2026, 1, 5), 300, "a"), {"a": dict(songs["a"], artist="", genres=[], duration=0)}, "2026"), "leap": (run(date(2028, 1, 1), 366, "b", 2), songs, "2028")}
+                 "bare": (run(date(2026, 1, 5), 300, "a"), {"a": dict(songs["a"], artist="", genres=[], duration=0)}, "2026"), "leap": (run(date(2028, 1, 1), 366, "b", 2), songs, "2028"),
+                 "month": (year, songs, "2026-08"), "feb": (year, songs, "2026-02"), "running": (year, songs, "2026-12"), "half": (year, songs, "2026-H1"), "half2": (year, songs, "2026-H2"),
+                 "all": (year, songs, "all"), "years": (run(date(2025, 2, 10), 400, "d", 2) + year, songs, "all"), "decade": (run(date(2016, 2, 10), 3000, "d") + year, songs, "all"),
+                 "newyear": (run(date(2026, 11, 20), 34, "a") + run(date(2026, 12, 1), 20, "b"), songs, "all")}
         views = []
         for k, (plays, s, pid) in cases.items():
             (d / k).mkdir()
-            y = int(pid)
+            y = int(pid[:4]) if pid != "all" else 2026
             L.keep(d / k, sorted(plays), s, {} if k == "bare" else {v: "nd-" + v for v in s}, now=ts(date(y, 12, 31) + timedelta(days=1) if k == "leap" else date(y, 12, 25), 3, 30))
             P = L.Plays(L.read(d / k))
             views.append({"look": L.look(P, pid), "story": L.story(P, pid)})
@@ -181,11 +214,11 @@ class Cards(unittest.TestCase):
         cases["away"] = None
         cls.views = dict(zip(cases, views))
         r = subprocess.run(["node", "-e", cls.JS], capture_output=True, text=True, encoding="utf-8", timeout=90,
-                           env=dict(os.environ, PAGE=str(ST / "story.js"), VIEWS=json.dumps(views), LC_ALL="en_US.UTF-8"))
+                           env=dict(os.environ, PAGE=str(ST / "story.js"), HOME_JS=str(ST / "home.js"), VIEWS=json.dumps(views), LC_ALL="en_US.UTF-8"))
         if r.returncode:
             raise AssertionError(r.stderr)
         got = json.loads(r.stdout)
-        cls.cards, cls.low, cls.banners = dict(zip(cases, got["out"])), got["low"], got["banners"]
+        cls.cards, cls.low, cls.banners, cls.home = dict(zip(cases, got["out"])), got["low"], got["banners"], got["home"]
 
     def test_which_cards_a_history_gets(self):
         self.assertEqual(self.cards["year"]["keys"], ["open", "time", "months", "days", "clock", "fresh", "changed", "artist", "guess", "song", "five"])
@@ -196,6 +229,45 @@ class Cards(unittest.TestCase):
         self.assertNotIn("artist", self.cards["bare"]["keys"])
         for c in self.cards.values():
             self.assertEqual(c["keys"][0], "open")
+
+    def test_a_month_is_the_small_one(self):
+        self.assertEqual(self.cards["month"]["keys"], ["open", "time", "calendar", "changed", "artist", "song"])      # two songs, both known: no "new" and no top list
+        for k in ("month", "feb", "running"):
+            self.assertFalse({"months", "days", "clock", "places", "guess"} & set(self.cards[k]["keys"]), k)
+        w = self.cards["month"]["words"]
+        self.assertEqual((w["open"][0]["title"], self.cards["month"]["mine"]), ("Your August", "My August 2026"))
+        self.assertIn("10% less than January.", self.cards["feb"]["words"]["time"][0]["sub"])
+        self.assertIn("than at the same point of November.", self.cards["running"]["words"]["time"][0]["sub"])
+        self.assertEqual((w["calendar"][0]["big"], w["calendar"][0]["unit"]), ([31, "days"], "of 31"))
+        self.assertEqual(self.cards["month"]["lit"]["calendar"], 1)                         # one fullest day
+        self.assertRegex(w["calendar"][0]["sub"], r"^The fullest was \w+, August \d+, with \d+ plays in ")
+
+    def test_a_half_year_has_what_the_year_has(self):
+        self.assertEqual(self.cards["half"]["keys"], [k for k in self.cards["year"]["keys"] if k != "fresh"])      # two new songs by June are too few
+        w = self.cards["half2"]["words"]
+        self.assertEqual((w["open"][0]["title"], self.cards["half2"]["mine"]), ("July to December", "July to December 2026 so far"))
+        self.assertIn("than at the same point of January to June 2026.", w["time"][0]["sub"])
+        self.assertEqual(w["months"][0]["title"], "September")
+        self.assertEqual(self.cards["half"]["lit"]["days"], self.views["half"]["look"]["moments"]["streak"]["days"])      # a day counts once, though it has two marks
+
+    def test_all_time(self):
+        self.assertEqual(self.cards["years"]["keys"], ["open", "first", "time", "months", "days", "clock", "changed", "artist", "guess", "song", "five"])
+        w = self.cards["years"]["words"]
+        self.assertEqual((w["open"][0]["title"], self.cards["years"]["mine"]), ("All your music", "All my music"))
+        self.assertIn("from February 10, 2025 to December 24, 2026", w["open"][0]["sub"])
+        self.assertEqual((w["months"][0]["lead"], w["months"][0]["title"]), ("Your fullest year", "2026"))
+        self.assertEqual((w["first"][0]["title"], "February 10, 2025" in w["first"][0]["sub"]), ("Song d", True))
+        self.assertEqual(self.cards["all"]["words"]["months"][0]["lead"], "Your fullest month")      # inside one year it goes by month
+        self.assertNotIn("months", self.cards["newyear"]["keys"])
+        for k in ("all", "years", "decade", "newyear"):
+            self.assertNotIn("fresh", self.cards[k]["keys"])
+
+    def test_the_card_on_home(self):
+        old, new = self.home
+        self.assertNotIn("data-story", old)
+        self.assertIn('class="primary" data-lookback="2026-11"', old)
+        self.assertIn('class="primary" data-story="2026-11"', new)
+        self.assertIn('data-lookback="2026-11"', new)
 
     def test_everything_has_a_place(self):
         for k, c in self.cards.items():

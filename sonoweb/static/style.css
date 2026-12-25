@@ -620,7 +620,7 @@ dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
 .lbmoments dt { color: var(--muted); font-size: var(--fs-body); } .lbmoments dd { margin: 0; overflow-wrap: anywhere; }
 .lbfoot { margin: 0; max-width: 80em; text-wrap: pretty; }
 .lbcard { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s5); padding: var(--s5) var(--s6); margin: var(--gap) 0; background-color: var(--g-fill-2); }
-.lbcard > div:first-child { flex: 1 1 320px; } .lbcard p { margin: 2px 0 0; } .lbcard h2 { font-size: var(--fs-section); line-height: var(--lh-section); }
+.lbcard .lbtext { flex: 1 1 320px; } .lbcard .stfan .lbart { width: 72px; } .lbcard .stfan .lbart + .lbart { margin-left: -41px; } .lbcard p { margin: 2px 0 0; } .lbcard h2 { font-size: var(--fs-section); line-height: var(--lh-section); }
 .lbprefs { border: 0; margin: 10px 0; padding: 0; } .lbprefs legend { font-weight: 500; padding: 0; } .kv .lbprefs label { justify-content: flex-start; margin: 0; min-height: var(--hit); }
 .sect .linkbtn { flex: none; }
 @media (max-width: 1023px) { .lb > .lb-a, .lb > .lb-b { grid-column: 1 / -1; } .lbhero { grid-template-columns: minmax(0, 1fr); gap: var(--s5); } .lbfan { order: -1; } }

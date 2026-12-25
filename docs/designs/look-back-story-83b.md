@@ -71,5 +71,5 @@ Text on every ground the code can make keeps a contrast of 5.5:1 or more; a test
 
 ## Left for later
 
-Saving the whole story as a video, music under it (needs songs that play on this page, theme L), and a story for a half year or month.
-Plays from Spotify and other places come with 83c.
+Saving the whole story as a video, music under it (needs songs that play on this page, theme L).
+Plays from Spotify and other places came with 83c, a month, a half year and all time with 83d (look-back-more-83d.md).

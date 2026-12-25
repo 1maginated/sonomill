@@ -47,5 +47,5 @@ counted. No listening age, no made-up character: every line can be checked again
 
 ## Left for later
 
-An all-time view, a comparison of years once there are two, and history imported from Spotify or Last.fm: taste sources keep
+(All time and a story for every period: built 25 Dec, look-back-more-83d.md.) A comparison of years once there are two, and history imported from Spotify or Last.fm: taste sources keep
 counts, not the time of each play.
