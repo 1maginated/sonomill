@@ -158,6 +158,25 @@ class Making(Case):
         self.assertFalse({vid(1), vid(2)} & set(ids))
         self.assertEqual((len(ids), T.view()["aside"]), (18, []))
 
+    def test_one_version_of_a_song_among_the_seeds(self):
+        """25 Dec 2026: a real test had two versions of one song among its 18."""
+        from sonomill.tags import songid
+        name = {vid(1): ("Glass Harbor", "Vela Moon"), vid(4): ("Glass Harbor (Super Slowed)", "Vela Moon"),        # both in the library
+                vid(2): ("Night Ferry", "Oro Fen"), vid(9): ("Night Ferry (Sped Up)", "Oro Fen"),                    # both only on YouTube
+                vid(3): ("Glass Garden", "Vela Moon"), vid(5): ("Night Ferry", "Kestrel Row")}                       # other songs
+        songid.load_library.return_value = [("n%d" % i, t, a, v, 9, i, 200) for i, (v, (t, a)) in enumerate(name.items()) if v not in (vid(2), vid(9))]
+        more, asked = self.seeds + [(vid(i), 5.0, "stars") for i in range(31, 60)], []
+        ladder = lambda now, n, kept: asked.append(n) or more[:n]  # noqa: E731
+        for i in range(31, 60):
+            self.public[vid(i)] = [song(1000 + 20 * i + k) for k in range(12)]
+        with mock.patch.dict(songid._family_cache, clear=True), mock.patch.object(d, "seed_ladder", ladder), \
+             mock.patch.object(R, "names_of", lambda ids, uid: {v: "%s - %s" % name[v][::-1] for v in ids if v in name}):
+            T.create("u1", "Ann")
+            self.assertEqual(self.work(), 0, T.job())
+        ids = [s["id"] for s in T.read("test.json")["seeds"]]
+        self.assertEqual(ids, [vid(i) for i in range(1, 33) if i not in (4, 9)])       # the one played most stays, and none is missed
+        self.assertEqual((asked, T.view()["aside"], len(T.view()["seeds"])), ([30, 32], [], 18))
+
     def test_a_length_the_page_did_not_say_is_looked_up(self):
         T.create("u1", "Ann")
         self.work()
