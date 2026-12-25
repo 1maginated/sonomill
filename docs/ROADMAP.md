@@ -1072,8 +1072,9 @@ with any check still to run on the server named.
     songs and a picture to save. To check on the real server **[PC]**: that the first night keeps the plays, and the page itself.
     83b. **Built** 25 Dec: the year as a click-through of moving cards, from a banner on top of Home in a season the admin
     sets (docs/designs/look-back-story-83b.md). To check on the real server **[PC]**: real covers, and how smooth it is on a phone.
-    83c. Plays from elsewhere (Spotify through ListenBrainz or its data download) in one store that the look back, Home's
-    numbers and the mixes can all read, without counting one play twice.
+    83c. **Built** 25 Dec: plays from elsewhere (Spotify's and Google's own files, and ListenBrainz) in one store that the look
+    back, the story, Home's numbers and the mixes all read, each play counted once (docs/designs/plays-elsewhere-83c.md). To
+    check **[PC]**: a real file from Spotify and from Google, and a real ListenBrainz account.
 57. Not planned yet **[owner]**: Soulseek, torrents or Usenet inside Sonomill (copyright risk on every server that runs
     it; Lidarr in 54 covers it for people who choose it), podcasts (Audiobookshelf suits them) and a phone app of its own
     (Navidrome's players already cover phones). The owner says keep out or plan it.
