@@ -37,20 +37,43 @@ MOST = {"artist": 0.15, "album": 0.10}
 NOT_AN_ALBUM = 40               # a folder or playlist name used as the album holds more songs than this
 
 
+class Genres:
+    """Which songs share genres. rows: the vector rows that count (a library, or everything); genres_of: {song key: [genre]}."""
+
+    def __init__(self, keys, rows, genres_of):
+        from sonomill.mixes import calibrate
+        self.rows = np.asarray(rows, dtype=int)
+        labels = {r: calibrate.labels(genres_of.get(keys[r])) for r in self.rows.tolist()}
+        every = {g: i for i, g in enumerate(sorted(set().union(*labels.values())))} if labels else {}
+        self.has = np.zeros((len(keys), len(every)), dtype=np.float32)
+        for r, gs in labels.items():
+            self.has[r, [every[g] for g in gs]] = 1
+        self.how_many = self.has.sum(1)
+
+    def like(self, seed):
+        """Per vector row, 0 to 1: how much of its genres it has in common with the song in row `seed`. None when that has none."""
+        if not self.how_many[seed]:
+            return None
+        both = self.has @ self.has[seed]
+        out = both / np.maximum(1, self.how_many + self.how_many[seed] - both)
+        known = self.rows[(self.how_many[self.rows] > 0) & (self.rows != seed)]
+        out[self.how_many == 0] = out[known].mean() if len(known) else 0
+        return out
+
+
 class Facts:
     """What the parts know about the songs of one library, as arrays that match the vector rows of a snapshot."""
 
     def __init__(self, snap, rows, genres=None, voices=None, mixes=()):
         """rows: {vector row: navidrome id} of the library. genres: {song key: [genre]}; voices: {song key: True (sung) or False
         (instrumental)}; mixes: song keys that are video mixes, loops or talk."""
-        from sonomill.mixes import calibrate
         from sonomill.tags import songid
         n = len(snap.keys)
         self.keys, self.pos, self.rows = snap.keys, snap.pos, np.array(sorted(rows), dtype=int)
         self.kinds, self.voices = np.zeros(n, dtype=int), np.full(n, -1)
         self.artists, self.albums = np.full(n, -1), np.full(n, -1)
         self.mixes = np.zeros(n, dtype=bool)
-        labels, names, albums, self._songs = {}, {}, {}, []
+        names, albums, self._songs = {}, {}, []
         for r in self.rows.tolist():
             nid, key = rows[r], snap.keys[r]
             _key, _lib, album, artist, title, by = snap.songs[nid]
@@ -63,16 +86,11 @@ class Facts:
             if album:
                 self.albums[r] = albums.setdefault(album, len(albums))
             self.mixes[r] = key in mixes
-            labels[r] = calibrate.labels((genres or {}).get(key))
             self._songs.append((nid, title, by, key, 0, r))
         for a, count in zip(*np.unique(self.albums, return_counts=True)):
             if count > NOT_AN_ALBUM:
                 self.albums[self.albums == a] = -1
-        every = {g: i for i, g in enumerate(sorted(set().union(*labels.values())))} if labels else {}
-        self.genres = np.zeros((n, len(every)), dtype=np.float32)
-        for r, gs in labels.items():
-            self.genres[r, [every[g] for g in gs]] = 1
-        self.how_many = self.genres.sum(1)
+        self.genres = Genres(snap.keys, self.rows, genres or {})
 
     @cached_property
     def versions(self):
@@ -86,20 +104,14 @@ class Facts:
     def known(self):
         """How many songs a part can say something about."""
         r = self.rows
-        return {"songs": len(r), "genre": int((self.how_many[r] > 0).sum()), "voice": int((self.voices[r] >= 0).sum()),
+        return {"songs": len(r), "genre": int((self.genres.how_many[r] > 0).sum()), "voice": int((self.voices[r] >= 0).sum()),
                 "slowed or sped up": int((self.kinds[r] > 0).sum())}
 
     # ---- lifts: one number per vector row, about -1 to 1
     def like(self, part, seed, habits=None):
         """How much each song has in common with the song in vector row `seed`, or None when the part has nothing to say."""
         if part == "genre":
-            if not self.how_many[seed]:
-                return None
-            both = self.genres @ self.genres[seed]
-            out = both / np.maximum(1, self.how_many + self.how_many[seed] - both)
-            known = self.rows[(self.how_many[self.rows] > 0) & (self.rows != seed)]
-            out[self.how_many == 0] = out[known].mean() if len(known) else 0
-            return out
+            return self.genres.like(seed)
         if part == "kind":
             return (self.kinds == self.kinds[seed]).astype(float)
         if part == "voice":
