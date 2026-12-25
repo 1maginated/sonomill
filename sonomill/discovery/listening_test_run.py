@@ -127,11 +127,38 @@ def read_public(ids, job):
     return out
 
 
+def one_version(found, uid, F):
+    """found without a second version of a song that is already in it: the first, played most, stays. Library songs go by their
+    family, songs only played on YouTube by their name."""
+    from sonomill.tags import songid
+    names, out = names_of({s for s, _w, _r in found}, uid), []
+    F.picked = []
+    for s in songid.one_per_family(found, songid.family_map(uid), key=lambda r: r[0]):
+        name = names.get(s[0], "")
+        if name and F.picked_already("", name):
+            continue
+        F.pick(s[0], "", name)
+        out.append(s)
+    F.picked = []
+    return out
+
+
+def choose_seeds(uid, F, now, kept):
+    """The seeds and the spare ones, one version of each song (25 Dec 2026: a test had two versions of one song among its 18)."""
+    n = want = T.SEEDS + T.SPARE_SEEDS
+    while True:
+        got = engine.seed_ladder(now.timestamp(), n=want, kept=kept)
+        out = one_version(got, uid, F)
+        if len(out) >= n or len(got) < want:                     # enough, or there are no more songs to ask for
+            return out
+        want += n - len(out)
+
+
 def draw(test, job, now):
     job.say("Choosing songs you play from each of your tastes")
     F, state = known(test, now)
     from sonomill.discovery import choices
-    found = engine.seed_ladder(now.timestamp(), n=T.SEEDS + T.SPARE_SEEDS, kept=choices.plan_signals(state["tracks"], now)["kept"])
+    found = choose_seeds(test["uid"], F, now, choices.plan_signals(state["tracks"], now)["kept"])
     if len(found) < T.SEEDS:
         raise Problem("The test needs %d songs you play from YouTube to start from, and found %d. Play some more music first." % (T.SEEDS, len(found)))
     public = read_public([s for s, _w, _r in found], job)
