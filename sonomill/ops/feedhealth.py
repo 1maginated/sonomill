@@ -300,7 +300,7 @@ def _alerts_row(d=None, t=None):
         names = {"ntfy": "ntfy", "webhook": "the alert webhook", "heartbeat": "the check-in address"}
         return {"key": "feed:alerts", "name": "phone alerts", "level": "warn", "sig": ",".join(k for k, _a, _w in bad),
                 "text": "; ".join("the last message to %s failed (%s)" % (names[k], w) for k, _a, w in bad)
-                        + ". Check the address in Services & keys and send a test from Settings > Notifications."}
+                        + ". Check the address in Services and keys and send a test from Settings > Notifications."}
     seen = [r.get("ok_at") for k, r in d.items() if t.get(k) and isinstance(r, dict) and r.get("ok_at")]
     if not seen:
         return {"key": "feed:alerts", "name": "phone alerts", "level": "info", "text": "nothing has been sent yet"}

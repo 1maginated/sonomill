@@ -172,6 +172,19 @@ def _activity():
     }
 
 
+def _songs():
+    """What Navidrome has, in every library and format. Without its database: the MP3 files in the library folder."""
+    try:
+        from sonomill.core import ndread
+        con = ndread.connect(row_factory=None)
+        try:
+            return con.execute("select count(*) from media_file where missing = 0").fetchone()[0]
+        finally:
+            con.close()
+    except Exception:
+        return c.count_files(c.LIB)
+
+
 def get():
     alerts = []
     status = "ok"
@@ -202,7 +215,7 @@ def get():
             alerts.append({"level": "warn", "text": f"Newest backup is {c.ago(age)} old (older than 3 days)"})
 
     # 5. Library
-    mp3_count = c.count_files(c.LIB)
+    songs = _songs()
 
     # 6. Activity
     act = _activity()
@@ -219,7 +232,7 @@ def get():
     else:
         stats_items.append(c.stat("Container", "unknown"))
 
-    stats_items.append(c.stat("MP3s in library", f"{mp3_count:,}"))
+    stats_items.append(c.stat("Songs", f"{songs:,}"))
 
     if db_mb is not None:
         stats_items.append(c.stat("Database", f"{db_mb:.1f} MB"))
@@ -270,7 +283,7 @@ def get():
 
     # Summary
     uptime_short = uptime if uptime else "unknown"
-    summary = f"{'up' if ping_ok else 'DOWN'}, {uptime_short}, {mp3_count:,} MP3s, {act['starts_24h']} starts today"
+    summary = f"{'up' if ping_ok else 'DOWN'}, {uptime_short}, {songs:,} songs, {act['starts_24h']} starts today"
 
     return {
         "status": status,
@@ -290,7 +303,7 @@ def feed():
         act = _activity()
         name, _age, n = _backups()
         return {"ok": ok, "ms": round(ms) if ms is not None else None, "starts_24h": act["starts_24h"], "starts_7d": act["starts_7d"],
-                "mp3": c.count_files(c.LIB), "backup_age": c.file_age(os.path.join(str(_sp.ND_DATA / r"backup"), name)) if name else None,
+                "songs": _songs(), "backup_age": c.file_age(os.path.join(str(_sp.ND_DATA / r"backup"), name)) if name else None,
                 "backup_count": n, "container": _container_uptime(), "db_mb": _db_size_mb()}
 
     s = fk.bg("navidrome.snap", snap, 30)
@@ -301,6 +314,6 @@ def feed():
         alerts.append({"key": "nav-down", "level": "bad", "text": "Navidrome does not answer on port 4533", "link": "#/navidrome"})
     if s["backup_age"] is not None and s["backup_age"] > 3 * 86400:
         alerts.append({"key": "navidrome-backup-old", "level": "warn", "text": "Newest backup is %s old (older than 3 days)" % c.ago(s["backup_age"]), "link": "#/navidrome"})
-    return {"alerts": alerts, "metrics": {"nav_up": s["ok"], "nav_ms": s["ms"], "mp3_count": s["mp3"], "starts_24h": s["starts_24h"], "starts_7d": s["starts_7d"],
+    return {"alerts": alerts, "metrics": {"nav_up": s["ok"], "nav_ms": s["ms"], "song_count": s["songs"], "starts_24h": s["starts_24h"], "starts_7d": s["starts_7d"],
                                           "backup_age_s": int(s["backup_age"]) if s["backup_age"] is not None else None, "backup_count": s["backup_count"],
                                           "nav_container": s["container"], "nav_db_mb": round(s["db_mb"], 1) if s["db_mb"] is not None else None}}

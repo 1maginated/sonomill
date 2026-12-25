@@ -2,13 +2,13 @@
 r"""sonomill/ops/health_alerts.py, was health_alerts.py (2 Dec 2026) - tell the admin when something breaks, without them opening the dashboard.
 
 Every run (the scheduler's "health-alerts" job, every 10 minutes):
-  1. Calls the check-in address (Settings > Services & keys > "Check-in address", e.g. healthchecks.io or an Uptime Kuma push
+  1. Calls the check-in address (Settings > Services and keys > "Check-in address", e.g. healthchecks.io or an Uptime Kuma push
      monitor). This is first and needs nothing else to work: when the machine, Docker or the scheduler is down, the calls stop
      and THAT service alerts you. Nothing running on a dead machine can.
   2. Runs the same health checks as the dashboard's System > Backups list (feedhealth.py: jobs, listen receiver, Navidrome's
      database backup, Sonomill's own backup, disk space ...).
   3. Sends one push per check that turns warn or bad, again when it changes or after "repeat_hours", and one "fixed" message
-     when it recovers. Targets: ntfy (free phone app, Settings > Services & keys > "Phone alerts (ntfy)") and/or a Discord,
+     when it recovers. Targets: ntfy (free phone app, Settings > Services and keys > "Phone alerts (ntfy)") and/or a Discord,
      Slack or other JSON webhook ("Alert webhook"). With neither set, only the check-in runs.
 
 Settings (config.json "alerts", all optional): {"enabled": true, "min_level": "warn" | "bad", "repeat_hours": 24,

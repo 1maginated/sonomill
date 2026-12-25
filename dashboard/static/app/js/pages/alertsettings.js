@@ -1,7 +1,7 @@
 // alertsettings.js - Settings > Alerts (14 Dec 2026, roadmap item 39). Which health checks reach the phone and from which
 // level, how often a problem is repeated, a test button, and a short guide to setting up ntfy on a phone.
 // Data and actions: panels/alert_settings.py (list, save, test, watch_add, watch_remove). Choices are saved in config.json "alerts"; the addresses
-// stay in Settings > Services & keys and never reach this page.
+// stay in Settings > Services and keys and never reach this page.
 import { esc } from '../util.js';
 import { post } from '../api.js';
 import { icon } from '../ui/icon.js';
@@ -35,7 +35,7 @@ export function failNote(delivery) {
   const bad = Object.entries(delivery || {}).filter(([, r]) => failed(r));
   if (!bad.length) return '';
   const lines = bad.map(([k, r]) => `The last message to ${esc(TO[k])} failed on ${esc(when(r.fail_at))}: ${esc(r.why || 'sending failed')}.`).join(' ');
-  return `<p class="sx-foot al-fail" role="status">${lines} Check the address in <a href="#/settings/keys">Services &amp; keys</a>,
+  return `<p class="sx-foot al-fail" role="status">${lines} Check the address in <a href="#/settings/keys">Services and keys</a>,
     then send a test.</p>`;
 }
 
@@ -53,7 +53,7 @@ function checkRow(c, usual) {
 
 function guide(t) {
   const set = t.ntfy || t.webhook;
-  return `<details class="al-guide"${set ? '' : ' open'}><summary>Set up alerts on your phone</summary>
+  return `<details class="al-guide lx-more"${set ? '' : ' open'}><summary>Set up alerts on your phone</summary>
     <ol class="al-steps">
       <li>Install the free <b>ntfy</b> app on your phone (Android or iPhone). No account is needed.</li>
       <li>In the app, tap <b>+</b> and subscribe to a topic with a long name nobody could guess, for example

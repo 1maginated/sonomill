@@ -20,7 +20,7 @@ matching rules are the same as the PowerShell version, which has run on the owne
   * Songs whose lyrics were moved into the lyrics-quarantine folder (a wrong match) are never looked up again.
 
 Writes only <song>.lrc / <song>.txt sidecars and its own state files next to this script. Never touches audio or tags.
-Sends only artist and title text, with this install's contact in the User-Agent (Settings > Services & keys).
+Sends only artist and title text, with this install's contact in the User-Agent (Settings > Services and keys).
 
   python lyrics-sync.py --dry-run --limit 20    show what it would search for, no network
   python lyrics-sync.py --limit 20              try 20 songs for real

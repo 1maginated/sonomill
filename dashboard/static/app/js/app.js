@@ -308,7 +308,9 @@ async function onRoute(r) {
   const top = def.menu && tab === tabs[0].id;
   const tt = tabs.length > 1 && !top ? (tabs.find(t => t.id === tab) || {}).title : '';
   document.title = (tt ? tt + ' · ' : '') + def.title + ' · Sonomill';
-  el.ptitle.textContent = def.menu && tt ? tt : def.title;   // a settings screen has no tab row to say which one it is
+  const title = def.menu && tt ? tt : def.title;
+  el.ptitle.textContent = title;
+  el.ptitle.classList.toggle('long', title.length > 10);   // a settings screen has no tab row to say which one it is
   renderTabs(true);
   renderChrome();
   renderBack(def, tab, tabs);

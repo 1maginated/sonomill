@@ -37,7 +37,7 @@ def _builtin():
     st = scheduler.read_status()
     if not st:
         return {"status": "warn", "summary": "scheduler not running",
-                "blocks": [{"type": "text", "tone": "warn", "text": "No scheduler status yet (%s). Start it: python scheduler.py run, "
+                "blocks": [{"type": "text", "tone": "warn", "text": "Sonomill's scheduler hasn't run here yet (no %s). Start it with `sonomill run`, "
                             "or the scheduler container." % scheduler.STATUS_FILE}],
                 "alerts": [{"level": "warn", "text": "The Sonomill scheduler has not written its status file"}]}
     rows, alerts, status, now = [], [], "ok", datetime.now()

@@ -156,6 +156,7 @@ td.dim, td.dim * { color: var(--text-meta); }
 @media (max-width: 767px) {
   /* menu button, title and icons stay on one row; the health pill drops under the title inside .ttl */
   .head .ttl { flex: 1 1 120px; }
+  .head h1.long { font-size: var(--fs-dialog); line-height: var(--lh-dialog); }   /* "Sign-in and security" took three lines (25 Dec 2026) */
 }
 @media (max-width: 767px), (pointer: coarse) {
   .toggle button, .seg a, .seg button, .seg [role="radio"], .seg [role="tab"] { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }

@@ -15,12 +15,12 @@ What goes in (config.json "backup", all optional):
   music   false  the audio files themselves. Most can be downloaded again from the playlists, so they are off by default;
                  switch on when the backup target has room.
 
-Where it goes: Settings > Services & keys > "Backup location" (or SONO_BACKUP_REPOSITORY). Empty = a folder on this computer
+Where it goes: Settings > Services and keys > "Backup location" (or SONO_BACKUP_REPOSITORY). Empty = a folder on this computer
 (Docker: the SONO_BACKUP_DIR folder from .env; otherwise "sonomill-backups" next to the home folder). That protects against
 mistakes and a broken database, not against a dead disk, so add an off-site location when you can, e.g. rclone:gdrive:sonomill
 after `rclone config` (docs/BACKUPS.md walks through it).
 
-The password: generated on the first run and kept in Settings > Services & keys > "Backup password" (keys.secrets.json).
+The password: generated on the first run and kept in Settings > Services and keys > "Backup password" (keys.secrets.json).
 Without it the backup cannot be read, so print it once with `python -m sonomill.ops.backup password` and keep it somewhere off this machine.
 
   python -m sonomill.ops.backup run [--dry-run]      back up now (the scheduler's "backup" job runs it nightly)

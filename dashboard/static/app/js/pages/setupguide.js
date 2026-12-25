@@ -8,6 +8,7 @@
 // "preview" action, which reads and writes nothing, and no other address is called.
 // Plan: docs/designs/admin-onboarding.md.
 import { esc } from '../util.js';
+import { plural } from '../ui/sections.js';
 import { getJSON, post } from '../api.js';
 import { icon } from '../ui/icon.js';
 import { toast } from '../ui/toast.js';
@@ -144,7 +145,7 @@ export function guideHtml(d) {
         What's below is up to you.</p></div>`
     : `<div class="sg-head"><div class="sg-fig" aria-label="${sm.required_done} of ${sm.required_total} required steps done">${sm.required_done}<span> of ${sm.required_total}</span></div>
         <div class="sg-track" aria-hidden="true">${track}</div>
-        <p class="sg-lede">Four steps get Sonomill playing. ${sm.next ? 'Next: ' + esc(sm.next.title) + '.' : ''}</p>
+        <p class="sg-lede">${plural(sm.required_total - sm.required_done, 'One step is', `${sm.required_total - sm.required_done} steps are`)} left before Sonomill plays. ${sm.next ? 'Next: ' + esc(sm.next.title) + '.' : ''}</p>
         <p class="sx-foot">New install: some checks on Home and System &gt; Health stay red until the first sync and the first night's backup.
           They turn green by themselves once these steps are done.</p></div>`;
   const dismiss = sm.done || d.preview ? '' : (st.hidden || st.later

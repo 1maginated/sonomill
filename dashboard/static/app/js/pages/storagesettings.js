@@ -1,7 +1,7 @@
 // storagesettings.js - Settings > Storage and backups (14 Dec 2026, roadmap item 41c). Where music, Sonomill's data and
 // the backups live with their free space (read only), the storage guard's levels (users.json "storage_guard") and what the
 // backup keeps (config.json "backup"). Data and actions: panels/storage_settings.py (save asks first). The backup's time
-// is the "backup" job in Settings > Schedule; its location and password are in Services & keys.
+// is the "backup" job in Settings > Schedule; its location and password are in Services and keys.
 import { esc } from '../util.js';
 import { getJSON, post } from '../api.js';
 import { toast } from '../ui/toast.js';
@@ -19,16 +19,16 @@ function foldersHtml(list) {
   return `<ul class="st-folders">${list.map(f => `<li>
       <b>${esc(f.name)}</b>
       <span class="num st-path">${esc(f.path)}</span>
-      <span class="muted">${f.offsite ? 'set in Services &amp; keys' : esc(gb(f.free_gb))}</span></li>`).join('')}</ul>
+      <span class="muted">${f.offsite ? 'set in Services and keys' : esc(gb(f.free_gb))}</span></li>`).join('')}</ul>
     <p class="sx-foot">Sonomill never moves files by itself. To move the music folder, change it in <a href="#/settings/server">Server config</a>
       and in Navidrome's own settings together (INSTALL.md shows how). Choose where backups go under Backups. The backup password
-      is in <a href="#/settings/keys">Services &amp; keys</a>.</p>`;
+      is in <a href="#/settings/keys">Services and keys</a>.</p>`;
 }
 
-// 22 Dec 2026 (from the fresh-install test): the backup folder can be picked here, not only typed in Services & keys
+// 22 Dec 2026 (from the fresh-install test): the backup folder can be picked here, not only typed in Services and keys
 export function placeHtml(p) {
   if (!p) return '';
-  const online = `An online drive (Google Drive, OneDrive, S3 and more) is set in <a href="#/settings/keys">Services &amp; keys</a>, Backup location.`;
+  const online = `An online drive (Google Drive, OneDrive, S3 and more) is set in <a href="#/settings/keys">Services and keys</a>, Backup location.`;
   if (p.fixed) {
     return `<div class="cs-block"><h4>Where backups go</h4><p class="sx-foot">${p.fixed === 'docker'
       ? 'Docker sets the folder: change <b>SONO_BACKUP_DIR</b> in .env to one on another drive, then start Sonomill again.'

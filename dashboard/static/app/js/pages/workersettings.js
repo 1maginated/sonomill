@@ -101,7 +101,7 @@ function formHtml(d, draft) {
       <p class="muted cs-gap">${esc(PROFILE_SUB[draft.profile] || '')}</p>
     </div>
     <div class="cs-block"><h4>When the Worker is busy</h4>
-      <div class="switchrow"><div><b>Send the job to</b><div class="muted">A cloud model needs a key in Services &amp; keys; without one it is skipped.</div></div>
+      <div class="switchrow"><div><b>Send the job to</b><div class="muted">A cloud model needs a key in Services and keys; without one it is skipped.</div></div>
         <select class="inp plain" id="wk-fallback" aria-label="Where a job goes when the Worker is busy">${(known ? FALLBACK : FALLBACK.concat([[fb, fb]])).map(([v, t]) =>
           `<option value="${esc(v)}" ${v === fb ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
       ${draft.fallback.length ? '' : `<label class="wk-inline" for="wk-wait"><span>Wait at most</span><span class="wk-num"><input class="inp plain" id="wk-wait" type="number" inputmode="numeric"

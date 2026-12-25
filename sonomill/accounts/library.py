@@ -400,11 +400,11 @@ def check(api=None, con=None):
             rows.append(Row("ok", "%s is an admin and sees every library" % uid, "LISTENER_IS_ADMIN")); continue
         granted = sorted(int(l["id"]) for l in (api._raw("GET", "/api/user/%s" % nd).get("libraries") or []))
         if lid is None:
-            rows.append(Row("bad", "%s has no own library (run listener_library.py setup %s)" % (uid, uid), "LISTENER_NO_LIBRARY"))
+            rows.append(Row("bad", "%s has no library of their own yet: press Set up their library on their card under Listeners" % uid, "LISTENER_NO_LIBRARY"))
         elif granted != sorted([lid] + extra_of(uid)):
             want = sorted([lid] + extra_of(uid))
-            rows.append(Row("bad", "%s is granted libraries %s, should be %s (run listener_library.py setup %s --apply)"
-                            % (uid, granted, want if len(want) > 1 else "only %s" % lid, uid), "LISTENER_EXTRA_GRANTS"))
+            rows.append(Row("bad", "%s is granted libraries %s, should be %s: press Set up their library on their card under Listeners"
+                            % (uid, granted, want if len(want) > 1 else "only %s" % lid), "LISTENER_EXTRA_GRANTS"))
         else:
             n = con.execute("select count(*) from media_file where missing = 0 and library_id = ?", (lid,)).fetchone()[0]
             k = len(extra_of(uid))

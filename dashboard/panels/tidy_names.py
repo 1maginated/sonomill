@@ -3,7 +3,7 @@
 Page: pages/tidynames.js. Design: docs/designs/rename-48g.md.
   preview {template}   runs `python -m sonomill.ops.rename_plan --template ...` in the background (read only, no question)
   rename {}            runs `python -m sonomill.ops.rename_apply --apply`: asks first, and refuses while the 48c switch
-                       ("Songs you already have") is off, while another job here runs, or when the preview is over a day old
+                       ("Write tags into songs Sonomill didn't add") is off, while another job here runs, or when the preview is over a day old
   undo {}              runs `python -m sonomill.ops.rename_apply --undo` for the newest rename not undone yet: asks first
 Every rename keeps digest/rename-undo-<time>.json and pins each song's key (songkey), so plays, tags and mixes stay.
 """
@@ -130,7 +130,7 @@ def act(action, body, ctx):
         return 200, {"ok": True, "running": True, "message": "Making the preview. Nothing moves."}
     if action == "rename":
         if not switch_on():
-            return 400, {"error": "Renaming touches songs Sonomill didn't add. Turn on \"Songs you already have\" on Library > Overview first."}
+            return 400, {"error": "Renaming touches songs Sonomill didn't add. Turn on \"Write tags into songs Sonomill didn't add\" on Library > Overview first."}
         rep = c.read_json(preview_file(), None)
         moves = (rep or {}).get("counts", {}).get("move", 0) if isinstance(rep, dict) else 0
         if not moves:

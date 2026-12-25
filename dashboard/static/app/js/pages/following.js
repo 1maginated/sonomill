@@ -4,7 +4,7 @@
 // the admin picks one. New releases (albums, EPs and singles out since the follow) are listed newest first; Clear takes
 // one off for good, Clear all takes them all. The nightly run checks by itself; Check now does it at once. Nothing here
 // downloads by itself: "Get it" (below) asks for one release's songs.
-// 19 Dec 2026 (roadmap 54 step 2): with Lidarr set up in Settings > Services & keys, a switch "Get albums with Lidarr";
+// 19 Dec 2026 (roadmap 54 step 2): with Lidarr set up in Settings > Services and keys, a switch "Get albums with Lidarr";
 // with it on, each release has "Get with Lidarr" and shows what Lidarr is doing with it.
 // 21 Dec 2026 (roadmap 53 step 3): without Lidarr, a release that is out has "Get it": Sonomill reads its track list from
 // MusicBrainz, finds each song on YouTube Music and puts it in the request queue (sonomill/ops/release_get.py). The row

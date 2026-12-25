@@ -27,10 +27,12 @@ const when = t => {
 const ago = t => { const s = Date.now() / 1000 - t; return s < 90 ? Math.round(s) + ' s ago' : s < 5400 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; };
 const card = (id, ic, title, sum, cls = '') => `<section class="card ${cls}" aria-labelledby="ls-${id}-t"><div class="chead"><span class="ico">${icon(ic)}</span>
   <div class="ct"><h3 id="ls-${id}-t">${esc(title)}</h3><div class="sum" id="ls-${id}-sum">${esc(sum)}</div></div></div><div id="ls-${id}">${skeleton(2)}</div></section>`;
+const FIRST = '<b>No plays yet</b><br>Play a song in your music app, and it shows here.';
+const nothing = what => `<div class="empty">${icon('headphones', 'lg')}<div>${what}</div></div>`;
 const unavailable = what => `<div class="errstate"><div><b>Unavailable</b><br>${esc(what)}</div></div>`;
 
 function nowHtml(n) {
-  if (!n) return `<div class="empty">${icon('headphones', 'lg')}<div><b>No track starts captured yet</b><br>The getNowPlaying poller and the Now Playing log both feed this card.</div></div>`;
+  if (!n) return nothing(FIRST);
   const playing = n.state === 'playing';
   const pct = n.duration ? Math.min(100, Math.round(100 * (Date.now() / 1000 - n.started) / n.duration)) : 0;
   const chips = [playing ? '' : 'last played ' + ago(n.started), n.plays_today ? (n.plays_today === 1 ? '1st play today' : n.plays_today + ' plays today') : '',
@@ -129,7 +131,7 @@ export function mount(root) {
       const p = await getJSON('/api/panel/listening_now');
       const d = p && p.data;
       if (!d) {
-        ['ls-now', 'ls-today', 'ls-days', 'ls-lot', 'ls-recent'].forEach(id => put($(id), unavailable(p && p.summary ? p.summary : 'No listening data.')));
+        ['ls-now', 'ls-today', 'ls-days', 'ls-lot', 'ls-recent'].forEach(id => put($(id), p && p.status !== 'bad' ? nothing(id === 'ls-now' ? FIRST : 'Fills in once there are plays.') : unavailable((p && p.summary) || 'No listening data.')));
         return;
       }
       const n = d.now || {};
@@ -140,7 +142,7 @@ export function mount(root) {
       put($('ls-lot'), lotHtml(d.skipped_lot || []));
       put($('ls-recent'), recentHtml(d.recent || []));
       const cap = d.capture || {};
-      text($('ls-foot'), `Source: listening_now panel (skipdata.py judges each start against the scrobbles). ${cap.starts || 0} starts captured since ${cap.first ? new Date(cap.first * 1000).toLocaleDateString() : '?'}, ${cap.from_poll || 0} of them from the getNowPlaying poll${cap.browser ? `, plus ${cap.browser} browser plays (Web Scrobbler) in 14 days` : ''}. Updated ${clock(Date.now() / 1000)}.`);
+      text($('ls-foot'), `${cap.starts || 0} song starts seen since ${cap.first ? new Date(cap.first * 1000).toLocaleDateString() : 'today'}, ${cap.from_poll || 0} of them by asking Navidrome what is playing${cap.browser ? `, plus ${cap.browser} browser plays (Web Scrobbler) in 14 days` : ''}. Updated ${clock(Date.now() / 1000)}.`);
     } catch (e) {
       ['ls-now', 'ls-today', 'ls-days', 'ls-lot', 'ls-recent'].forEach(id => put($(id), unavailable('The listening panel did not answer (' + (e.message || 'error') + ').')));
     }
@@ -152,7 +154,7 @@ export function mount(root) {
       put($('ls-brain'), brainHtml(p));
     } catch (e) { put($('ls-brain'), unavailable('The Brain panel did not answer.')); }
   }, 60);
-  const w3 = watchPanel($('ls-profile'), 'listening', 120, p => { text($('ls-profile-sum'), p && p.summary ? p.summary : ''); put($('ls-profile'), profileHtml(p && p.data) || unavailable('No listening digest yet.')); },
+  const w3 = watchPanel($('ls-profile'), 'listening', 120, p => { text($('ls-profile-sum'), p && p.data && p.summary ? p.summary : 'what you play most, from the nightly digest'); put($('ls-profile'), profileHtml(p && p.data) || nothing('Fills in after the first night with plays.')); },
     () => put($('ls-profile'), unavailable('The listening digest did not answer.')));
   root.querySelector('[data-panel="brain_slate"]').addEventListener('refresh-card', () => w2.refresh());
   // the progress bar moves every second between the 20 s refreshes

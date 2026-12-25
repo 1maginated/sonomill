@@ -433,7 +433,6 @@ def _ask_llm(proxied=False):
 
 
 # ---- Dashboard app: static files, action dispatcher, feed ------------------------------
-APP_VERSION = "ui-phase1"
 STATIC_APP = HERE / "static" / "app"
 STATIC_MIME = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".png": "image/png", ".ico": "image/x-icon",
@@ -1130,7 +1129,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/info":
                 return self._send(200, {"local": self._is_local(), "global": folders_for("_global"),
                                         "viewer": "this PC" if self._is_local() else "tailnet device" if self._is_tailnet() else "other",
-                                        "bound": list(STATE["bound"]), "version": APP_VERSION})
+                                        "bound": list(STATE["bound"]), "version": installed_version()})
             if path == "/api/browse":
                 d = browse(qp)
                 return self._send(200 if d else 404, d or {"error": "not found or not allowed"})
