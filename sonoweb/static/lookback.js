@@ -98,7 +98,7 @@
 
   function when(d) {
     const night = d.night_share >= .15 ? `<p class="small muted">${pct(d.night_share)} of your plays were between midnight and 6 AM.</p>` : "";
-    return card("lb-full", "When you listened", "plays by weekday and hour", H.heatmap(d.grid) + night);
+    return places(d) + card("lb-full", "When you listened", "plays by weekday and hour", H.heatmap(d.grid) + night);
   }
 
   function fresh(d) {
@@ -133,7 +133,7 @@
   const row = (a, b) => (a && b ? a + b : (a || b).replace(/ lb-[ab]"/, ' lb-full"'));
   function page(v) {
     const d = v.look, ids = new Set(v.periods.map((p) => p.id));
-    return hero(d) + row(songs(d), artists(d)) + (d.months ? months(d, ids) : days(d)) + shifts(d) + row(fresh(d), genres(d)) + places(d) + when(d) + moments(d) + foot(d);
+    return hero(d) + row(songs(d), artists(d)) + (d.months ? months(d, ids) : days(d)) + shifts(d) + row(fresh(d), genres(d)) + when(d) + moments(d) + foot(d);
   }
   function picker(v) {
     const kinds = Object.keys(KIND).filter((k) => v.periods.some((p) => p.kind === k)), same = v.periods.filter((p) => p.kind === v.look.kind);

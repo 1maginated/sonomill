@@ -126,11 +126,11 @@ So that a listener can look back at their month and year, the nightly digest kee
 length and genres in their own state folder (`digest/users/<uid>/lookback/plays.json`, the owner's in `digest/lookback/`).
 Navidrome has the same plays, but forgets those of a song that is deleted.
 
-- What they play elsewhere (above) is put in when they open it and isn't kept in this file.
 - Only that listener can open their look back. The picture they can save is drawn in their browser and isn't sent anywhere.
 - Anyone who can open the server's files, such as the server's owner, can read the file.
 - A listener who unticks every kind under You > Preferences > Look back at has no look back, and no new plays are kept for it.
   The owner can switch it off for everyone (`listener_dashboard.lookback`). What was kept stays until the file is deleted by hand.
+- What they play elsewhere (above) is put in when they open it and isn't kept in this file.
 
 ## The website
 
