@@ -2,6 +2,7 @@
 it ran the code from before the update for days, because the updater only knew the dashboard and the listener page."""
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -150,12 +151,19 @@ class RealTasks(unittest.TestCase):
     def folder(self, name):
         d = Path(self.tmp.name) / name
         d.mkdir()
+        # like the real one: it takes a port and gives up when an old copy still has it. python -m fake.listen_receiver runs the same
         (d / "listen_receiver.py").write_text(
-            "import os, pathlib, time\nh = pathlib.Path(__file__).resolve().parent\n(h / 'pid.txt').write_text(str(os.getpid()))\ntime.sleep(600)\n",
-            encoding="utf-8")
-        for file, wait in (("waits.vbs", "True"), ("leaves.vbs", "False")):
-            (d / file).write_text('Dim c, a\nFor Each a In WScript.Arguments\nc = c & """" & a & """ "\nNext\n'
-                                  'CreateObject("WScript.Shell").Run Trim(c), 0, %s\n' % wait, encoding="ascii")
+            "import os, pathlib, socket, sys, time\nh = pathlib.Path(os.path.abspath(sys.argv[0])).parent\nh = h.parent if h.name == 'fake' else h\n"
+            "s = socket.socket()\ntry:\n    s.bind(('127.0.0.1', int((h / 'port.txt').read_text())))\nexcept OSError:\n    sys.exit(1)\n"
+            "s.listen()\n(h / 'pid.txt').write_text(str(os.getpid()))\ntime.sleep(600)\n", encoding="utf-8")
+        (d / "fake").mkdir()
+        (d / "fake" / "listen_receiver.py").write_text((d / "listen_receiver.py").read_text(encoding="utf-8"), encoding="utf-8")
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            (d / "port.txt").write_text(str(s.getsockname()[1]))
+        for file, wait, first in (("waits.vbs", "True", ""), ("leaves.vbs", "False", ""), ("cmd.vbs", "True", "cmd /c ")):
+            (d / file).write_text('Dim c, a\nFor Each a In WScript.Arguments\nIf InStr(a, " ") Then a = """" & a & """"\nc = c & a & " "\nNext\n'
+                                  'CreateObject("WScript.Shell").Run "%s" & Trim(c), 0, %s\n' % (first, wait), encoding="ascii")
         return d
 
     def pid(self, d, other_than=None):
@@ -186,9 +194,12 @@ class RealTasks(unittest.TestCase):
                                  "Unregister-ScheduledTask -TaskName '%s' -Confirm:$false -ErrorAction SilentlyContinue; exit 0" % self.TASK)
 
     def task(self, d, how):
+        how, _, module = how.partition(" ")
         script = str(d / "listen_receiver.py")
         run, args = (sys.executable, '"%s" --bind 127.0.0.1' % script) if how == "direct" else (
             "wscript.exe", '//B //Nologo "%s" "%s" "%s" --bind 127.0.0.1' % (d / (how + ".vbs"), sys.executable, script))
+        if module:                                       # as on the real server: no folder in Python's own command line
+            run, args = "wscript.exe", '//B //Nologo "%s" "%s" -m fake.listen_receiver --bind 127.0.0.1' % (d / (how + ".vbs"), sys.executable)
         if how == "relative":
             run, args = sys.executable, "listen_receiver.py --bind 127.0.0.1"
         self.ps("$a=New-ScheduledTaskAction -Execute '%s' -Argument '%s' -WorkingDirectory '%s'; "
@@ -198,14 +209,15 @@ class RealTasks(unittest.TestCase):
 
     def test_the_old_process_is_gone_and_a_new_one_runs(self):
         other = self.folder("second copy")
-        keep = subprocess.Popen([sys.executable, str(other / "listen_receiver.py")])
+        keep = subprocess.Popen([sys.executable, "-m", "fake.listen_receiver", "--bind", "127.0.0.1"], cwd=str(other))
         self.addCleanup(keep.wait)
         self.addCleanup(keep.kill)
-        for how in ("waits", "leaves", "direct", "relative"):
+        self.pid(other)
+        for n, how in enumerate(("waits", "leaves", "direct", "relative", "waits module", "leaves module", "cmd module")):
             with self.subTest(how=how):
                 d = self.folder(how)
                 with mock.patch.object(UP, "ROOT", d):
-                    self.assertEqual(UP._refresh(self.TASK), "absent" if how == "waits" else "off", self.log)
+                    self.assertEqual(UP._refresh(self.TASK), "off" if n else "absent", self.log)
                     self.task(d, how)
                     self.assertEqual(UP._refresh(self.TASK), "off", self.log)          # it isn't running: left alone
                     self.ps("Start-ScheduledTask -TaskName '%s'" % self.TASK)
@@ -218,6 +230,14 @@ class RealTasks(unittest.TestCase):
                     self.assertFalse(self.alive(old), how)
                     self.assertTrue(self.alive(new), how)
                     self.assertIsNone(keep.poll(), "the second copy of Sonomill was stopped")
+                    if how == "waits module":            # what the server session did by hand: stop and start, nothing else
+                        self.ps("Stop-ScheduledTask -TaskName '%s'; Start-Sleep 2; Start-ScheduledTask -TaskName '%s'; Start-Sleep 5" % (self.TASK, self.TASK))
+                        print("a plain stop and start leaves the old process running: %s" % self.alive(new))
+                        old, new = new, self.pid(d)
+                        self.assertEqual(UP._refresh(self.TASK), "restarted", self.log)
+                        old, new = new, self.pid(d, other_than=new)
+                        self.assertFalse(self.alive(old), "left behind")
+                        self.assertIsNone(keep.poll(), "the second copy of Sonomill was stopped")
                     self.ps("Stop-ScheduledTask -TaskName '%s'; Stop-Process -Id %d -Force -ErrorAction SilentlyContinue; exit 0" % (self.TASK, new))
                     time.sleep(1)
 

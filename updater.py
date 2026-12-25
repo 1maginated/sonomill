@@ -368,29 +368,45 @@ def _start(lay):
 
 
 # One background task: stop it, end what it leaves behind, start it. The tasks run Python through a hidden-window script, and
-# stopping the task can end that script only: the old Python would keep the port, and the new one would give up. So the task's
-# processes are looked up first, by the task's own command line or this folder's, never by the file name alone: a second copy
-# of Sonomill on the computer is left alone. Prints one of: absent, off, restarted, failed.
+# stopping the task ends that script only: the old Python keeps the port, and the new one gives up (seen on a real server, 25 Dec
+# 2026). So the task's processes are looked up first: by the task's own command line, by this folder, and whatever those started,
+# through any program in between. "python -m sonomill..." names no folder, so a Python that an earlier stop left behind is known by
+# the end of the task's command line and by having no parent any more. A second copy of Sonomill has one, and is left alone.
+# "restarted" means that the old ones are gone and the new one is still there two seconds later.
+# Prints one of: absent, off, restarted, failed.
 _RESTART_PS = r"""
 $ErrorActionPreference='SilentlyContinue'; $n='@TASK@'; $w='@FILE@'; $app='@APP@'.ToLower()
 $t=Get-ScheduledTask -TaskName $n
 if(-not $t){'absent';exit 0}
 if([string]$t.State -eq 'Disabled'){'off';exit 0}
-$own=@($t.Actions | ForEach-Object { $_.Arguments } | Where-Object { $_ })
+function Plain($x){ (([string]$x) -replace '"','' -replace '/','\' -replace '\s+',' ').Trim().ToLower() }
+$own=@($t.Actions | ForEach-Object { Plain $_.Arguments } | Where-Object { $_ })
+$ends=@($own | ForEach-Object { if($_ -match ('(\S*'+$w+'.*)$')){ $Matches[1] } })
+function EndsLike($c,$list){ foreach($x in $list){ if($c.EndsWith($x)){ return $true } }; $false }
 function Mine {
-  $all=@(Get-CimInstance Win32_Process)
-  $got=@($all | Where-Object { $c=[string]$_.CommandLine; $_.Name -match '^(py|wscript|cscript)' -and $c -match $w -and (
-    $c.Replace('/','\').ToLower().Contains($app) -or @($own | Where-Object { $c.TrimEnd().EndsWith($_.TrimEnd()) }).Count) })
-  for($i=0;$i -lt $got.Count;$i++){ $id=$got[$i].ProcessId; $got+=@($all | Where-Object { $_.ParentProcessId -eq $id -and $_.Name -match '^py' -and @($got.ProcessId) -notcontains $_.ProcessId }) }
-  $got }
+  $all=@(Get-CimInstance Win32_Process); $by=@{}; foreach($p in $all){ $by[[int]$p.ProcessId]=$p }
+  $got=@{}
+  foreach($p in $all){ $c=Plain $p.CommandLine
+    if($p.Name -notmatch '^(py|wscript|cscript)' -or $c -notmatch $w){ continue }
+    $up=$by[[int]$p.ParentProcessId]; $alone=(-not $up) -or ($up.CreationDate -gt $p.CreationDate)
+    if($c.Contains($app) -or (EndsLike $c $own) -or ($alone -and (EndsLike $c $ends))){ $got[[int]$p.ProcessId]=$p } }
+  do { $more=$false
+    foreach($p in $all){ $up=$got[[int]$p.ParentProcessId]
+      if($up -and -not $got.ContainsKey([int]$p.ProcessId) -and $up.CreationDate -le $p.CreationDate){ $got[[int]$p.ProcessId]=$p; $more=$true } }
+  } while($more)
+  $got.Values }
+function Alive($p){ $q=Get-CimInstance Win32_Process -Filter ('ProcessId='+$p.ProcessId); $q -and $q.CreationDate -eq $p.CreationDate }
 $old=@(Mine)
 if([string]$t.State -ne 'Running' -and -not $old.Count){'off';exit 0}
 Stop-ScheduledTask -TaskName $n
-foreach($p in $old){ $q=Get-CimInstance Win32_Process -Filter ('ProcessId='+$p.ProcessId); if($q -and $q.CreationDate -eq $p.CreationDate){ Stop-Process -Id $p.ProcessId -Force } }
-for($i=0;$i -lt 40 -and [string](Get-ScheduledTask -TaskName $n).State -eq 'Running';$i++){ Start-Sleep -Milliseconds 250 }
+foreach($p in $old){ if(Alive $p){ Stop-Process -Id $p.ProcessId -Force } }
+for($i=0;$i -lt 40 -and ([string](Get-ScheduledTask -TaskName $n).State -eq 'Running' -or @($old | Where-Object { Alive $_ }).Count);$i++){ Start-Sleep -Milliseconds 250 }
+if(@($old | Where-Object { Alive $_ }).Count){'failed';exit 0}
 Start-ScheduledTask -TaskName $n
 $ids=@($old | ForEach-Object { $_.ProcessId })
-for($i=0;$i -lt 30;$i++){ Start-Sleep -Milliseconds 500; if(@(Mine | Where-Object { $_.Name -match '^py' -and $ids -notcontains $_.ProcessId }).Count){'restarted';exit 0} }
+for($i=0;$i -lt 30;$i++){ Start-Sleep -Milliseconds 500
+  $new=@(Mine | Where-Object { $_.Name -match '^py' -and $ids -notcontains $_.ProcessId })
+  if($new.Count){ Start-Sleep -Seconds 2; if(@($new | Where-Object { Alive $_ }).Count){'restarted'}else{'failed'}; exit 0 } }
 'failed'
 """
 
