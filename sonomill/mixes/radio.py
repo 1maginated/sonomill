@@ -16,7 +16,7 @@ daily-mixes.py calls draw() once per day (at the 4 AM flip); nothing here is hea
 writes except --write below.
 
 Preview by hand (system Python + numpy are enough):
-  python -m sonomill.mixes.radio [--day YYYY-MM-DD] [--count 40] [--model auto|blend|clap_general|mert95m]
+  python -m sonomill.mixes.radio [--day YYYY-MM-DD] [--count 40] [--model auto|blend|clap_general|mert95m] [--genre 1.5]
                                [--write "Radio - preview"]     # also writes D:\Music\library\<name>.m3u8
 """
 import sonomill.mixes   # first: puts the app folder on the import path
@@ -57,6 +57,10 @@ EXCLUDE_DAYS = 3          # songs played this recently are not suggested back
 PER_SEED_NEIGHBOURS = 80
 MAX_SHARE = 0.25          # one seed may supply at most this share of the mix
 MIN_TRACKS = 10
+# 25 Dec 2026 (roadmap 76): Instant Mix also puts songs that share genres with the song it starts from higher, since a score on real
+# plays said that helps. The same for Radio, for each seed song. 0 = off, by sound and tempo alone; similar_parts.MORE (1.5) = as strong as in
+# Instant Mix. It stays 0 until radio_score.py says it helps Radio too: Radio starts from many songs and has its genre balance.
+GENRE = 0.0
 
 
 def _owner_kept_trial_ids():
@@ -156,9 +160,86 @@ def _ids(tracks):
     return out
 
 
-def draw(day, recent_radio=(), count=40, model="auto", weight=0.5, now=None, detail=None, uid=None):
+def likeness(seeds, ids, weights, mats, bpm, skip, shared=None, genre=0.0, per_seed=PER_SEED_NEIGHBOURS):
+    """How much every song is like the seed songs: ({song: score}, {song: {seed: its part of that}}). Each seed brings its nearest
+    `per_seed` songs with a fitting tempo. shared: similar_parts.Genres of `ids`, and genre: how strongly shared genres count, in
+    units of how much the sound scores differ."""
+    index = {i: k for k, i in enumerate(ids)}
+    score, by_seed = defaultdict(float), defaultdict(lambda: defaultdict(float))
+    for sid, wt in seeds:
+        k = index[sid]
+        sim = sum(wm * (mats[m] @ mats[m][k]) for m, wm in weights.items())
+        same = shared.like(k) if shared and genre else None
+        if same is not None:
+            sim = sim + genre * float(sim.std()) * same
+        order = [j for j in np.argsort(-sim) if j != k]
+        ok = [j for j in order if similar.tempo_ok(bpm.get(sid), bpm.get(ids[j]))]
+        if len(ok) >= per_seed:
+            order = ok
+        taken = 0
+        for j in order:
+            c = ids[j]
+            if c in skip:
+                continue
+            s = float(sim[j])
+            if s <= 0:
+                break
+            score[c] += wt * s
+            by_seed[c][sid] += wt * s
+            taken += 1
+            if taken >= per_seed:
+                break
+    return score, by_seed
+
+
+def shortlist(ranked, by_seed, count, genres_of=None, gcap=None):
+    """The first `count` songs of `ranked` (best first) without too many from one seed or, with gcap, of one genre.
+    -> (songs, how many the genre balance passed over)"""
+    from sonomill.mixes import calibrate
+    cap, used, gused = max(2, math.ceil(count * MAX_SHARE)), defaultdict(int), defaultdict(int)
+    chosen, held = [], 0
+    for c in ranked:
+        main = max(by_seed[c], key=by_seed[c].get)
+        if used[main] >= cap:
+            continue
+        if gcap is not None and not calibrate.allowed(c, genres_of, gused, gcap):
+            held += 1
+            continue
+        used[main] += 1
+        if gcap is not None:
+            calibrate.take(c, genres_of, gused)
+        chosen.append(c)
+        if len(chosen) >= count:
+            break
+    if len(chosen) < count:  # top up from the rest if the caps left gaps
+        have = set(chosen)
+        chosen += [c for c in ranked if c not in have][:count - len(chosen)]
+    return chosen, held
+
+
+def known_genres(ids, res):
+    """{song: [genre]}: the files' Genre field (Gym included), else what the genre tagger found (res)."""
+    from sonomill.mixes import calibrate
+    tags = calibrate.library_genres(_sp.MUSIC / "daily-mixes-cache.json")
+    return {i: (tags.get(i) or res.get(i, {}).get("genres") or []) for i in ids}
+
+
+def shared_genres(ids, genres_of):
+    from sonomill.audio import similar_parts
+    return similar_parts.Genres(ids, range(len(ids)), genres_of)
+
+
+def genre_caps(plays, now, ids, genres_of, count):
+    """Most songs of each genre in a list of `count`: its share of the last months' plays, blended with the library (calibrate.py)."""
+    from sonomill.mixes import calibrate
+    long_plays = [sid for t, sid in plays if now - t <= calibrate.LONG_DAYS * 86400]
+    return calibrate.caps(calibrate.target(long_plays, ids, genres_of), count)
+
+
+def draw(day, recent_radio=(), count=40, model="auto", weight=0.5, now=None, detail=None, uid=None, genre=None):
     """-> (tracks as 'FULL PLAYLIST V2/<id>.mp3', title, note). tracks is [] (and note says why) when it cannot be built.
-    uid: whose listening seeds it (users.py; None = the owner)."""
+    uid: whose listening seeds it (users.py; None = the owner). genre: how strongly shared genres count (None = GENRE)."""
+    genre = GENRE if genre is None else genre
     now = now or time.time()
     play_sources = {}
     try:
@@ -185,28 +266,12 @@ def draw(day, recent_radio=(), count=40, model="auto", weight=0.5, now=None, det
     bpm = {i: float(o["bpm"]) for i, o in aud.items() if o.get("bpm")}
     skip = {s for s, _ in seeds} | played_recent | _ids(recent_radio) | set(__import__("sonomill.mixes.video_mixes", fromlist=["_"]).stems())   # 20 Nov 2026: no video mixes or loops (mixlist.py)
 
-    score = defaultdict(float)
-    by_seed = defaultdict(lambda: defaultdict(float))
-    for sid, wt in seeds:
-        k = index[sid]
-        sim = sum(wm * (mats[m] @ mats[m][k]) for m, wm in weights.items())
-        order = [j for j in np.argsort(-sim) if j != k]
-        ok = [j for j in order if similar.tempo_ok(bpm.get(sid), bpm.get(ids[j]))]
-        if len(ok) >= PER_SEED_NEIGHBOURS:
-            order = ok
-        taken = 0
-        for j in order:
-            c = ids[j]
-            if c in skip:
-                continue
-            s = float(sim[j])
-            if s <= 0:
-                break
-            score[c] += wt * s
-            by_seed[c][sid] += wt * s
-            taken += 1
-            if taken >= PER_SEED_NEIGHBOURS:
-                break
+    res, genres_of = similar.read_jsonl(similar.RESULTS), None
+    try:
+        genres_of = known_genres(ids, res)
+    except Exception:
+        pass
+    score, by_seed = likeness(seeds, ids, weights, mats, bpm, skip, shared_genres(ids, genres_of) if genre and genres_of else None, genre)
 
     snote = ""
     try:  # songs you skipped lately: a lower score for them and for songs that sound like them (skipdata.py)
@@ -265,40 +330,19 @@ def draw(day, recent_radio=(), count=40, model="auto", weight=0.5, now=None, det
         ranked = sid_mod.one_per_family(ranked, sid_mod.family_map(uid), key=lambda kv: kv[0])
     except Exception:
         pass
-    res = similar.read_jsonl(similar.RESULTS)
     # 9 Dec 2026 (roadmap item 12, calibrate.py): no genre may take more of Radio than its long-term share of your plays
     # (blended with the library) plus 10 points, so a few days of one genre cannot snowball. RADIO_CALIBRATE=0 = as before.
-    gcap, cnote = None, ""
+    gcap = None
     try:
         from sonomill.mixes import calibrate
         if calibrate.ENABLED:
-            tags = calibrate.library_genres(_sp.MUSIC / "daily-mixes-cache.json")   # the Genre field, Gym included
-            genres_of = {i: (tags.get(i) or res.get(i, {}).get("genres") or []) for i in ids}
-            long_plays = [sid for t, sid in plays if now - t <= calibrate.LONG_DAYS * 86400]
-            gcap = calibrate.caps(calibrate.target(long_plays, ids, genres_of), count)
-            gused = defaultdict(int)
+            gcap = genre_caps(plays, now, ids, genres_of, count)
     except Exception:
         gcap = None
-    cap = max(2, math.ceil(count * MAX_SHARE))
-    used = defaultdict(int)
-    chosen, held = [], 0
-    for c, _ in ranked:
-        main = max(by_seed[c], key=by_seed[c].get)
-        if used[main] >= cap:
-            continue
-        if gcap is not None and not calibrate.allowed(c, genres_of, gused, gcap):
-            held += 1
-            continue
-        used[main] += 1
-        if gcap is not None:
-            calibrate.take(c, genres_of, gused)
-        chosen.append(c)
-        if len(chosen) >= count:
-            break
-    if gcap is not None:
-        cnote = "; genre balance: %d over-represented songs passed over" % held
-    if len(chosen) < count:  # top up from the rest if the caps left gaps
-        chosen += [c for c, _ in ranked if c not in chosen][:count - len(chosen)]
+    chosen, held = shortlist([c for c, _ in ranked], by_seed, count, genres_of, gcap)
+    cnote = "; genre balance: %d over-represented songs passed over" % held if gcap is not None else ""
+    if genre and genres_of:
+        cnote += "; shared genres count"
     if len(chosen) < MIN_TRACKS:
         return [], "", "only %d songs qualified" % len(chosen)
 
@@ -353,6 +397,7 @@ def main():
     ap.add_argument("--count", type=int, default=40)
     ap.add_argument("--model", default="auto", choices=("auto", "blend") + similar.MODELS)
     ap.add_argument("--weight", type=float, default=0.5)
+    ap.add_argument("--genre", type=float, default=None, help="how strongly shared genres count: 0 = not, 1.5 = as in Instant Mix (default: what Radio does now)")
     ap.add_argument("--write", default="", help='also write D:\\Music\\library\\<name>.m3u8, e.g. "Radio - preview"')
     a = ap.parse_args()
     d = {}
@@ -369,7 +414,7 @@ def main():
                 pass
     except Exception:
         pass
-    tracks, title, note = draw(a.day, recent, count=a.count, model=a.model, weight=a.weight, detail=d)
+    tracks, title, note = draw(a.day, recent, count=a.count, model=a.model, weight=a.weight, detail=d, genre=a.genre)
     if not tracks:
         sys.exit("no Radio mix: " + note)
     meta, res = similar.read_jsonl(similar.META), similar.read_jsonl(similar.RESULTS)

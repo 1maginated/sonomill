@@ -918,6 +918,11 @@ with any check still to run on the server named.
     is **switched on**. What a listener plays together gained 0.2, but Instant Mix isn't told who is asking. Keeping slowed
     songs together lost 1.1 and sung with sung 0.9, so they stay off. Next: a small lift for songs the listener finishes
     often, tried by the score first, and the owner's ear on the same song as before **[PC]**.
+    **Radio** (25 Dec): of everything that picks by likeness, only Daily - Radio looks for similar songs by sound and tempo
+    alone; the other daily mixes and Discovery work with genres already. Radio can now count shared genres the way Instant
+    Mix does. It is off (`GENRE` in `sonomill/mixes/radio.py`) until `python -m sonomill.mixes.radio_score` says it helps on
+    real plays **[PC]**: that replays the last 30 days of Radio with and without it, and only reads. `python -m
+    sonomill.mixes.radio --genre 1.5` prints today's list with it, to compare by ear.
 90. A song you turned down in Discovery stays away, whichever upload it is (found 24 Dec 2026 on the owner's server: one
     song was removed on 21 December, a second upload of it is on trial, and a third was in the next week's preview). Songs
     are told apart by name and artist already (`sonomill/tags/songid.py`), so find out why these uploads weren't seen as the
