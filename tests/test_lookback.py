@@ -217,6 +217,7 @@ class Web(Base):
         self.assertEqual(W.view("u2"), {"periods": [], "look": None, "plays": 5, "needed": L.MIN_PLAYS})
         src = (ROOT / "sonoweb/server.py").read_text(encoding="utf-8")
         self.assertIn('lookbackweb.view(s["user"]["uid"], one("period")[:10])', src)
+        self.assertIn('lookbackweb.cover(s["user"]["uid"], cid)', src)
         self.assertIn('lookbackweb.seen(uid, str(body.get("period") or "")[:10])', src)
 
     def test_a_new_night_is_read(self):
@@ -273,6 +274,54 @@ class Web(Base):
         self.assertEqual(W.list_name("2026-12", date(2026, 12, 24)), "My top songs December 2026, up to 24 Dec")
         self.assertEqual(W.list_name("2026-H1", date(2026, 12, 24)), "My top songs January to June 2026")
         self.assertEqual(mydash._kind("My top songs 2026"), "other")                    # so Sonomill's nightly lists never touch it
+
+
+    def test_a_picture_for_a_song_that_isnt_in_the_library(self):
+        gone, asked = "aaaaaaaaaaa", []
+        songs = {gone: S["a"], "f-1": S["b"]}
+        L.keep(self.dir / "u1", run(date(2026, 10, 1), 30, gone) + run(date(2026, 10, 1), 20, "f-1", hour=9), songs, {gone: "nd-1", "f-1": "nd-2"}, now=ts(date(2026, 12, 1), 3, 30))
+        self.assertEqual([s.get("cover") for s in W.view("u1", "2026")["look"]["top_songs"]], [None, "nd-1", "nd-2"])
+        self.assertIsNone(W.cover("u1", "yt-" + gone))                                  # in the library: Navidrome has its cover
+        L.keep(self.dir / "u1", [], {}, now=ts(date(2027, 1, 3), 3, 30))
+        self.assertEqual([s.get("cover") for s in W.view("u1", "2026")["look"]["top_songs"]], [None, "yt-" + gone, None])      # only a YouTube song has a video
+        W._MISSING.clear()
+        self.addCleanup(W._MISSING.clear)
+        with mock.patch.object(W, "_fetch", lambda v: asked.append(v)):
+            self.assertEqual([W.cover("u1", "yt-" + gone) for _ in range(2)], [None, None])
+            self.assertEqual(asked, [gone])                                             # YouTube has none: not asked again on every page
+        W._MISSING.clear()
+        with mock.patch.object(W, "_fetch", lambda v: asked.append(v) or b"jpg"):
+            self.assertEqual([W.cover("u1", "yt-" + gone) for _ in range(2)], [b"jpg", b"jpg"])
+            for other in ("yt-bbbbbbbbbbb", "yt-../../x", "yt-"):
+                self.assertIsNone(W.cover("u1", other))                                 # nobody can have the server fetch something they didn't play
+            self.assertIsNone(W.cover("u2", "yt-" + gone))
+        self.assertEqual(asked, [gone, gone])
+        self.assertEqual([f.name for f in (self.dir / "u1/lookback/covers").iterdir()], [gone + ".jpg"])
+
+    def test_the_picture_is_made_square(self):
+        import io
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow is not installed")
+
+        def answer(size):
+            b = io.BytesIO()
+            Image.new("RGB", size, "red").save(b, "JPEG")
+            b.seek(0)
+            return b
+        for sizes, want in (([(1280, 720)], (600, 600)), ([None, (320, 180)], (180, 180)), ([None, (120, 90)], None)):
+            left = list(sizes)
+
+            def get(ask, timeout=0):
+                self.assertTrue(ask.full_url.startswith("https://i.ytimg.com/vi/aaaaaaaaaaa/"))
+                s = left.pop(0)
+                if s is None:
+                    raise OSError("404")
+                return answer(s)
+            with mock.patch("urllib.request.urlopen", get):
+                got = W._fetch("aaaaaaaaaaa")
+            self.assertEqual(got and Image.open(io.BytesIO(got)).size, want)
 
 
 class Page(unittest.TestCase):

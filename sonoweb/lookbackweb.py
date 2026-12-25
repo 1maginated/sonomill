@@ -7,11 +7,13 @@ folder. The uid is always the signed-in session's, never the request's, so nobod
   POST /api/home/lookback/seen {period}  opened or put away: its card leaves Home
   POST /api/home/lookback/story {period, state}
                                          the year's click-through was "watched", or its banner "hidden" (static/story.js)
+  GET  /api/cover/yt-<video id>          the picture of a song that isn't in the library, from YouTube, kept in the listener's folder
   POST /api/home/lookback/playlist {period}
                                          the period's 50 most played songs as a playlist of their own, through their own login
 """
 import json
 import threading
+import time
 from pathlib import Path
 
 from sonoweb import ndclient
@@ -22,6 +24,9 @@ KEEP_SEEN = 40
 _LOCK = threading.Lock()
 _CACHE = {}                    # uid -> (the file's stamp, Plays); a handful of listeners at most
 _CACHE_MAX = 8
+COVERS_MAX = 300               # pictures of songs outside the library kept for one listener, the oldest go first
+RETRY_S = 3600
+_MISSING = {}                  # video id -> when it had no picture, so a page doesn't ask YouTube again and again
 
 
 def _mod():
@@ -32,6 +37,61 @@ def _mod():
 def _state(uid):
     from sonomill.core import users
     return Path(str(users.state_dir(uid)))
+
+
+def _fetch(video):                                                 # replaced in tests
+    """The video's picture as a square JPEG, or None: the clean wide one, else the small one, which every video has."""
+    import io
+    import urllib.request
+    from PIL import Image
+    for name in ("maxresdefault", "mqdefault"):
+        try:
+            ask = urllib.request.Request("https://i.ytimg.com/vi/%s/%s.jpg" % (video, name), headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(ask, timeout=8) as r:
+                im = Image.open(io.BytesIO(r.read(4 << 20))).convert("RGB")
+        except Exception:
+            continue
+        side = min(im.size)
+        if side <= 90:                                             # YouTube's grey picture for a video that is gone
+            continue
+        x, y, out = (im.width - side) // 2, (im.height - side) // 2, io.BytesIO()
+        im = im.crop((x, y, x + side, y + side))
+        im.resize((min(side, 600),) * 2, Image.LANCZOS).save(out, "JPEG", quality=85)
+        return out.getvalue()
+    return None
+
+
+def cover(uid, cid):
+    """The picture behind a "yt-..." cover of this listener's look back, or None. Only a song they played can be asked for, and each
+    picture is fetched once."""
+    L = _mod()
+    video = cid[len(L.YOUTUBE):]
+    if not kinds(uid) or video not in plays(uid).video_covers():
+        return None
+    f = L.path(_state(uid)).parent / "covers" / (video + ".jpg")
+    try:
+        return f.read_bytes()
+    except OSError:
+        pass
+    if time.time() - _MISSING.get(video, -RETRY_S) < RETRY_S:
+        return None
+    data = _fetch(video)
+    if not data:
+        if len(_MISSING) > 2000:
+            _MISSING.clear()
+        _MISSING[video] = time.time()
+        return None
+    try:
+        from sonomill.core.durable import replace_retry
+        f.parent.mkdir(parents=True, exist_ok=True)
+        new = f.with_name("%s.%d.tmp" % (f.name, threading.get_ident()))
+        new.write_bytes(data)
+        replace_retry(new, f)
+        for old in sorted(f.parent.glob("*.jpg"), key=lambda p: p.stat().st_mtime)[:-COVERS_MAX]:
+            old.unlink(missing_ok=True)
+    except OSError:
+        pass                                                       # it is shown all the same
+    return data
 
 
 def _today():

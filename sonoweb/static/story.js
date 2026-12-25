@@ -277,8 +277,8 @@
       scene: (B, R) => {
         const gap = 10 * R.u, s = Math.min((B.h - gap * (five.length - 1)) / five.length, 92 * R.u), W = Math.min(B.w, 520 * R.u), X = B.x + (R.port ? 0 : (B.w - W) / 2), Y = B.y + (B.h - s * five.length - gap * (five.length - 1)) / 2, w = { x: B.x + B.w * .86, y: B.y + B.h * .16, R: Math.min(B.w, B.h) * .42 };
         const tx = X + s + 16 * R.u, room = W - s - 16 * R.u;
-        return { wheel: w, grains: gone(R, w), tiles: five.map((t, i) => t.cover && { c: t.cover, s, x: X + s / 2, y: Y + i * (s + gap) + s / 2, r: 0 }).filter(Boolean),
-          labels: five.flatMap((t, i) => { const y = Y + i * (s + gap) + s / 2; return [...(t.cover ? [] : [{ t: String(i + 1), x: X + s / 2, y: y + s * .2, size: s * .56, face: "Oswald", align: "center", soft: true }]), { t: t.title, x: tx, y: y - 1 * R.u, size: 21 * R.u, face: "Oswald", w: room }, { t: `${t.artist ? t.artist + ", " : ""}${plural(t.plays, "play")}`, x: tx, y: y + 19 * R.u, size: 13.5 * R.u, w: room, soft: true }]; }) };
+        return { wheel: w, grains: gone(R, w), tiles: five.map((t, i) => ({ c: t.cover || `none-${i}`, s, x: X + s / 2, y: Y + i * (s + gap) + s / 2, r: 0 })),
+          labels: five.flatMap((t, i) => { const y = Y + i * (s + gap) + s / 2; return [{ t: t.title, x: tx, y: y - 1 * R.u, size: 21 * R.u, face: "Oswald", w: room }, { t: `${t.artist ? t.artist + ", " : ""}${plural(t.plays, "play")}`, x: tx, y: y + 19 * R.u, size: 13.5 * R.u, w: room, soft: true }]; }) };
       },
     });
     return out;
@@ -320,12 +320,20 @@
     const x = el.getContext("2d"); x.shadowColor = "rgb(0 0 0 / .34)"; x.shadowBlur = 15; x.shadowOffsetX = 200; x.shadowOffsetY = 6; x.fillStyle = "#000"; x.beginPath(); x.roundRect(-169, 31, 98, 98, 8); x.fill();
     return el;
   }
-  function drawTile(c, img, t, a = 1, shade = true) {
+  // a song without a picture gets a record in its place, in the ink of the card, as large as a cover would be
+  function blank(c, s, L) {
+    c.fillStyle = css(L.ink, L.pale ? .12 : .16); c.beginPath(); c.roundRect(-s / 2, -s / 2, s, s, s * .085); c.fill();
+    const a = c.globalAlpha, disc = (r, al, fill) => { c.globalAlpha = a * al; c.fillStyle = css(fill); c.beginPath(); c.arc(0, 0, s * r, 0, TAU); c.fill(); };
+    disc(.34, .5, L.ink); c.globalAlpha = a * .5; c.strokeStyle = css(L.ground); c.lineWidth = Math.max(.6, s * .008);
+    for (const r of [.29, .245, .2]) { c.beginPath(); c.arc(0, 0, s * r, 0, TAU); c.stroke(); }
+    disc(.13, 1, L.spark); disc(.028, 1, L.ground);
+  }
+  function drawTile(c, img, t, L, a = 1, shade = true) {
     if (t.s < 1 || t.a * a < .01) return;
     const s = t.s;
     c.save(); c.globalAlpha = t.a * a; c.translate(t.x, t.y); c.rotate(t.r);
-    if (shade && s > 40) c.drawImage(shadow(), -s * .8, -s * .8, s * 1.6, s * 1.6);
-    if (img) c.drawImage(rounded(img), -s / 2, -s / 2, s, s); else { c.fillStyle = "rgb(128 128 128 / .5)"; c.beginPath(); c.roundRect(-s / 2, -s / 2, s, s, s * .085); c.fill(); }
+    if (img && shade && s > 40) c.drawImage(shadow(), -s * .8, -s * .8, s * 1.6, s * 1.6);
+    if (img) c.drawImage(rounded(img), -s / 2, -s / 2, s, s); else blank(c, s, L);
     c.restore();
   }
   function drawLabel(c, l, ink, a) {
@@ -442,9 +450,9 @@
       const now = tileAt(a, t), img = pic(a.c);
       if (!S.calm && !S.slow && t - a.t0 - a.delay < T.tile) {                                        // a fast cover leaves a trail, like a shutter that is open a little longer
         const b = tileAt(a, t - 16), v = Math.hypot(now.x - b.x, now.y - b.y);
-        if (v > 9) for (let j = 4; j >= 1; j--) drawTile(c, img, tileAt(a, t - j * 9), .13, false);
+        if (v > 9) for (let j = 4; j >= 1; j--) drawTile(c, img, tileAt(a, t - j * 9), S.look, .13, false);
       }
-      drawTile(c, img, now);
+      drawTile(c, img, now, S.look);
     }
     if (S.gate.open) for (const l of S.labels) drawLabel(c, l, ink, OUT(lt));
     S.tiles = S.tiles.filter((a) => !(a.out && (S.calm || t - a.t0 - a.delay > T.tile)));
@@ -533,10 +541,12 @@
     el.width = Math.round(innerWidth * k); el.height = Math.round(innerHeight * k);
   }
 
-  // year: "2026". from: the element it grows out of (the banner, or the page's button).
-  async function open(year, from) {
+  // year: "2026". from: the element it grows out of (the banner, or the page's button). keys: it was opened from the keyboard. The story
+  // puts the focus on "Next", which is most of the screen; a phone's browser would draw its focus ring there although nobody uses a
+  // keyboard, so the ring on the two halves of the screen waits for somebody who moves with Tab (.keys, style.css).
+  async function open(year, from, keys) {
     if (S) return;
-    const el = document.createElement("dialog"); el.className = "story"; el.setAttribute("aria-label", `Your ${year}`); el.innerHTML = DLG;
+    const el = document.createElement("dialog"); el.className = keys ? "story keys" : "story"; el.setAttribute("aria-label", `Your ${year}`); el.innerHTML = DLG;
     const back = document.activeElement;
     let v;
     try { v = await call("/api/home/lookback?period=" + encodeURIComponent(year)); } catch (e) { H.say(e.message); return; }
@@ -613,7 +623,7 @@
     drawMill(c, wh, .3, L);
     for (const g of sc.grains) drawGrain(c, g, ink, css(L.spark));
     c.globalAlpha = 1;
-    for (const p of sc.tiles) drawTile(c, pic(p.c), p.orbit ? { x: wh.x + Math.cos(p.orbit.a) * p.orbit.R, y: wh.y + Math.sin(p.orbit.a) * p.orbit.R, s: p.s, r: 0, a: 1 } : Object.assign({ a: 1, r: 0 }, p));
+    for (const p of sc.tiles) drawTile(c, pic(p.c), p.orbit ? { x: wh.x + Math.cos(p.orbit.a) * p.orbit.R, y: wh.y + Math.sin(p.orbit.a) * p.orbit.R, s: p.s, r: 0, a: 1 } : Object.assign({ a: 1, r: 0 }, p), L);
     for (const l of sc.labels || []) drawLabel(c, l, ink, 1);
     y = top; for (const l of lines) { y += l.up; c.font = l.font; c.globalAlpha = l.a; c.fillStyle = ink; c.fillText(l.l, M, y - 4); }
     c.globalAlpha = .85; c.font = man(13); c.fillText(`My ${S.year}`, M, 46); c.textAlign = "right"; c.fillText("Sonomill", W - M, 46); c.textAlign = "left"; c.globalAlpha = 1;
@@ -636,10 +646,11 @@
     });
     el.addEventListener("cancel", (e) => { e.preventDefault(); shut(); });                  // Escape
     el.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") el.classList.add("keys");
       const s = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
       if (s && S) { e.preventDefault(); go(S.i + s); }
     });
-    el.addEventListener("pointerdown", (e) => { swiped = false; down = e.pointerType === "mouse" ? null : [e.clientX, e.clientY]; });
+    el.addEventListener("pointerdown", (e) => { el.classList.remove("keys"); swiped = false; down = e.pointerType === "mouse" ? null : [e.clientX, e.clientY]; });
     el.addEventListener("pointerup", (e) => {
       if (!down || !S) return;
       const dx = e.clientX - down[0], dy = e.clientY - down[1]; down = null;
@@ -662,7 +673,7 @@
   }
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("button"); if (!b) return;
-    if (b.dataset.story) { if (b.disabled) return; b.disabled = true; open(b.dataset.story, b.closest("#hStory, .lbhero") || b).finally(() => { b.disabled = false; }); }
+    if (b.dataset.story) { if (b.disabled) return; b.disabled = true; open(b.dataset.story, b.closest("#hStory, .lbhero") || b, e.detail === 0).finally(() => { b.disabled = false; }); }
     else if (b.dataset.storyhide) { const c = q("#hStory"); if (c) c.remove(); call("/api/home/lookback/story", { period: b.dataset.storyhide, state: "hidden" }).catch(() => {}); H.say("Hidden. Look back is still there under More about your listening."); }
   });
 

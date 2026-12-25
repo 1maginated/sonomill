@@ -56,6 +56,11 @@ Text on every ground the code can make keeps a contrast of 5.5:1 or more; a test
 - Shadows and round corners are drawn once per cover. A device under about 30 pictures a second gets fewer pixels and no trails.
 - Right arrow, Enter, a click or a swipe left goes on; left arrow or the left third goes back; Escape, the cross or a swipe down closes.
 
+- A song that isn't in the library gets the picture of the YouTube video it was played from (`lookbackweb.cover()`, asked for once and
+  kept). Without one there is a record of the same size in its place, on the card, in the saved picture and on the page.
+- The focus sits on "Next", most of the screen. Its ring is drawn only for somebody who moves with Tab or opened the story from the
+  keyboard (`.keys`): Safari on a phone draws one around anything a script focuses.
+
 ## When it shows
 
 - `listener_dashboard.story` (on), `story_from` (12-01) and `story_to` (12-31), both days included. It may run over New Year. From July on
