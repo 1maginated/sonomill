@@ -4,6 +4,7 @@ r"""sonomill/settings/mixes.py - what Settings > Mixes and Discovery reads and s
   Taste                   taste.enabled, taste.rotation_playlist, and one choice for the two weights (sonomill/listening/taste.py)
   Where Discovery looks   sources.*_discovery and sources.discovery_youtube_mix (sonomill/fetch/extsources.py),
                           discovery.similar_artists (sonomill/discovery/neighbours.py)
+  Listening test          discovery.listening_test (sonomill/discovery/listening_test.py), off by default
   Plays and skips         the player switches that still matter with the Navidrome plugin connected (sonopaths.players)
 
 The two taste weights are one question to a person: how close should the picks stay to what somebody plays most? A higher weight
@@ -28,6 +29,7 @@ SETTINGS = Fields(
     Field("sources.bandcamp_discovery", "Discovery on Bandcamp", "switch", True, "SONO_SOURCES_BANDCAMP_DISCOVERY"),
     Field("sources.discovery_youtube_mix", "Discovery finds SoundCloud and Bandcamp songs on YouTube", "switch", True, "SONO_SOURCES_DISCOVERY_YOUTUBE_MIX"),
     Field("discovery.similar_artists", "Discovery asks for similar artists", "switch", True, "SONO_DISCOVERY_SIMILAR_ARTISTS"),
+    Field("discovery.listening_test", "the blind listening test", "switch", False),
     Field("players.plugin_events", "plays and skips from the Navidrome plugin", "switch", True, "SONO_PLAYERS_PLUGIN_EVENTS"),
     Field("players.nowplaying_poll", "ask Navidrome what is playing", "switch", True, "SONO_PLAYERS_NOWPLAYING_POLL"),
     Field("players.player_label", "name of the phone app", "text", "", "SONO_PLAYERS_PLAYER_LABEL", longest=40))

@@ -923,6 +923,8 @@ with any check still to run on the server named.
     are told apart by name and artist already (`sonomill/tags/songid.py`), so find out why these uploads weren't seen as the
     same song, then check a new pick against what was removed and what is on trial. Discovery's replay check has to score at
     least as well afterwards. (Should)
+    **Built** (24 Dec, PR #479): the song's name was in Russian, and only Latin, Japanese and Chinese letters counted as words.
+    Now every alphabet does. Next: the replay check again on the server **[PC]**.
 
 **Theme J. Nightly jobs**
 
@@ -1063,9 +1065,12 @@ with any check still to run on the server named.
     listening test first, and no player code is written before it passes. Research, the test and its limits:
     docs/designs/browser-player-79.md. In this order:
     - 79a. Better new songs: places of their own, seeds from each taste, the Mixes' agreement before sound, one filter, and
-      a replay check. Worth having without a player. **Built** 24 Dec; the replay check still has to run on the owner's
-      server **[PC]**, and its answer decides which order is used in the test. (Must)
-    - 79b. The blind test page, off by default. (Must)
+      a replay check. Worth having without a player. **Built** 24 Dec. The replay check ran on the owner's server the same day:
+      28 of the songs taken up in the hidden four weeks were among the candidates, 10 of them in the recipe's top 20 against 9 in
+      the Mixes' own order (3.6 by chance), so the recipe stays, with a narrow lead. (Must)
+    - 79b. The blind test page, off by default. **Built** 25 Dec: Settings > Mixes and Discovery > Blind listening test. How it
+      works is in the plan under "As built". Still to do **[PC]**: save one real YouTube Mix page and see that it is read, since
+      YouTube can't be reached from the computer it was built on. (Must)
     - 79c. **Gate:** the listening test, up to three sittings of about 40 minutes **[owner]**. Go, stop and in-between limits
       are fixed in the plan.
     - 79d. The station. **Second gate:** four weeks of real use. (Should)

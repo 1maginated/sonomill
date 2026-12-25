@@ -20,6 +20,7 @@ const TEXT = {
   'sources.bandcamp_discovery': ['Bandcamp', d => (d.sources.bandcamp ? "The artist's other releases, for the songs you have from there." : off('Bandcamp'))],
   'sources.discovery_youtube_mix': ['YouTube, when those two have nothing', 'Finds the same song on YouTube and looks at the Mix there.'],
   'discovery.similar_artists': ['Similar artists', 'Only when a week is still short of songs. Asks Deezer, without an account.'],
+  'discovery.listening_test': ['Blind listening test', d => (d.values['discovery.listening_test'] ? '<a href="#/settings/listeningtest">Open the test</a>' : 'About 40 minutes a sitting, up to three. Switch it on and save, and a link to it shows here.')],
   'players.plugin_events': ['Listen to the Navidrome plugin', 'Every start and skip, from every app. Set the plugin up under <a href="#/settings/navidrome">Navidrome</a>.'],
   'players.nowplaying_poll': ['Ask Navidrome what is playing', 'Every few seconds. Not needed once the plugin is connected.'],
   'players.player_label': ['Name of the phone app', 'What Health calls it.'],
@@ -30,6 +31,8 @@ const CARDS = [
   ['taste', 'sparkles', 'Taste', 'how much the picks follow what somebody plays', ['taste.enabled', 'taste.rotation_playlist', 'taste.closeness'], d => esc(d.sound)],
   ['discovery', 'search', 'Where Discovery looks', 'for new songs, once a week', ['sources.soundcloud_discovery', 'sources.bandcamp_discovery', 'sources.discovery_youtube_mix', 'discovery.similar_artists'],
     () => 'For songs from YouTube it always looks at YouTube\'s own Mixes. The day is on <a href="#/settings/schedule">Schedule</a>.'],
+  // 25 Dec 2026 (roadmap 79b)
+  ['test', 'scan-eye', 'Listening test', "Discovery's new songs against your own YouTube Mixes, without knowing which is which", ['discovery.listening_test'], () => ''],
   ['plays', 'headphones', 'Plays and skips', 'how Sonomill notices them', ['players.plugin_events', 'players.nowplaying_poll', 'players.player_label'], () => ''],
 ];
 

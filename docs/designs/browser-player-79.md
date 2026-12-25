@@ -92,6 +92,27 @@ a known song can't be judged blind. Familiar songs are judged in real use, in 79
 The songs are fetched into a test folder outside the library and deleted afterwards. The same limits and risks apply as for
 Sonomill's other YouTube downloads, so the test page is off by default and only the admin can start it.
 
+### As built (25 Dec 2026)
+
+Settings > Mixes and Discovery > Blind listening test, off until its switch is on. The rules are in
+`sonomill/discovery/listening_test.py`, the slow work in `listening_test_run.py`.
+
+1. The page lists the 18 seeds with a link to each one's Mix. The listener drops the saved pages on it, and their own browser
+   reads the songs out of them: nothing else in a saved page, such as the account's name, leaves the browser. A page saved
+   while signed out is turned down.
+2. Twelve more seeds stand by. A seed whose Mix, the listener's or the public one, has fewer than four new songs is replaced
+   for both sides.
+3. Both sides go through the same filter and the same limit: one song per artist and channel in a sitting, no artist they said
+   Not for me to. YouTube's side keeps the Mix's own order, Sonomill's side the weekly plan's order with its sound check.
+4. Each side has a queue of seven songs per seed, made on one day and frozen. The first three count. One they knew already, or
+   one that can't be fetched, makes way for the next.
+5. Every song is brought to the same loudness, and its file has a made-up name and no tags. While the test runs the server sends
+   no name, no side and no count of what was kept, not even between sittings.
+6. The result, with every song and its side, stays in `digest/listening-test`. The songs themselves are deleted.
+
+The chances in the table below, worked out again with the finished code, came out within three points of it when answers for one
+seed don't go together, and up to 14 points lower for a go when they do.
+
 ### What 40 minutes can and can't show
 
 One sitting has 18 songs a side. That catches picks that are clearly bad and shows whether the test works. It can't tell "as good"

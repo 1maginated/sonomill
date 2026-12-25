@@ -188,6 +188,11 @@ export function mount(root, ctx) {
     (t === 'sources' ? import('./sourcesettings.js') : import('./mixsettings.js')).then(m => { if (!gone) dispose = m.mount(root, ctx); });
     return () => { gone = true; if (dispose) dispose(); };
   }
+  if (t === 'listeningtest') {              // 25 Dec 2026: the blind listening test (pages/listeningtest.js, roadmap 79b)
+    let dispose = null, gone = false;
+    import('./listeningtest.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });
+    return () => { gone = true; if (dispose) dispose(); };
+  }
   if (t === 'storage') {                    // 14 Dec 2026: Settings > Storage and backups (pages/storagesettings.js, roadmap 41c)
     let dispose = null, gone = false;
     import('./storagesettings.js').then(m => { if (!gone) dispose = m.mount(root, ctx); });

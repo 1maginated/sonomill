@@ -78,8 +78,9 @@
     "discovery_youtube_mix": true
   },
   "discovery": {
-    "_note": "similar_artists (22 Dec 2026): in a week the YouTube Mixes leave short, the weekly discovery asks Deezer's public catalogue for artists like yours (no key). false switches it off.",
-    "similar_artists": true
+    "_note": "similar_artists (22 Dec 2026): in a week the YouTube Mixes leave short, the weekly discovery asks Deezer's public catalogue for artists like yours (no key). false switches it off. listening_test (25 Dec 2026): a blind test of Discovery's new songs against your own YouTube Mixes, started by the admin in Settings > Mixes and Discovery.",
+    "similar_artists": true,
+    "listening_test": false
   },
   "listener_web": {
     "_note": "Sonomill listener page (sonoweb, 30 Nov 2026): sign in with the Navidrome login; onboarding, search and song requests. Private by default; publish behind HTTPS or Tailscale.",
