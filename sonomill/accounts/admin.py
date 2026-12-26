@@ -285,6 +285,19 @@ def cmd_preflight(a):
     return 1 if blocking(rows) else 0
 
 
+def _close_resets(nd):
+    """Close the resets this account asked for on its sign-in page: the new password makes them pointless, and an approved one
+    could still replace it (25 Dec 2026). The store lives in the dashboard's folder. -> how many; 0 when it can't be read."""
+    try:
+        d = str(users.sonopaths.NAV / "dashboard")
+        if d not in sys.path:
+            sys.path.append(d)
+        import resetreq
+        return resetreq.close_for(nd, "the command line")
+    except Exception:
+        return 0
+
+
 def cmd_password(a):
     try:
         u = users.get(a.uid)
@@ -304,6 +317,8 @@ def cmd_password(a):
     print("backed up navidrome.db to %s" % backup_ndb("password-%s" % a.uid))
     pw = gen_password()
     set_password(api, u["nd_user_id"], pw)
+    if _close_resets(u["nd_user_id"]):
+        print("closed the password reset they had asked for on their sign-in page")
     f = write_welcome(a.uid, welcome_text(u.get("display") or a.uid, login, pw))
     print("new password set; welcome message written to %s (not shown here)" % f)
     return 0

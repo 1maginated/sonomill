@@ -89,3 +89,23 @@ the admin card on Listeners > People.
 - `set_password` gained `min_len`, so the listener page's own rule (`password_min_length`, default 8) applies to a
   password the listener picks; the owner's command line keeps 12.
 
+## Changed after use (25 Dec 2026)
+
+An admin asked for a listener's reset, saw no alert, set a new password from the listener's card instead, and then couldn't
+type it: the sign-in page hid its form behind "Waiting for an admin" on every load.
+
+- **The form stays.** A waiting or ended request is a note above the sign-in form. Only picking the new password after an
+  approval takes the form's place.
+- **An admin's new password closes the login's open requests** (state `set_by_admin`), from the dashboard and the command
+  line. The browser that asked says "An admin set a new password for you". An approval given earlier can't put another
+  password over it, not even one that was being finished at that moment (`holds`).
+- **Requests nobody can approve show for the admin.** The spec made unknown, blocked and admin names silent decoys so that
+  the *requester* can't tell which names exist (A3). It also left the admin with nothing after a typo. Now Listeners > People
+  lists them, at most five, with Dismiss, the bell has one line for all of them, and the phone gets at most three such
+  alerts a day (A7). The requester still gets one answer for every name: `status` adds only the name that browser typed, for
+  every name alike, and the daily count is looked up in the background, so the answer takes as long either way.
+- **The card says when the phone alert failed or none is set up**, and `dashboard.log` notes the result without the name.
+- **Settings search** ("reset password") lands on Approve when a request waits, else on New password, and the New password
+  confirmation says when that person already asked.
+- A denial, an expiry or an admin's new password tells the browser that asked. That says that the login exists, as an
+  approval always did; it takes an admin's own act.

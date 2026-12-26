@@ -87,9 +87,11 @@ function personCard(p, d, accounts) {
       <button type="button" class="btn" data-do="token">Count their YouTube plays</button>
       ${p.token_file ? '<button type="button" class="btn" data-do="forget">Delete token file</button>' : ''}
       <button type="button" class="btn" data-do="remove">Remove listener</button></div>`;
+  // 25 Dec 2026: someone who asked for a reset gets Approve and Deny on their own card too, above "New password"
+  const asked = p.owner ? '' : (d.resets || []).filter(r => r.nd_id && r.nd_id === p.nd_id).map(resetRow).join('');
   return section({ id: 'p-' + p.uid, ic: p.owner ? 'shield' : 'users', title: p.display + (p.owner ? '' : ' (' + p.uid + ')'), cls: 'full lx-person',
     sub: (p.owner ? 'owner' : 'listener') + ' · state in ' + p.state_dir,
-    body: `<div data-uid="${esc(p.uid)}">${tags ? `<p class="lx-tags">${tags}</p>` : ''}${kpis}${health}
+    body: `<div data-uid="${esc(p.uid)}">${tags ? `<p class="lx-tags">${tags}</p>` : ''}${kpis}${health}${asked}
       <details class="lx-more" data-more="${esc(p.uid)}" data-drawn="${isOpen(p.uid, d) ? 1 : 0}"${isOpen(p.uid, d) ? ' open' : ''}><summary>${p.owner ? 'Sources, activity and your record' : 'Playlists, activity, settings and actions'}</summary>
       ${yt}${srcs}${activity}${personHtml(p.uid, accounts, partOpen)}${edit}
       <h4 class="lx-h">What they get</h4><div class="lx-feats">${feats}</div>
@@ -120,16 +122,22 @@ function people(root, d, accounts) {
 
 // 14 Dec 2026 (item 27): "Forgot password?" requests from the sign-in page. Approve only if you know it was them; that browser
 // then sets the new password itself within 24 hours. No link or code is ever sent anywhere.
-function resetCard(d) {
-  const rows = d.resets || [];
-  if (!rows.length) return '';
-  const when = t => new Date(t * 1000).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const body = rows.map(r => `<div class="switchrow lx-gap"><div><b>${esc(r.login)}</b> asked ${esc(when(r.created))}
-      <div class="muted">From ${esc(r.device)}.${r.other_device === 'yes' ? ' Their signed-in device said it was them.' : ''}</div></div>
+const askedAt = t => new Date(t * 1000).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const resetRow = r => `<div class="switchrow lx-gap"><div><b>${esc(r.login)}</b> asked for a password reset ${esc(askedAt(r.created))}
+      <div class="muted">From ${esc(r.device)}.${r.other_device === 'yes' ? ' Their signed-in device said it was them.' : ''}${
+        r.alert ? ` ${esc(r.alert)} <a href="#/settings/alerts">Open phone alert settings</a>` : ''}</div></div>
       <div class="lx-btns"><button type="button" class="btn pri" data-do="reset_approve" data-rid="${esc(r.id)}">Approve</button>
-      <button type="button" class="btn" data-do="reset_deny" data-rid="${esc(r.id)}">Deny</button></div></div>`).join('') +
-    '<div class="lx-res" aria-live="polite"></div>';
-  return section({ id: 'resets', ic: 'lock', title: 'Password resets', sub: `${rows.length} waiting`, cls: 'full', body });
+      <button type="button" class="btn" data-do="reset_deny" data-rid="${esc(r.id)}">Deny</button></div></div>`;
+// 25 Dec 2026: a request nobody can approve (a mistyped name). The browser that asked still only reads "waiting", like for every
+// name, so this is where it shows.
+const unmatchedRow = r => `<div class="switchrow lx-gap"><div>Someone asked as <b>${esc(r.login)}</b>, but ${esc(r.why)}
+      <div class="muted">${esc(askedAt(r.created))}, from ${esc(r.device)}. If you know them, tell them their username.</div></div>
+      <div class="lx-btns"><button type="button" class="btn" data-do="reset_hide" data-rid="${esc(r.id)}">Dismiss</button></div></div>`;
+function resetCard(d) {
+  const rows = d.resets || [], lost = d.resets_unmatched || [];
+  if (!rows.length && !lost.length) return '';
+  return section({ id: 'resets', ic: 'lock', title: 'Password resets', sub: rows.length ? `${rows.length} waiting` : 'none to approve', cls: 'full',
+    body: rows.map(resetRow).join('') + lost.map(unmatchedRow).join('') + '<div class="lx-res" aria-live="polite"></div>' });
 }
 
 function collect(card) {
@@ -316,7 +324,7 @@ export function mount(root, ctx) {
     const card = b.closest('[data-uid]'), uid = card && card.dataset.uid;
     const k = b.dataset.do;
     if (k === 'pauseall') { if (await run(b, 'switch', { key: 'multiuser', on: false })) again(); return; }
-    if (k === 'reset_approve' || k === 'reset_deny') { if (await run(b, k, { id: b.dataset.rid })) again(); return; }
+    if (k === 'reset_approve' || k === 'reset_deny' || k === 'reset_hide') { if (await run(b, k, { id: b.dataset.rid })) again(); return; }
     if (k === 'log') {
       const r = await run(b, 'log', { uid, log: b.dataset.log });
       if (r) {                                                  // keep it on screen through the 30 s refresh, until Hide
@@ -351,6 +359,7 @@ export function mount(root, ctx) {
     if (k === 'welcome' || k === 'password') {         // 22 Nov 2026: the setup message again, or a new password with it
       const r = await run(b, k, { uid });
       if (r && r.welcome) showWelcome(card, r);
+      if (r && k === 'password') w.refresh();            // the reset they had asked for is closed; the password stays until Hide
       return;
     }
     if (k === 'token') {

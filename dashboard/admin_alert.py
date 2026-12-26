@@ -20,12 +20,16 @@ def is_guard(name):
 
 
 def _send(title, text, targets=None):
-    """targets: the alert targets to use, {"ntfy", "webhook"}; None reads the current ones."""
+    """targets: the alert targets to use, {"ntfy", "webhook"}; None reads the current ones. -> "sent", "failed" or "none" (no
+    phone alerts are set up), for callers that show it (a password reset request)."""
     try:
         from sonomill.ops import health_alerts
-        health_alerts.send(targets if targets is not None else health_alerts.targets(), title, text, "warn")
-    except Exception:                                          # no targets, offline, or an older health_alerts: never fail a save
-        pass
+        t = targets if targets is not None else health_alerts.targets()
+        if not (t.get("ntfy") or t.get("webhook")):
+            return "none"
+        return "sent" if health_alerts.send(t, title, text, "warn") else "failed"
+    except Exception:                                          # offline, or an older health_alerts: never fail a save
+        return "failed"
 
 
 def notify(ctx, what):

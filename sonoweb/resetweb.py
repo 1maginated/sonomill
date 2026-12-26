@@ -4,7 +4,7 @@ A listener who can't sign in asks for a reset here. An admin approves it with on
 them it's waiting), and the listener sets the new password on this same browser. Nobody passes a password around.
 
   POST /api/reset/request {username}      always the same answer, whatever the name; sets the device cookie
-  GET  /api/reset/status                  this browser's request: waiting / approved / denied / expired / none
+  GET  /api/reset/status                  this browser's request: waiting / approved / denied / expired / set_by_admin / none
   POST /api/reset/finish {new, confirm}   only after approval, only from the browser that asked, once
   GET  /api/me/reset                      signed in: open requests for my login ("Was it you?")
   POST /api/me/reset/answer {id, mine}    No denies it at once; Yes is only shown to the admin, it never approves
@@ -115,10 +115,15 @@ def status(h, srv, err):
         return {"enabled": True, "state": "none"}
     code, out = adminproxy.call("status", {"device_hash": device_hash(sec)})
     _fail_from_dashboard(code, out, err)
-    st = out.get("state") if out.get("state") in ("waiting", "approved", "denied", "expired", "superseded", "done") else "none"
+    st = out.get("state") if out.get("state") in ("waiting", "approved", "denied", "expired", "superseded", "done",
+                                                              "set_by_admin") else "none"
     res = {"enabled": True, "state": st, "min_length": S.dash()["password_min_length"]}
     if st == "approved" and isinstance(out.get("until"), (int, float)):
         res["until"] = out["until"]
+    if st != "none":                       # the name this browser typed, for every name alike: a typo shows (25 Dec 2026)
+        res["login"] = str(out.get("login") or "")[:64]
+    if isinstance(out.get("at"), (int, float)):
+        res["at"] = out["at"]
     return res
 
 
@@ -147,6 +152,8 @@ def finish(h, srv, body, err):
     if code == 409:
         srv.fail_add(ip)
         why = out.get("error")
+        if why == "set_by_admin":
+            raise err(409, "An admin just set a new password for you. Ask them for it, then sign in with it.")
         if why == "expired":
             raise err(409, "This reset has expired. Ask for a new one from the sign-in page.")
         raise err(409, "This reset isn't approved yet, or it was already used.")

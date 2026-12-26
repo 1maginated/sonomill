@@ -11,7 +11,8 @@ Navidrome service admin, so the account lookup and the password write happen her
   answer       {nd_id, id, mine}                              No denies at once; Yes is only shown to the admin
 
 Alerts go to Settings > Services and keys targets and never carry a link, a code or a password: the admin approves on
-Listeners > People. Passwords are never logged or kept."""
+Listeners > People, which also says when an alert didn't go out and lists requests for names without an account (25 Dec 2026).
+The requester is told neither. Passwords are never logged or kept."""
 import importlib.util
 import sys
 import threading
@@ -43,11 +44,31 @@ def _adm():
     return _adm_cache["mod"]
 
 
-def _alert(text):
+def _alert(text, rid=None, log=None, capped=False):
+    """One push, in the background. With rid, what came of it is kept on that request, for the Password resets card. capped:
+    only while the day's alerts for names without an account last; looked up in the background too, so that the answer to the
+    browser takes as long for every name (spec, A3)."""
+    def go():
+        if capped and not R.decoy_alert_ok():
+            res = "enough for today"
+        elif ALERT is not None:
+            res = ALERT(TITLE, text) or "sent"
+        else:
+            import admin_alert
+            res = admin_alert._send(TITLE, text)
+        if rid:
+            R.alerted(rid, res)
+        if log:                                        # no login name: the log doesn't say which names exist
+            log("reset: request recorded, phone alert: %s" % {"none": "none set up"}.get(res, res))
     if ALERT is not None:
-        return ALERT(TITLE, text)
-    import admin_alert
-    threading.Thread(target=admin_alert._send, args=(TITLE, text), daemon=True).start()
+        return go()
+    threading.Thread(target=go, daemon=True).start()
+
+
+def _alert_words(r):
+    """Why the admin's phone stayed quiet, or "" when the alert went out (or is on its way)."""
+    return {"failed": "The phone alert didn't go through.", "none": "No phone alerts are set up, so this only shows here."}.get(
+        r.get("alert") or "", "")
 
 
 def _remind(reminders):
@@ -96,7 +117,10 @@ def _dh(body):
     return v if isinstance(v, str) and len(v) == 64 and all(c in "0123456789abcdef" for c in v) else None
 
 
-def request(body):
+WHY = {"unknown": "no account has that name", "blocked": "that login isn't allowed to sign in on the listener page"}
+
+
+def request(body, log=None):
     login = str(body.get("login") or "").strip()[:64]
     dh = _dh(body)
     if not login or not dh:
@@ -108,18 +132,24 @@ def request(body):
         return 503, {"error": "The music server isn't answering. Try again in a minute."}
     admin = bool(u and u.get("isAdmin"))
     decoy = bool(body.get("blocked")) or u is None or admin
+    why = "blocked" if body.get("blocked") else "admin" if admin else "unknown"
     try:
-        rec, rem = R.make(login, None if decoy else u.get("id"), dh, str(body.get("net") or ""), dev, decoy=decoy)
+        rec, rem = R.make(login, None if decoy else u.get("id"), dh, str(body.get("net") or ""), dev, decoy=decoy, why=why)
     except R.ResetError as e:
         if e.code == "limited":
             return 429, {"error": "limited"}
         raise
     _remind(rem)
-    if admin and not body.get("blocked"):
+    if why == "admin":
         _alert("Someone asked to reset the password of %s, an admin account, from %s. Admin passwords aren't reset this way: "
-               "change it in Navidrome yourself if you need to. Nothing else happened." % (login, _device_words(dev)))
+               "change it in Navidrome yourself if you need to. Nothing else happened." % (login, _device_words(dev)), rec["id"], log)
     elif not decoy:
-        _alert("%s asked to reset their password from %s. Approve or deny it on Listeners > People." % (login, _device_words(dev)))
+        _alert("%s asked to reset their password from %s. Approve or deny it on Listeners > People." % (login, _device_words(dev)),
+               rec["id"], log)
+    else:
+        # 25 Dec 2026: a mistyped name used to wait for days with nobody told. The browser still gets the same answer.
+        _alert("Someone asked for a password reset as \"%s\" from %s, but %s. If you know who it was, tell them their username."
+               % (login, _device_words(dev), WHY[why]), rec["id"], log, capped=True)
     return 200, {"ok": True, "id": None if decoy else rec["id"]}
 
 
@@ -153,6 +183,8 @@ def finish(body, log=lambda m: None):
             return 400, {"error": "username"}
         A = _adm()
         A.backup_ndb("reset-%s" % rec["login"])
+        if not R.holds(rec["id"]):                     # an admin set a password while this was running: theirs stays
+            return 409, {"error": "set_by_admin"}
         A.set_password(api, rec["nd_id"], new, min_len=min_len)
     except SystemExit as e:
         R.release(rec["id"])
@@ -199,8 +231,8 @@ def handle(op, body, log=lambda m: None):
     fn = OPS.get(op)
     if fn is None:
         return 404, {"error": "not found"}
-    if fn is finish:
-        return finish(body, log)
+    if fn in (finish, request):
+        return fn(body, log)
     return fn(body)
 
 
@@ -208,5 +240,14 @@ def admin_rows():
     """The waiting requests for the Listeners > People card (also sends any reminder due)."""
     rows, rem = R.pending()
     _remind(rem)
-    return [{"id": r["id"], "login": r["login"], "created": r["created"], "device": _device_words(r.get("device")),
+    return [{"id": r["id"], "login": r["login"], "nd_id": r["nd_id"], "created": r["created"],
+             "device": _device_words(r.get("device")), "alert": _alert_words(r),
              "other_device": (r.get("other_device") or {}).get("answer")} for r in rows]
+
+
+def unmatched_rows():
+    """Requests nobody can approve, with the reason, for the same card. A page of them at most."""
+    rows, rem = R.unmatched()
+    _remind(rem)
+    return [{"id": r["id"], "login": r["login"], "created": r["created"], "device": _device_words(r.get("device")),
+             "why": WHY.get(r.get("why"), "it is a mistyped, blocked or admin name")} for r in rows[:5]]
