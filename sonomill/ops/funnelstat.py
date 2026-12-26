@@ -152,6 +152,8 @@ def health_row():
     """One feedhealth row: key feed:public."""
     s = status()
     row = {"key": "feed:public", "name": "public link"}
+    if s["error"] == "FileNotFoundError":        # no tailscale program: most installs, and every container
+        return dict(row, level="info", text="not set up: Tailscale isn't on this computer. Listeners use your home network address or your own domain")
     if s["error"]:
         return dict(row, level="info", text="could not read tailscale funnel status (%s)" % s["error"])
     if s["extra"]:

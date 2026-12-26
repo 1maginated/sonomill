@@ -413,6 +413,8 @@ def _failed_row(fun):
         except Exception as e:
             f = {"error": type(e).__name__}
         _fl.update(t=time.time(), v=f)
+    if f.get("error") == "FileNotFoundError":          # no docker command here: pipx, or Sonomill itself in a container
+        return {"id": "logins", "level": "info", "name": "Failed logins (24 h)", "text": "not counted: Sonomill can't read Navidrome's log on this install"}
     if f.get("error"):
         return {"id": "logins", "level": "info", "name": "Failed logins (24 h)", "text": "unknown (%s)" % f["error"]}
     n = f["web"] + f["api"]

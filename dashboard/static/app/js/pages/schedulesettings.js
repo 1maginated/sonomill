@@ -12,9 +12,11 @@ import { confirmDialog } from '../ui/confirm.js';
 const URL_ACT = a => '/api/action/schedule/' + a;
 const DAY_NAMES = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
 
+// 26 Dec 2026: the server's own clock, as the card's heading says. The time comes with the server's offset ("...T03:30:00+00:00"), and
+// reading that offset moved it into the browser's zone: "Next run 11:30 PM" beside "Usual time 03:30". So the offset is left out.
 function when(iso) {
   if (!iso) return '';
-  const d = new Date(iso);
+  const d = new Date(String(iso).slice(0, 19));
   if (isNaN(d)) return '';
   return d.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 }
