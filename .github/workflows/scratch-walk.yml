@@ -3,7 +3,7 @@ on:
   push:
     branches: [claude/scratch-041-walk]
 permissions:
-  contents: read
+  contents: write   # the pictures and page texts go to the branch claude/scratch-041-out
 jobs:
   walk:
     runs-on: ubuntu-latest
@@ -20,5 +20,5 @@ jobs:
       - if: always()
         run: docker compose logs --no-color > out/docker.log 2>&1; docker compose ps >> out/docker.log; ls -R sonomill-home | head -300 > out/home.txt
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: walk, path: out, retention-days: 3}
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: bash scratch/send.sh walk
