@@ -213,8 +213,8 @@ class Find(Temp):
 
     def test_links_that_are_not_one_song_say_what_to_do(self):
         for text, words in (("https://vm.tiktok.com/ZM123/", "Add Song"), ("https://www.tiktok.com/@a/video/1", "Add Song"),
-                            ("https://open.spotify.com/playlist/" + SID, "My playlists"),
-                            ("https://www.youtube.com/playlist?list=PL1", "My playlists"),
+                            ("https://open.spotify.com/playlist/" + SID, "Your source playlists"),
+                            ("https://www.youtube.com/playlist?list=PL1", "Your source playlists"),
                             ("https://open.spotify.com/album/" + SID, "whole album"), ("https://spotify.link/abc", "Type the song"),
                             ("https://www.youtube.com/shorts/" + VID, "clip"), ("https://example.com/x", "Links from YouTube")):
             self.assertIn(words, self.ask(text), text)

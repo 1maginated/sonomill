@@ -306,7 +306,7 @@ def _why_not(p):
     if s == "other":
         return "Links from YouTube, Spotify, Apple Music and Shazam work here. For this one, type the song and artist."
     if k == "playlist" and s in ("youtube", "spotify"):
-        return "That's a whole playlist. Add it on Home, under My playlists. For one song, share the song itself."
+        return "That's a whole playlist. Add it under You > Your source playlists. For one song, share the song itself."
     if k in ("album", "playlist", "artist"):
         return "That's %s, not one song. Share the song itself, or type its name here." % (
             {"album": "a whole album", "playlist": "a whole playlist", "artist": "an artist's page"}[k])

@@ -1008,7 +1008,10 @@ with any check still to run on the server named.
     who's never self-hosted in their life"; after 0.4.0). Research on YouTube listening, sharing from a phone and Shazam,
     with steps counted: docs/designs/easy-links-84.md. One PR each, in this order:
     - 84a. A card that makes one YouTube playlist the inbox: save a song in YouTube, or press Add Song in TikTok, and it
-      arrives. Needs a short check on a phone first **[owner]**. (Must)
+      arrives. (Must)
+      **The YouTube half built** 26 Dec: the steps are in the form under You > Your source playlists, and a playlist that is
+      still private is told at once. Still to do: add one from a phone's Share, and the TikTok half, which waits for a
+      check whether TikTok's playlist can be Unlisted **[owner]**.
     - 84b. Paste a YouTube, Spotify, Apple Music or Shazam link in Find and get the song. **Built** 24 Dec and tried
       with real links: YouTube, Apple Music and Shazam work, Spotify half of the time (84h). (Must)
     - 84c. The listener page installs as an app on Android and shows in its Share menu; needs HTTPS. **Built** 25 Dec.

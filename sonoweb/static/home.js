@@ -254,11 +254,29 @@
         <span class="dot ${s.state}" aria-hidden="true"></span>
         <div class="what"><b>${h(s.name)}</b><span>${h(s.platform_name)} · ${h(s.text)}${s.downloaded != null ? ` · ${nf(s.downloaded)} of ${nf(s.songs)} downloaded` : ""}</span></div>
         ${s.removable ? `<button class="small-btn" data-rm="${h(s.id)}" data-name="${h(s.name)}">Remove</button>` : ""}</li>`).join("")}</ul>`
-      : `<p class="calm">No playlists yet. Add one below and its songs arrive in your library.</p>`) : unavailable(list);
+      : `<p class="calm">No playlists yet. Add one and its songs arrive in your library.</p>`) : unavailable(list);
     // 20 Dec 2026 (roadmap 67): admin pages show every song on the server unless the owner hides listeners' titles
     const seen = typeof ME !== "undefined" && ME && ME.admins_see_titles ? `<p class="small muted">The server's admins can see the titles of the songs in your library.</p>` : "";
-    return body + seen;
+    return body + saveTip(list) + seen;
   }
+  // 26 Dec 2026 (roadmap 84a): any YouTube playlist of yours is an inbox. The tip names the one you have; without one, the
+  // steps in the form say how to make it.
+  const onYouTube = (list) => (Array.isArray(list) ? list : []).filter((s) => s.platform === "youtube" && s.platform_name === "YouTube" && s.state !== "bad");
+  function saveTip(list) {
+    const yt = onYouTube(list); if (!yt.length) return "";
+    return `<p class="small muted">Save a song to ${yt.length === 1 ? `<b>${h(yt[0].name)}</b>` : "one of your YouTube playlists"} in the YouTube or YouTube Music app, and it arrives here by itself.</p>`;
+  }
+  const youtubeSteps = (list) => `<details class="srcsteps tsteps" id="srcYouTube"${onYouTube(list).length ? "" : " open"}>
+        <summary>Save songs from the YouTube app</summary>
+        <p>Make one playlist for it. After that, every song you save to it arrives here by itself.</p>
+        <ol>
+          <li>In YouTube, open a song and press Save. In YouTube Music, press the three dots, then Save to playlist.</li>
+          <li>Press New playlist, give it a name and set it to Unlisted, so Sonomill can read it.</li>
+          <li>Open the playlist, which is under You in YouTube and under Library in YouTube Music. Press Share, copy the link and paste it below.</li>
+        </ol>
+        <p class="small muted">Unlisted means that only people with the link can see it. To change it later, open the playlist in YouTube Music, press Edit, then the arrow under its name.</p>
+        <p class="small muted">Take a song out of the playlist and it leaves that list here too.</p>
+      </details>`;
   // 23 Dec 2026 (roadmap 52 step 2): a Spotify playlist comes in as a copy on YouTube Music. The steps show when Spotify is
   // picked; the two service links open in a new tab and nothing about the listener is in them.
   const SPOTIFY_STEPS = `<div class="srcsteps" id="srcSpotify" hidden>
@@ -275,11 +293,12 @@
   function sourcesCard(list, d) {
     const form = d.self_sources ? `<form id="srcForm" class="srcform">
         <label>Where from <select name="platform">${(d.platforms || []).map((p) => `<option value="${h(p.id)}">${h(p.name)}</option>`).join("")}</select></label>
-        ${SPOTIFY_STEPS}
-        <label><span id="srcLinkL">Playlist link</span> <input name="link" type="url" inputmode="url" required placeholder="https://..." autocomplete="off"></label>
+        ${youtubeSteps(list)}${SPOTIFY_STEPS}
+        <label><span id="srcLinkL">Playlist link</span> <input name="link" type="url" inputmode="url" required placeholder="https://..." autocomplete="off" aria-describedby="srcErr"></label>
+        <p class="err small" id="srcErr" role="alert"></p>
         <label>Name in your app <input name="name" maxlength="60" placeholder="e.g. Gym" autocomplete="off"></label>
         <button class="primary" type="submit">Add playlist</button>
-        <p class="small muted">YouTube playlists must be public or unlisted. Sonomill reads them every few minutes and downloads a few new songs each time.</p>
+        <p class="small muted">Sonomill reads your playlists every few minutes and downloads a few new songs each time.</p>
       </form>` : `<p class="small muted">Ask the admin to add or remove playlists for you.</p>`;
     return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div id="srcBody">${sourcesBody(list)}</div>${form}</div><div id="srcFile"></div>`, "wide");
   }
@@ -441,11 +460,11 @@
     </section>`;
   }
 
-  function sourcesMini(list) {
+  function sourcesMini(list, own = true) {
     const body = Array.isArray(list) ? (list.length ? `<ul class="rows said">${list.slice(0, 4).map((s) => `<li><span class="glyph" aria-hidden="true">${/sound/i.test(s.platform_name || "") ? ICON.cloud : /band|deezer/i.test(s.platform_name || "") ? ICON.list : ICON.yt}</span>
         <div class="what"><b>${h(s.name)}</b><span>${h(s.platform_name)}${s.songs != null ? " · " + nf(s.songs) + " songs" : ""}</span></div>
         <span class="status ${h(s.state)}"><span class="dot ${h(s.state)}" aria-hidden="true"></span>${h(s.text)}</span></li>`).join("")}</ul>`
-      : `<p class="calm">No playlists yet. Add one under You and its songs arrive in your library.</p>`) : unavailable(list);
+      : `<p class="calm">${own ? "No playlists yet. Add one from YouTube under You, and every song you save to it arrives here." : "No playlists yet. The admin adds them for you."}</p>`) : unavailable(list);
     return `<article class="glass thick panel rise" id="hSrcMini" aria-labelledby="hSrcT"><div class="hhead"><h2 id="hSrcT">Where your music comes from</h2><button class="linkbtn" data-go="you">Manage ${ICON.arrow}</button></div>${body}</article>`;
   }
 
@@ -490,10 +509,10 @@
     });
   }
   function wireSpotify(sf) {
-    const steps = q("#srcSpotify", sf), label = q("#srcLinkL", sf);
+    const steps = q("#srcSpotify", sf), yt = q("#srcYouTube", sf), label = q("#srcLinkL", sf);
     const paint = () => {
       const on = sf.platform.value === "spotify";
-      steps.hidden = !on;
+      steps.hidden = !on; yt.hidden = sf.platform.value !== "youtube";
       label.textContent = on ? "Link of the YouTube Music copy" : "Playlist link";
     };
     sf.platform.addEventListener("change", paint);
@@ -510,11 +529,11 @@
     if (sf) wireSpotify(sf);
     if (sf) sf.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const b = sf.querySelector("button"); b.disabled = true;
+      const no = q("#srcErr", sf), b = sf.querySelector("button"), was = b.textContent; b.disabled = true; b.textContent = "Checking the link"; no.textContent = "";     // YouTube is asked first, a few seconds
       try {
         const r = await ask("/api/home/source/add", { platform: sf.platform.value, link: sf.link.value, name: sf.name.value });
         if (r) { say(r.message); d.sources = r.sources; render(d); }
-      } catch (err) { say(err.message); } finally { b.disabled = false; }
+      } catch (err) { no.textContent = err.message; } finally { b.disabled = false; b.textContent = was; }       // it stays, as it says what to do
     });
     wireRemove(root, d);
     qa("[data-video]", root).forEach((b) => b.addEventListener("click", async () => {
@@ -611,7 +630,7 @@
   function render(d) {
     const home = q("#homeBody"), mix = q("#mixesBody"), you = q("#youBody");
     home.innerHTML = `${window.SonoStory && d.lookback ? window.SonoStory.banner(d.lookback.story) : ""}${videoAsk(d.prefs)}<div class="hero">${heroCard(d.now)}${weekCard(d.numbers, d.stats)}</div>${lookCard(d.lookback)}${shelf(d.mixes)}
-      <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${sourcesMini(d.sources)}</div>
+      <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${sourcesMini(d.sources, d.self_sources)}</div>
       ${detailCards(d.stats, d.lookback)}`;
     mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste, d.radar);
     // 24 Dec 2026 (roadmap 86): what a listener comes here for first, then the rest. Your playlists and preferences come before
@@ -645,7 +664,7 @@
     numbers: (d) => swap(".weekcard", weekCard(d.numbers, d.stats)),
     mixes: (d) => { swap(".shelfwrap", shelf(d.mixes)); swap("#hMixes", mixesPanel(d.mixes)); },
     sources: (d) => {
-      swap("#hSrcMini", sourcesMini(d.sources));
+      swap("#hSrcMini", sourcesMini(d.sources, d.self_sources));
       const el = q("#srcBody"); if (el) { el.innerHTML = sourcesBody(d.sources); wireRemove(el, d); }
     },
   };

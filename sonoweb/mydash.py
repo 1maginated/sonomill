@@ -19,6 +19,7 @@ import json
 import re
 import threading
 import time
+import urllib.parse
 from concurrent import futures
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
@@ -523,6 +524,41 @@ def _list_id(link):
     return ("yt:" + m.group(1)) if m else link.rstrip("/").lower()
 
 
+# 26 Dec 2026 (roadmap 84a): the lists YouTube makes itself. Nobody but their owner can open the first three, whatever they set.
+OWN_LISTS = {"WL": "Watch later", "LL": "Liked videos", "LM": "Liked music"}
+_CHECKING = threading.BoundedSemaphore(2)       # at most two looks at YouTube at a time, however often somebody presses Add
+
+
+def youtube_link(link):
+    """The playlist's own link for what a phone's Share gives: a song opened inside a playlist (watch?v=...&list=...,
+    youtu.be/...?list=...) counts as that playlist. Anything else comes back as it was. ValueError for a list that YouTube
+    makes and keeps to its owner."""
+    m = re.match(r"^https://((www|m|music)\.)?(youtube\.com/(playlist|watch)|youtu\.be/[A-Za-z0-9_-]{11})\?(\S+)$", link)
+    lid = (urllib.parse.parse_qs(m.group(5)).get("list") or [""])[0] if m else ""
+    if lid in OWN_LISTS:
+        raise ValueError("%s can't be added: YouTube keeps it private. Make a playlist of your own there, set it to Unlisted, "
+                         "and add that one." % OWN_LISTS[lid])
+    if not re.match(r"^[A-Za-z0-9_-]{10,64}$", lid) or PLATFORMS["youtube"][1].match(link):
+        return link
+    if lid.startswith("RD") and not lid.startswith("RDCLAK"):          # RDCLAK: a playlist by YouTube Music's editors, the same for everyone
+        raise ValueError("That's a mix YouTube makes up as it plays, not a playlist. Save the songs you like to a playlist of "
+                         "your own and add that one.")
+    return "https://www.youtube.com/playlist?list=" + lid
+
+
+def _hidden(sm, link):
+    """Why YouTube won't show this playlist, or "". Never the reason an add fails when YouTube can't be asked."""
+    look = getattr(getattr(sm, "PLATFORMS", {}).get("youtube"), "hidden", None)
+    if not look or not _CHECKING.acquire(blocking=False):
+        return ""
+    try:
+        return sm.PLATFORMS["youtube"](link).hidden()
+    except Exception:
+        return ""
+    finally:
+        _CHECKING.release()
+
+
 def add_source(uid, platform, link, name, dry=False):
     """Add a source playlist for this listener. -> message (dry=True: every check, then the question to confirm, nothing
     written). ValueError with a plain message when refused."""
@@ -536,6 +572,8 @@ def add_source(uid, platform, link, name, dry=False):
         raise ValueError("Pick YouTube, Spotify, SoundCloud, Bandcamp or Deezer.")
     label, rx, hint = PLATFORMS[platform]
     link = str(link or "").strip()
+    if platform == "youtube":
+        link = youtube_link(link)
     if not rx.match(link):
         try:                                   # 18 Dec 2026: a Spotify, Tidal or Apple Music link gets the real reason
             from sonomill.ops import playlist_sync
@@ -586,6 +624,9 @@ def add_source(uid, platform, link, name, dry=False):
             return ("Add '%s'? From the next 8-minute syncs it is read with your YouTube cookies (a few songs per run), its "
                     "songs download into %s, and it shows in your app as '%s'." % (name, _main_name(), shown))
         if platform == "youtube":
+            why = _hidden(sm, link)
+            if why:
+                raise ValueError("%s Set it to Unlisted, then add it again. %s" % (why, sm.WHERE_UNLISTED))
             return ("Add '%s'? Sonomill reads it every few minutes and downloads a few new songs each time into your library. "
                     "It must be public or unlisted." % name)
         if reads:

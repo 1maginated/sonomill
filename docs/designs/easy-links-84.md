@@ -64,6 +64,25 @@ private say so on its card.
   enough (TikTok's posts speak of premium services and don't say), and whether the button shows in the listener's country.
   Ten minutes on one phone answers all three, and that comes before the PR.
 
+### 84a as built, the YouTube half (26 Dec 2026)
+
+The YouTube half doesn't depend on the TikTok questions, so it came first. The page says nothing about TikTok.
+
+- **No special playlist.** Any YouTube playlist a listener has added is an inbox already. So there is no second card with a paste
+  box of its own: the steps sit in the form of You > Your source playlists, open until there is a YouTube playlist. After that
+  they fold away, and a line under the list names the playlist to save songs to.
+- **Three steps, not five.** The playlist can be made and set to Unlisted while saving the first song, and pasting and
+  confirming happen on the page itself.
+- **Private is told at once.** Before the question "Add it?", `sources.YouTubePlaylist.hidden` asks YouTube for the
+  playlist's first song, without anybody's cookies. If YouTube hides it, the form says so and where to change it. When
+  YouTube is slow, refusing or can't be asked, the playlist is added as before and its card tells the rest.
+- **Links as phones share them.** A song opened inside a playlist (`watch?v=...&list=...`, `youtu.be/...?list=...`) counts as
+  that playlist. Watch later, Liked videos and Liked music can't be opened by anybody else, so the form says so.
+- **Not tried:** real links from both apps, and YouTube's real answer for a private playlist on this path (the cloud can't
+  reach YouTube; the words are the ones item 52 already knows). The names of the buttons are from
+  [Google's help](https://support.google.com/youtubemusic/answer/7205933) for YouTube Music; YouTube's own page for phones
+  couldn't be read, so its steps are the ones to check first.
+
 ## 1. One-click YouTube listening
 
 ### Today

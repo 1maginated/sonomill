@@ -216,6 +216,15 @@ class YouTubePlaylist:
                     playable.append(i)
         return (all_ids, playable, "ok" if all_ids else "no ids (exit %s)" % r.returncode), (r.stderr or "")
 
+    def hidden(self, timeout=20):
+        """26 Dec 2026 (roadmap 84a): asked once while a listener adds a playlist. "" when YouTube shows it to this server or
+        when that can't be told (YouTube slow or refusing), else why not, in plain words. Only its first song is read."""
+        if ytwait.left(False):
+            return ""
+        _res, err = self._read(["--encoding", "utf-8", "--flat-playlist", "--playlist-items", "1", "--print",
+                                "%(id)s|%(title)s", self.url], timeout)
+        return HIDDEN if not _res[0] and is_hidden(first_error(err)) else ""
+
     def download(self, vid, dest_dir, timeout=300):
         """Same audio and cover settings as sync.ps1. -> (ok, error text).
 
@@ -458,6 +467,16 @@ def note_problem(uid, sid, why, dry=False):
         pass
 
 
+HIDDEN = "YouTube doesn't show this playlist to others."
+WHERE_UNLISTED = "In YouTube Music, open the playlist, press Edit, then the arrow under its name."   # Google's own help, 25 Dec 2026
+
+
+def is_hidden(why):
+    """True when yt-dlp's words say that YouTube keeps this playlist to its owner (or that it's gone), not that a read failed."""
+    low = str(why or "").lower()
+    return not ytwait.is_bot_check(why) and any(w in low for w in ("does not exist", "private", "unviewable"))
+
+
 def problem_text(why):
     """A failed read in plain words, for the person whose playlist it is."""
     w = str(why or "")
@@ -466,8 +485,8 @@ def problem_text(why):
         return w
     if ytwait.is_bot_check(w):
         return "YouTube is refusing this server right now. It's tried again by itself."
-    if "does not exist" in low or "private" in low or "unviewable" in low:
-        return "YouTube doesn't show this playlist to others. Set it to Unlisted or Public in YouTube Music, and it's read within a few minutes."
+    if is_hidden(w):
+        return HIDDEN + " Set it to Unlisted or Public in YouTube Music, and it's read within a few minutes."
     if low.startswith("no ids") and "error" not in low:
         return "The playlist is empty so far. It's read again every few minutes."
     return "The last read failed. It's tried again every few minutes."

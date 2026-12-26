@@ -82,6 +82,12 @@ What to know first:
 Why not a Spotify sign-in? Since February 2026 Spotify answers a small app only when its owner pays for Premium, and then
 for at most five other people. The details are in [the design note](designs/playlist-sync-52.md).
 
+## Can I save songs from my phone?
+
+Yes. Make one YouTube playlist for it, set it to Unlisted and add its link once on the listener page, under You > Your source
+playlists. After that, save a song to that playlist in the YouTube or YouTube Music app, and it arrives in your library by
+itself. The steps are beside the link box. For a single song, paste its link in Find instead.
+
 ## Which apps can I listen with?
 
 Any Subsonic app, because Navidrome serves the library: for example AmpSonic, Symfonium, play:Sub or Substreamer on a
