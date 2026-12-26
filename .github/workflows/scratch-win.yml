@@ -1,0 +1,22 @@
+name: Scratch Windows (temporary, not for merging)
+on:
+  push:
+    branches: [claude/scratch-041-win]
+permissions:
+  contents: write   # the logs go to branches claude/scratch-041-out-*
+jobs:
+  win:
+    strategy: {fail-fast: false, matrix: {part: [pipx, updater]}}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0, fetch-tags: true}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: "3.13"}
+      - run: python scratch/win.py ${{ matrix.part }}
+        env: {PYTHONUNBUFFERED: "1", PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1"}
+      - if: always()
+        shell: bash
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: bash scratch/send.sh win-${{ matrix.part }}
