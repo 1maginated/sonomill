@@ -413,6 +413,8 @@ def _failed_row(fun):
         except Exception as e:
             f = {"error": type(e).__name__}
         _fl.update(t=time.time(), v=f)
+    if f.get("error") == "FileNotFoundError":          # no docker command here: pipx, or Sonomill itself in a container
+        return {"id": "logins", "level": "info", "name": "Failed logins (24 h)", "text": "not counted: Sonomill can't read Navidrome's log on this install"}
     if f.get("error"):
         return {"id": "logins", "level": "info", "name": "Failed logins (24 h)", "text": "unknown (%s)" % f["error"]}
     n = f["web"] + f["api"]
@@ -791,6 +793,22 @@ def _add_create(body, ctx):
             disp, "" if not libs else " (Navidrome had granted the new account library %s; setup replaced that)" % libs)))
 
 
+def _make_service(body, ctx):
+    """26 Dec 2026: "Make it for me" beside the Service admin line of Add someone's safety checks (admin.make_service_admin)."""
+    A = _adm()
+    ctx.need_confirm(body, "Make an admin account for Sonomill in Navidrome? It's called sonomill-service, and Sonomill uses it to make accounts "
+                           "and libraries for the people you add. Its password is generated and kept only in navidrome-service.key on "
+                           "this server. Your own account stays as it is.")
+    try:
+        name = A.make_service_admin()
+    except SystemExit as e:
+        raise _Bad(str(e))
+    except Exception as e:
+        raise _Bad("Navidrome couldn't make the account (%s), so nothing changed. Check that it is running and try again." % type(e).__name__)
+    ctx.log("users: service admin %s made in Navidrome" % name)
+    return 200, {"ok": True, "message": "Done. Sonomill now has its own account, %s." % name}
+
+
 def _link_me(body, ctx):
     """15 Dec 2026 (roadmap 44b, Get started step 1 "This is me"): link the Navidrome admin who is signed in to Owner (u1) and
     save that login for Sonomill's own jobs (navidrome-login.key), what set-nd-login.py does from a terminal. Through the
@@ -864,6 +882,8 @@ def _close_resets(nd_id, ctx):
 
 
 def _act(action, body, ctx):
+    if action == "make_service":
+        return _make_service(body, ctx)
     if action == "link_me":
         return _link_me(body, ctx)
     if action in ("reset_approve", "reset_deny", "reset_hide"):

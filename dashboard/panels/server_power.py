@@ -1,4 +1,5 @@
 import json
+import os
 import time
 import urllib.request
 from collections import deque
@@ -17,6 +18,8 @@ HIST = deque(maxlen=720)  # about an hour at one sample per 5 s while the page i
 SETUP = ("No reading. Register and start it once from an Administrator PowerShell: "
          "powershell -ExecutionPolicy Bypass -File \"%s\" "
          "(it needs admin to read CPU power; it listens on 127.0.0.1:8085 only)." % (c.NAV / "contrib" / "windows" / "Register-HwMonitorTask.ps1"))
+# 26 Dec 2026: Docker and Linux were told to open an Administrator PowerShell
+NO_SENSORS = "CPU temperature, power and fan speed are read on Windows only, so there are none here."
 _UNIT = {"B/s": 1, "KB/s": 1e3, "MB/s": 1e6, "GB/s": 1e9}
 
 
@@ -83,7 +86,7 @@ def get():
     power, temps, fans, down, up = [], [], [], None, None
     summary = "no reading"
     if sensors is None:
-        status, summary, note = "info", "sensors off", SETUP
+        status, summary, note = "info", "sensors off", SETUP if os.name == "nt" else NO_SENSORS
     else:
         power, temps, fans = _of(sensors, "power"), _of(sensors, "temperature"), _of(sensors, "fan")
         down, up = _net(sensors)
