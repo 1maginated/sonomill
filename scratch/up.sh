@@ -1,6 +1,7 @@
 set -e
 mkdir -p out
 cp .env.example .env
+mkdir -p music/library music/listeners sonomill-home sonomill-backups navidrome-data; python scratch/seed.py make; chown -R 1000:1000 music sonomill-home sonomill-backups 2>/dev/null || sudo chown -R 1000:1000 music sonomill-home sonomill-backups
 docker compose build -q
 docker compose up -d
 for i in $(seq 60); do
