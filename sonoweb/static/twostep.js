@@ -2,7 +2,8 @@
 // Server side: sonoweb/twostep.py and sonoweb/server.py (/api/login/code, /api/me/two-step/*). Turning it on shows a QR
 // code (qrcode.js, MIT, drawn here in the browser: the key never goes to another site) and the key as text, and takes
 // effect only once a code from the app is typed back. The recovery codes are shown once. Turning it off, or new recovery
-// codes, need a current code. Navidrome's own sign-in and the music apps keep using the password alone; the card says so.
+// codes, need a current code. 26 Dec 2026: the code is asked only somewhere new (sonoweb/places.py), and the card says where it
+// isn't asked and can forget those places. Navidrome's own sign-in and the music apps keep using the password alone; the card says so.
 "use strict";
 (function () {
   const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -37,6 +38,16 @@
       <div class="row end"><button type="button" data-copy>Copy codes</button><button class="primary" type="button" data-done>I've saved them</button></div>`;
   }
 
+  // where a code is asked, in words: the server's own number of days, and what it remembers for this account
+  function where(st) {
+    const days = st.remember_days || 0, p = st.places || {};
+    if (!days) return "This server asks for a code every time you sign in here.";
+    const n = (x, one) => `${x} ${one}${x === 1 ? "" : "s"}`;
+    const kept = [p.browsers && n(p.browsers, "browser"), p.networks && n(p.networks, "network")].filter(Boolean).join(" and ");
+    return `You're asked for a code when both the browser and the network are new for your account, and after a new password. `
+      + (kept ? `Remembered now: ${kept}, each until ${n(days, "day")} after its last sign-in.` : "Nothing is remembered yet, so the next sign-in asks.");
+  }
+
   function render(card, me) {
     const st = (me && me.two_step) || { on: false };
     const note = `<p class="small muted">This covers signing in to this page and the Admin tab. Your music apps and Navidrome keep using your password alone.</p>`;
@@ -46,12 +57,14 @@
       ? `<p class="callout small">This server asks admins for two-step sign-in. Turn it on here and the Admin tab opens again.</p>` : "";
     const head = `<div class="hhead"><h2 id="tsT">Two-step sign-in</h2><span class="muted small">${st.on ? "on" : "off"}</span></div>`;
     if (!st.on) {
-      card.innerHTML = `${head}${need}<p class="calm">After your password, this page can ask for a code from an authenticator app on your phone, so a stolen password alone can't get in.</p>${note}
+      card.innerHTML = `${head}${need}<p class="calm">After your password, this page can ask for a code from an authenticator app on your phone when you sign in somewhere new, so a stolen password alone can't get in from there.</p>${note}
         <div class="row end"><button class="primary" type="button" data-start>Turn on</button></div>`;
     } else {
+      const places = ((st.places || {}).browsers || 0) + ((st.places || {}).networks || 0);
       const since = st.since ? new Date(st.since * 1000).toLocaleDateString() : "";
-      card.innerHTML = `${head}<p class="calm">On${since ? ` since ${h(since)}` : ""}. ${st.recovery_left} recovery code${st.recovery_left === 1 ? "" : "s"} left.</p>${note}
-        <div class="row end tsbtns"><button type="button" data-new>New recovery codes</button><button type="button" data-off>Turn off</button></div>`;
+      card.innerHTML = `${head}<p class="calm">On${since ? ` since ${h(since)}` : ""}. ${st.recovery_left} recovery code${st.recovery_left === 1 ? "" : "s"} left.</p>
+        <p class="small" data-where>${h(where(st))}</p>${note}
+        <div class="row end tsbtns">${places ? `<button type="button" data-forget>Ask everywhere again</button>` : ""}<button type="button" data-new>New recovery codes</button><button type="button" data-off>Turn off</button></div>`;
     }
     wire(card, me);
   }
@@ -77,6 +90,12 @@
           showCodes(card, me, d.recovery, d.status);
         }, () => render(card, me));
       } catch (e) { say(e.message); start.disabled = false; }
+    });
+    const forget = card.querySelector("[data-forget]");
+    if (forget) forget.addEventListener("click", async () => {
+      forget.disabled = true;
+      try { const d = await post("/api/me/two-step/forget"); say(d.message); again(d.status); const t = card.querySelector("h2"); t.tabIndex = -1; t.focus(); }
+      catch (e) { say(e.message); forget.disabled = false; }
     });
     const off = card.querySelector("[data-off]");
     if (off) off.addEventListener("click", () => {
@@ -117,8 +136,11 @@
   }
 
   // The sign-in page's second step: the password was right, so the page asks for the code with the server's ticket.
-  function ask(ticket, done) {
+  function ask(ticket, done, days) {
     const f = document.getElementById("codeForm"), pw = document.getElementById("loginForm"), err = document.getElementById("codeErr");
+    document.getElementById("codeKeep").hidden = !days;                       // 0 = this server asks every time
+    document.getElementById("codeWhy").textContent = (days ? "This browser and network aren't remembered for your account. " : "") + "Type the 6-digit code from your authenticator app.";
+    f.remember.checked = true;
     pw.hidden = true; f.hidden = false; err.textContent = ""; f.code.value = ""; f.code.focus();
     const back = () => { f.hidden = true; pw.hidden = false; f.onsubmit = null; pw.password.focus(); };
     document.getElementById("codeBack").onclick = back;
@@ -126,7 +148,7 @@
       e.preventDefault();
       err.textContent = "";
       const btn = f.querySelector("button[type=submit]"); btn.disabled = true;
-      try { const me = await post("/api/login/code", { ticket, code: f.code.value.trim() }); f.code.value = ""; f.hidden = true; pw.hidden = false; f.onsubmit = null; done(me); }
+      try { const me = await post("/api/login/code", { ticket, code: f.code.value.trim(), remember: !!days && f.remember.checked }); f.code.value = ""; f.hidden = true; pw.hidden = false; f.onsubmit = null; done(me); }
       catch (x) {
         f.code.value = "";
         if (/password again/.test(x.message)) { back(); document.getElementById("loginErr").textContent = x.message; }

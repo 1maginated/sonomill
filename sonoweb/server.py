@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from sonoweb import catalog, listenweb, ndclient, onboarding, reqqueue, settings as S, songsearch, twostep   # noqa: E402
+from sonoweb import catalog, listenweb, ndclient, onboarding, places, reqqueue, settings as S, songsearch, twostep   # noqa: E402
 from sonomill.core import safepath   # noqa: E402  (11 Dec 2026, code scanning: static files go through safepath.inside)
 from sonomill.core.durable import replace_retry  # noqa: E402
 
@@ -338,14 +338,15 @@ def _thash(t):
     return hashlib.sha256(("sonomill-2step-ticket:" + (t or "")).encode("utf-8")).hexdigest()
 
 
-def ticket_new(user, ip, now=None):
+def ticket_new(user, ip, now=None, pwkey=None):
+    """pwkey: places.password_key() of the password just typed, for remembering the place once the code is right too."""
     now = time.time() if now is None else now
     t = secrets.token_urlsafe(32)
     with _TLOCK:
         for k, v in list(TICKETS.items()):
             if now - v["t"] > TICKET_SECONDS:
                 TICKETS.pop(k, None)
-        TICKETS[_thash(t)] = {"user": user, "t": now, "ip": ip, "tries": 0}
+        TICKETS[_thash(t)] = {"user": user, "t": now, "ip": ip, "tries": 0, "pwkey": pwkey}
     return t
 
 
@@ -379,6 +380,21 @@ def drop_user_sessions(nd_id):
         if gone:
             _save_sessions_locked()
     return len(gone)
+
+
+def forget_places(nd_id):
+    """26 Dec 2026: after a new password two-step sign-in asks for a code everywhere again. The old places stop matching by
+    themselves (sonoweb/places.py); this takes them out of the file too."""
+    try:
+        places.forget(nd_id)
+    except OSError as e:
+        log("two-step: could not clear familiar places (%s)" % type(e).__name__)
+
+
+def two_step_status(uid):
+    """twostep.status() plus where no code is asked: {"places": {"browsers", "networks"}, "remember_days"}."""
+    st, days = twostep.status(uid), S.web()["two_step_days"]
+    return dict(st, remember_days=days, places=places.count(uid, days) if st["on"] and days else {"browsers": 0, "networks": 0})
 
 
 def scripts_login():
@@ -828,7 +844,8 @@ class Handler(BaseHTTPRequestHandler):
                                                     "base-uri 'self'; form-action 'self'; object-src 'none'")
         self._hsts()
         for k, v in (extra or {}).items():
-            self.send_header(header_value(k), header_value(v))
+            for one in v if isinstance(v, (list, tuple)) else (v,):       # two cookies are two headers
+                self.send_header(header_value(k), header_value(one))
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -1065,13 +1082,35 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(403, "That password is right, but this account isn't allowed to sign in here. It is either the one "
                                 "Sonomill's own jobs use or on the blocked list. Use your own account, or ask the admin.")
         if twostep.is_on(u["id"]):                     # 21 Dec 2026 (roadmap 56): the password was right; now the code
+            days, pwkey, known = S.web()["two_step_days"], None, None
+            try:                                       # 26 Dec 2026: no code where this account typed one before
+                pwkey = places.password_key(u["id"], pw) if days else None
+                known = places.familiar(u["id"], pwkey, self._network(), self._known_secret(u["id"]), days)
+            except Exception as e:                     # never a reason to skip the code
+                log("two-step: could not look up familiar places (%s)" % type(e).__name__)
+            if known:
+                log("sign-in %s from %s: no code asked, a familiar %s" % (u["username"], ip, known))
+                return self._signed_in(u, ip, self._known_cookie(u["id"], self._known_secret(u["id"]), days) if known == "browser" else None)
             log("sign-in %s from %s: password ok, waiting for the second step" % (u["username"], ip))
-            return self._send(200, {"step": "code", "two_step": True, "ticket": ticket_new(u, ip)})
+            return self._send(200, {"step": "code", "two_step": True, "ticket": ticket_new(u, ip, pwkey=pwkey), "remember_days": days})
         return self._signed_in(u, ip)
 
+    def _network(self):
+        """This visitor's network for sonoweb/places.py, or None when the address may not be their own."""
+        return places.network_of(self.client_address[0], self.headers, client_ip, is_trusted, _addr)
+
+    def _known_secret(self, uid):
+        c, name = http.cookies.SimpleCookie(self.headers.get("Cookie") or ""), places.cookie_name(uid)
+        return places.clean_secret(c[name].value) if name in c else ""
+
+    def _known_cookie(self, uid, secret, days):
+        return "%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Strict%s" % (
+            places.cookie_name(uid), secret, days * 86400, "; Secure" if self._secure() else "")
+
     def _login_code(self, body):
-        """21 Dec 2026 (roadmap 56): POST /api/login/code {ticket, code}: the second step. code is the authenticator app's
-        6 digits or one of the account's recovery codes (used up when it works). Wrong codes count on the ticket and on
+        """21 Dec 2026 (roadmap 56): POST /api/login/code {ticket, code, remember}: the second step. remember true (26 Dec
+        2026): no code next time from this network or browser; an app code only, a recovery code remembers nothing. code is
+        the authenticator app's 6 digits or one of the account's recovery codes (used up when it works). Wrong codes count on the ticket and on
         the address's sign-in limit; after TICKET_TRIES the password has to be typed again."""
         ip = self._ip()
         if not fail_ok(ip):
@@ -1094,9 +1133,16 @@ class Handler(BaseHTTPRequestHandler):
         if kind == "recovery":
             log("sign-in %s from %s used a recovery code (%d left)" % (
                 e["user"]["username"], ip, twostep.status(e["user"]["id"])["recovery_left"]))
-        return self._signed_in(e["user"], ip)
+        cookie, days, uid = None, S.web()["two_step_days"], e["user"]["id"]
+        if kind == "code" and body.get("remember") is True and days and e.get("pwkey"):
+            try:
+                secret = places.remember(uid, e["pwkey"], self._network(), days)
+                cookie = self._known_cookie(uid, secret, days) if secret else None
+            except Exception as x:                     # the sign-in is right either way; the next one asks again
+                log("two-step: could not remember this place (%s)" % type(x).__name__)
+        return self._signed_in(e["user"], ip, cookie)
 
-    def _signed_in(self, u, ip):
+    def _signed_in(self, u, ip, known_cookie=None):
         old = self._sid()
         if old:                                        # a new sign-in replaces the session this browser had
             drop_session(old)
@@ -1108,7 +1154,7 @@ class Handler(BaseHTTPRequestHandler):
         me = self._me(sess)
         # 24 Dec 2026 (roadmap 86): on a new install an admin starts in Admin > Get started, not on their own empty pages
         me["setup_first"] = bool(me["admin_dashboard"] and self._admin_reach_ok() and setup_unfinished())
-        return self._send(200, me, extra={"Set-Cookie": cookie})
+        return self._send(200, me, extra={"Set-Cookie": [cookie] + ([known_cookie] if known_cookie else [])})
 
     def _password(self, body):
         """10 Dec 2026: POST /api/me/password {current, new, confirm?}: change your own Navidrome password.
@@ -1156,12 +1202,14 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(400, "Navidrome didn't accept that change. Try a different password.")
             if msg == "changed_relogin_failed":
                 n = drop_user_sessions(u["id"])
+                forget_places(u["id"])
                 log("password changed for %s from %s; %d session(s) signed out" % (u["username"], ip, n))
                 return self._send(200, {"ok": True, "sign_in_again": True, "signed_out": max(0, n - 1),
                                         "message": "Password changed. Sign in again with your new password."},
                                   extra={"Set-Cookie": "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict" % COOKIE})
             raise ApiError(503, "The music server isn't answering. Try again in a minute.")
         n = drop_user_sessions(u["id"])
+        forget_places(u["id"])
         fail_clear(acct)
         sid = new_session(nu)
         log("password changed for %s from %s; %d other session(s) signed out" % (u["username"], ip, max(0, n - 1)))
@@ -1176,7 +1224,8 @@ class Handler(BaseHTTPRequestHandler):
         """21 Dec 2026 (roadmap 56): the You page's Two-step sign-in card, for the signed-in account only.
         start: a new key (QR code and text), kept in memory until confirm; confirm {code}: turn it on with a code from
         the app, answer the recovery codes once; off {code} and recovery {code}: need a current code or a recovery code,
-        so a session left open on a shared computer can't remove the second step. Wrong codes are limited per account and
+        so a session left open on a shared computer can't remove the second step; forget: every familiar network and browser
+        (no code needed, it only asks for more codes). Wrong codes are limited per account and
         count on the address's sign-in limit."""
         s = self._session()
         u = s["user"]
@@ -1188,6 +1237,10 @@ class Handler(BaseHTTPRequestHandler):
             with _TLOCK:
                 ENROLL[uid] = (key, time.time())
             return {"ok": True, "key": key, "uri": twostep.otpauth_uri(key, u["username"])}
+        if action == "forget":                         # 26 Dec 2026
+            n = places.forget(uid)
+            log("two-step: %d familiar place(s) forgotten for %s from %s" % (n, u["username"], ip))
+            return {"ok": True, "status": two_step_status(uid), "message": "Forgotten. The next sign-in asks for a code, wherever it is."}
         if action not in ("confirm", "off", "recovery"):
             raise ApiError(404, "Not found.")
         if not fail_ok(acct, 6) or not fail_ok(ip):
@@ -1209,7 +1262,7 @@ class Handler(BaseHTTPRequestHandler):
                 ENROLL.pop(uid, None)
             fail_clear(acct)
             log("two-step sign-in on for %s from %s" % (u["username"], ip))
-            return {"ok": True, "recovery": codes, "status": twostep.status(uid),
+            return {"ok": True, "recovery": codes, "status": two_step_status(uid),
                     "message": "Two-step sign-in is on. Keep the recovery codes somewhere safe: each works once."}
         if not twostep.check(uid, code):
             fail_add(acct); fail_add(ip)
@@ -1218,10 +1271,10 @@ class Handler(BaseHTTPRequestHandler):
         if action == "off":
             twostep.disable(uid)
             log("two-step sign-in off for %s from %s" % (u["username"], ip))
-            return {"ok": True, "status": twostep.status(uid), "message": "Two-step sign-in is off. You can remove Sonomill from your authenticator app."}
+            return {"ok": True, "status": two_step_status(uid), "message": "Two-step sign-in is off. You can remove Sonomill from your authenticator app."}
         codes = twostep.new_recovery_codes(uid)
         log("new recovery codes for %s from %s" % (u["username"], ip))
-        return {"ok": True, "recovery": codes, "status": twostep.status(uid),
+        return {"ok": True, "recovery": codes, "status": two_step_status(uid),
                 "message": "New recovery codes. The old ones no longer work."}
 
     def _look_upload(self, path):
@@ -1279,7 +1332,7 @@ class Handler(BaseHTTPRequestHandler):
                 "requests": {"enabled": req["enabled"] and (req["who"] != "off" or reqqueue.role(u) == "admin"),
                              "youtube_music": req["youtube_music"], "soundcloud": req["soundcloud"], "albums": req["albums"],
                              "max_minutes": req["max_minutes"]},
-                "two_step": twostep.status(u["id"]) if u.get("id") else {"on": False},   # 21 Dec 2026 (roadmap 56)
+                "two_step": two_step_status(u["id"]) if u.get("id") else {"on": False},   # 21 Dec 2026 (roadmap 56)
                 "listener_note": "" if u.get("uid") else not_listener_note(u.get("id")),
                 "password_change": {"enabled": S.dash()["password_change"], "min_length": S.dash()["password_min_length"],
                                     "scripts_login": bool(u["username"]) and scripts_login().strip().lower() == u["username"].strip().lower()}}

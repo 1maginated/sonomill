@@ -259,6 +259,8 @@ The Admin tab follows `admin_web.access` in `dashboard/config.json` (7 Dec 2026)
 Tailscale device (tagged devices carry no Tailscale identity headers). If the page is public (Funnel or
 your own domain), `tailnet` or `local` keeps the admin dashboard off the open internet. To keep the Admin tab reachable
 there, ask admins for two-step sign-in: Settings > Sign-in and security > **Require it for admins** (`admin_web.require_two_step`) opens
-it only for admins who have it on. The listener
+it only for admins who have it on. Two-step sign-in asks for a code only when both the browser and the network are new for the account; set
+"Remember where a two-step code worked for (days)" to 0 there for a code at every sign-in. Behind a reverse proxy, list it in
+`listener_web.trusted_proxies`: without that every visitor has the proxy's address, so networks are never remembered, only browsers. The listener
 page also never lets the scripts' service account sign in, and says so once its password is right (`listener_web.blocked_logins`, in Settings > Sign-in and security, adds more names).
 

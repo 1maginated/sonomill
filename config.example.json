@@ -94,6 +94,8 @@
     "trusted_proxies": [
       "loopback"
     ],
+    "_two_step_days_note": "Two-step sign-in asks for a code only when both the browser and the network are new for the account. A place is remembered until this many days after its last sign-in (0 to 365); 0 = a code at every sign-in. Also in Settings > Sign-in and security.",
+    "two_step_days": 30,
     "public_url": ""
   },
   "onboarding": {

@@ -6,7 +6,7 @@ Settings > Connections (dashboard/panels/exposure.py, pages/exposuresettings.js)
 
 The options live where the programs already read them, so nothing else changes:
   listener_web  setup, public_url, base_path, host, port, trusted_proxies, blocked_logins, session_hours,
-                login_fails_per_10min, direct_page                     (sonoweb/settings.py)
+                two_step_days, login_fails_per_10min, direct_page      (sonoweb/settings.py)
   admin_web     access, allow_ranges, require_two_step                             (sonoweb/settings.py)
   fast_path     enabled, host, caddy_dir, local_port                   (publicpath.py)
 Keys are spelled "block.key". An environment variable (Docker: .env) wins over the file: SONO_WEB_<KEY>, SONO_ADMIN_<KEY>,
@@ -50,6 +50,9 @@ EDITABLE = {
     "listener_web.blocked_logins": {"kind": "names", "default": [], "label": "Logins that may never sign in here",
                                     "help": "Navidrome usernames. The scripts' service account is always refused."},
     "listener_web.session_hours": {"kind": "int", "range": (1, 720), "default": 72, "label": "Stay signed in for (hours)"},
+    "listener_web.two_step_days": {"kind": "int", "range": (0, 365), "default": 30, "label": "Remember where a two-step code worked for (days)",
+                                   "help": "People with two-step sign-in type a code only when both their browser and their network are new. "
+                                           "0 = a code at every sign-in."},
     "listener_web.login_fails_per_10min": {"kind": "int", "range": (3, 100), "default": 8,
                                            "label": "Wrong passwords allowed per address in 10 minutes"},
     "listener_web.direct_page": {"kind": "bool", "default": True, "label": "Move visitors to the fast song path when it is up",

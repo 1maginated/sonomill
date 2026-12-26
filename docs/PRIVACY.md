@@ -54,6 +54,7 @@ when you set none ([KEYS.md](KEYS.md)).
 - Plays, skips, stars and ratings, from Navidrome, the Sonomill Bridge plugin or the browser extension.
 - Listener accounts, passwords and keys. Keys you paste in Settings are stored in `dashboard/keys.secrets.json`.
 - Two-step sign-in (since 21 Dec 2026): each account's authenticator key, sealed with `two-step.key`, and hashes of its recovery codes, in `two-step.secrets.json` in Sonomill's home folder. The QR code is drawn in your browser; the key goes to no other site.
+- Where two-step sign-in doesn't ask for a code again (since 26 Dec 2026): for each account, keyed hashes of the networks and browsers where a code worked, with the day each was added and last used, in `two-step-places.secrets.json`. No address or device name is in it. The browser holds a random secret in its own cookie. A place goes 30 days after its last sign-in (Settings > Sign-in and security), with a new password, or with Ask everywhere again under You.
 - The taste profile, mixes and recommendations, which are built on your server from the data above.
 
 Each listener's plays stay in their own data: one listener's history never shapes another's mixes.

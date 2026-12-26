@@ -99,7 +99,7 @@ class Page(unittest.TestCase):
 
     def test_both_ways_to_sign_in_use_it(self):
         src = APP.read_text(encoding="utf-8")
-        self.assertIn("window.SonoTwoStep.ask(r.ticket, signedIn)", src)
+        self.assertIn("window.SonoTwoStep.ask(r.ticket, signedIn, r.remember_days)", src)
         self.assertIn("signedIn(r);", src)
 
     def test_install_guide_points_new_admins_at_the_admin_address(self):

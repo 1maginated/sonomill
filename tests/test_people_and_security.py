@@ -93,7 +93,7 @@ class Security(unittest.TestCase):
     def test_the_sign_in_rules(self):
         html = self.rules()
         self.assertEqual(sorted(re.findall(r'data-k="([\w.]+)"', html)), ["admin_web.allow_ranges", "listener_web.blocked_logins", "listener_web.login_fails_per_10min",
-                                                                          "listener_web.session_hours", "listener_web.trusted_proxies"])
+                                                                          "listener_web.session_hours", "listener_web.trusted_proxies", "listener_web.two_step_days"])
         self.assertIn('aria-label="Who can open the Admin tab"', html)
         self.assertIn("4640", html)
         self.assertRegex(html, r'id="sc-save" disabled')                  # nothing changed yet

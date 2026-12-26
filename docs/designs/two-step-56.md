@@ -40,6 +40,39 @@ owners reach the page by a Tailscale address or plain HTTP on their own network.
   password, the Admin tab sends them to the card under You that turns it on, and then it opens. The dashboard's own
   address on the server (port 4540) isn't behind that sign-in, so the switch can always be turned off there.
 
+## A code only somewhere new (26 Dec 2026)
+
+The owner: "The requirement for ur 2nd factor google auth code shouldnt be there all the time, its annoying, it should be if
+you try and log in from a strange ip address", and, asked whether to go by address alone, "IP address and browser".
+Before, every sign-in of an account with two-step on needed a code. `sonoweb/places.py`:
+
+- **No code** when the network or the browser is familiar for that account. A strange browser on a strange network is always
+  asked. An address alone would ask at every sign-in on mobile data, where it keeps changing.
+- **How a place becomes familiar**: the right password, then a code from the app, with "Don't ask for a code here next time"
+  ticked (it is by default; the page says to untick it on a shared computer or public Wi-Fi). Both the network and
+  the browser are remembered. A sign-in that a familiar browser let through doesn't vouch for the network it came from, or the
+  other way round. A recovery code signs in once and remembers nothing.
+- **For how long**: until nobody signed in from it for `listener_web.two_step_days` days (30; 0 to 365). 0 asks at every
+  sign-in, as before, and forgets every place.
+- **The network** is the public address (IPv6 by its /64) or a Tailscale device's own address, read the way the sign-in limit
+  reads it. An address that may belong to more than one visitor never counts: the proxy itself, a proxy missing from
+  `trusted_proxies`, two proxies in a row (Cloudflare before nginx), a published container port, a home network address (a
+  router can put its own there). Then only the browser is remembered.
+- **The browser** holds a random secret in an HttpOnly, SameSite=Strict cookie, one per account, new at every code, so a
+  cookie planted beforehand is worth nothing.
+- **What makes every place strange again**: a new password, set anywhere (the hashes are made with the password, through
+  PBKDF2, so this needs no message from Navidrome or the dashboard), a password reset, turning two-step off or on again, Lost phone, and
+  **Ask everywhere again** under You, which needs no code.
+- **Still always a code**: turning two-step off and making new recovery codes.
+- **A wrong password** gets the same answer everywhere; places are looked up only after the right one. A store that can't be
+  read means a code.
+- **Storage**: `two-step-places.secrets.json` in Sonomill's home folder, keyed hashes and dates only, mode 0600, not in the backup,
+  at most 20 places per account.
+
+What it gives up: somebody with the password and on the same network as a remembered sign-in (the same home, or a campus or
+office behind one address) isn't asked for a code. That is the trade the owner asked for; the tick box, the button and the 0 setting
+are there for anyone who wants less of it.
+
 ## Later
 
 - Passkeys once the page has a fixed HTTPS name (the Funnel setup).
