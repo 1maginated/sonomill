@@ -94,7 +94,8 @@ function jobs(root) {
     const note = metric(f, 'scheduled_note');
     if (!list.length) { put(bodyOf(root, 'sched'), note ? `<p class="calm-line">${icon('info')}${esc(note)}</p>` : waiting('Reading the scheduled jobs')); return; }
     const ok = list.filter(s => s.tone === 'ok').length;
-    text(subOf(root, 'sched'), ok + ' of ' + list.length + ' last runs fine');
+    const never = list.filter(s => s.result === 'not run yet').length;   // 26 Dec 2026: "2 of 14 fine" on a new install read as 12 failures
+    text(subOf(root, 'sched'), ok + ' of ' + (list.length - never) + ' last runs fine' + (never ? ', ' + never + ' not run yet' : ''));
     const lv = s => (s.tone === 'bad' ? 'bad' : s.tone === 'warn' ? 'warn' : s.result === 'running' ? 'run' : s.tone === 'ok' ? 'ok' : 'off');
     put(bodyOf(root, 'sched'), `<div class="tw"><table class="sched"><thead><tr><th>Task</th><th>Last result</th><th>Last run</th><th>Next run</th></tr></thead><tbody>${list.map(s =>
       `<tr data-l="${lv(s)}"><td data-h="Task"><span class="dot" data-s="${lv(s)}" aria-hidden="true"></span> ${esc(s.name)}${s.state === 'Disabled' ? ' <span class="tag">Disabled</span>' : ''}</td><td data-h="Last result">${esc(s.result)}</td><td data-h="Last run">${esc(s.last)}</td><td data-h="Next run">${esc(s.next)}</td></tr>`).join('')}</tbody></table></div>`);
