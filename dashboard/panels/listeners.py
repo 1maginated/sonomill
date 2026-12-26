@@ -534,7 +534,7 @@ def get():
                          "managed": (not S.managed(uid, s)) if S and hasattr(S, "managed") else owner})
         tokfile = U.dir(uid) / "receiver-token.txt" if not owner else None
         people.append({
-            "uid": uid, "display": r.get("display") or uid, "role": r.get("role"), "owner": owner, "enabled": bool(r.get("enabled", True)),
+            "uid": uid, "nd_id": ndid, "display": r.get("display") or uid, "role": r.get("role"), "owner": owner, "enabled": bool(r.get("enabled", True)),
             "features": r["features"], "budgets": r["budgets"], "delivery": r.get("delivery"), "sources": srcs,
             "songs": None if owner else len(held),
             # 23 Nov 2026 (UI-05): "held" counts playlist entries; this is how many of them are already downloaded
@@ -602,9 +602,11 @@ def get():
         "min_password": getattr(_adm(), "MIN_PASSWORD", 12),
         # 14 Dec 2026 (item 27): waiting "Forgot password?" requests, approved or denied on Listeners > People
         "resets": _resets(),
+        # 25 Dec 2026: requests nobody can approve (a mistyped name): the admin sees them, the browser that asked isn't told
+        "resets_unmatched": _resets("unmatched_rows"),
     }
     alerts = [{"level": "warn", "text": "users.json was ignored: %s" % err}] if err else []
-    alerts += reset_alerts(data["resets"])
+    alerts += reset_alerts(data["resets"], data["resets_unmatched"])
     return {"status": status, "summary": summary, "alerts": alerts, "data": data,
             "blocks": [{"type": "kv", "items": [["Multi-user", "on" if on else "off"], ["Other listeners", str(n_other)],
                                                  ["Dashboard devices", str(len(devices))]]}]}
@@ -624,23 +626,29 @@ def _dash_port():
         return 4540
 
 
-def reset_alerts(rows):
+def reset_alerts(rows, unmatched=()):
     """18 Dec 2026: each waiting "Forgot password?" request is also a dashboard alert (the bell, Health and the search),
-    so it shows even when no phone alerts (ntfy, webhook) are set up. It goes away once approved, denied or expired."""
+    so it shows even when no phone alerts (ntfy, webhook) are set up. It goes away once approved, denied or expired.
+    25 Dec 2026: a request for a name without an account is listed too, until it is dismissed."""
     out = []
     for r in rows or []:
         if not r.get("id"):
             continue
         out.append({"key": "password-reset:%s" % r["id"], "level": "warn", "link": "#/listeners/people",
-                    "text": "%s asked to reset their password from %s. Approve or deny it on Listeners > People."
-                            % (r.get("login") or "A listener", r.get("device") or "a device")})
+                    "text": "%s asked to reset their password from %s. Approve or deny it on Listeners > People.%s"
+                            % (r.get("login") or "A listener", r.get("device") or "a device", " " + r["alert"] if r.get("alert") else "")})
+    if unmatched:                                       # one line however many there are: a stranger can type names all day
+        r = unmatched[0]
+        out.append({"key": "password-reset:unmatched", "level": "info", "link": "#/listeners/people",
+                    "text": "Someone asked for a password reset as \"%s\", but %s.%s" % (
+                        r["login"], r["why"], " There are more like it on Listeners > People." if len(unmatched) > 1 else "")})
     return out
 
 
-def _resets():
+def _resets(rows="admin_rows"):
     try:
         import resetapi
-        return resetapi.admin_rows()
+        return getattr(resetapi, rows)()
     except Exception:
         return []
 
@@ -651,6 +659,9 @@ def _reset_act(action, body, ctx):
     import resetapi
     import resetreq as R
     rid = str(body.get("id") or "")
+    if action == "reset_hide":                          # a name without an account: nothing to approve, only to take off the list
+        R.hide(rid)
+        return 200, {"ok": True, "message": "Taken off the list."}
     row = next((r for r in resetapi.admin_rows() if r["id"] == rid), None)
     if not row:
         raise _Bad("that request is no longer waiting")
@@ -822,10 +833,40 @@ def _link_me(body, ctx):
                  "message": "Done. %s is the Owner, and Sonomill's jobs now sign in as %s." % (login, login)}
 
 
+def _open_resets(nd_id):
+    """This account's reset requests that are still open, or [] when they can't be read (a new password must work anyway)."""
+    try:
+        import resetreq as R
+        return R.open_for(nd_id)
+    except Exception:
+        return []
+
+
+def _asked(rows):
+    """What the "New password" confirmation says when the person already asked for a reset (25 Dec 2026)."""
+    if not rows:
+        return ""
+    r = rows[-1]
+    when = time.strftime("%a %d %b %H:%M", time.localtime(r["created"]))
+    if r["state"] == "waiting":
+        return ("They asked for a reset themselves on %s, and it is still waiting. To let them pick their own password, go back and "
+                "press Approve under Password resets instead. This closes their request. " % when)
+    return "You approved the reset they asked for on %s, and they haven't used it yet. This closes it. " % when
+
+
+def _close_resets(nd_id, ctx):
+    try:
+        import resetreq as R
+        return R.close_for(nd_id, ctx.user)
+    except Exception as e:
+        ctx.log("users: the open reset request could not be closed (%s)" % type(e).__name__)
+        return 0
+
+
 def _act(action, body, ctx):
     if action == "link_me":
         return _link_me(body, ctx)
-    if action in ("reset_approve", "reset_deny"):
+    if action in ("reset_approve", "reset_deny", "reset_hide"):
         import resetreq as R
         try:
             return _reset_act(action, body, ctx)
@@ -989,7 +1030,8 @@ def _act(action, body, ctx):
         if action == "welcome":                     # read-only: the setup message again, without a password
             return 200, {"ok": True, "message": "Setup message for %s" % disp, "welcome": A.welcome_text(disp, login),
                          "login": login, "url": A.public_url()}
-        ctx.need_confirm(body, "Give %s (%s) a new Navidrome password? The old one stops working at once, so their apps "
+        ctx.need_confirm(body, _asked(_open_resets(rec["nd_user_id"])) +
+                               "Give %s (%s) a new Navidrome password? The old one stops working at once, so their apps "
                                "need the new one. navidrome.db is backed up first; the password is shown once, here." % (disp, login))
         try:
             bk = A.backup_ndb("password-%s" % uid)
@@ -999,8 +1041,11 @@ def _act(action, body, ctx):
             raise _Bad(str(e))
         except Exception as e:
             raise _Bad("could not set the password (%s); nothing else changed" % e)
-        ctx.log("users: new password for %s (backup %s)" % (uid, Path(bk).name))     # the password itself is never logged
-        return 200, {"ok": True, "message": "New password set for %s. Copy it now: it is not stored anywhere." % disp,
+        closed = _close_resets(rec["nd_user_id"], ctx)      # 25 Dec 2026: else their sign-in page kept waiting for an approval
+        ctx.log("users: new password for %s (backup %s)%s" % (uid, Path(bk).name,     # the password itself is never logged
+                                                             "; their reset request was closed" if closed else ""))
+        return 200, {"ok": True, "message": "New password set for %s. Copy it now: it is not stored anywhere.%s" % (
+                         disp, " Their reset request is closed, and their sign-in page asks for this password." if closed else ""),
                      "password": pw, "login": login, "url": A.public_url(), "welcome": A.welcome_text(disp, login, pw)}
 
     if action == "add":

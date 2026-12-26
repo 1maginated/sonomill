@@ -10,8 +10,9 @@ What is kept, in password-resets.json beside users.json (owner-only file, writte
   * a hash of the network address, only to count the daily limit.
 Never a password, a cookie or a full address. Records are dropped 8 days after they were made.
 
-States: waiting -> approved -> finishing -> done, or denied, expired, superseded. A decoy (unknown, blocked or admin login)
-stays "waiting" until it expires and can never be approved, so the requester can't tell which names exist.
+States: waiting -> approved -> finishing -> done, or denied, expired, superseded, set_by_admin (an admin gave the login a new
+password, which closes the request). A decoy (unknown, blocked or admin login) stays "waiting" until it expires and can never be
+approved, so the requester can't tell which names exist; the admin can, through unmatched().
 """
 import hashlib
 import json
@@ -29,6 +30,7 @@ FINISHING_S = 600             # a "finishing" record left by a crash goes back t
 KEEP_S = 8 * 86400            # records are dropped after this long
 PER_LOGIN_DAY = 3
 PER_NET_DAY = 10
+DECOY_ALERTS_DAY = 3          # phone alerts for names without an account: a few a day, the rest only show on the page
 OPEN = ("waiting", "approved", "finishing")
 
 PATH = None                   # tests set this; otherwise beside users.json
@@ -36,7 +38,7 @@ _LOCK = threading.Lock()
 
 
 class ResetError(Exception):
-    """code: "limited", "not_found", "not_approved", "expired", "not_waiting", "decoy"."""
+    """code: "limited", "not_found", "not_approved", "expired", "not_waiting", "decoy", "set_by_admin"."""
     def __init__(self, code, msg=""):
         super().__init__(msg or code)
         self.code = code
@@ -116,7 +118,7 @@ def _sweep(d, now):
 def _public(r):
     """What the admin card and the alerts may show (no hashes)."""
     return {k: r.get(k) for k in ("id", "login", "nd_id", "created", "state", "device", "approved_by", "approved_at",
-                                  "other_device", "reminded")}
+                                  "other_device", "reminded", "why", "alert")}
 
 
 def _with(fn, now=None):
@@ -129,8 +131,9 @@ def _with(fn, now=None):
     return out, [_public(r) for r in reminders]
 
 
-def make(login, nd_id, device_secret_hash, net_key, device=None, decoy=False, now=None):
-    """A new request. nd_id None or decoy True makes a decoy. Raises ResetError("limited") over the daily caps (decoys count).
+def make(login, nd_id, device_secret_hash, net_key, device=None, decoy=False, now=None, why=None):
+    """A new request. nd_id None or decoy True makes a decoy; why says what kind ("unknown", "blocked", "admin"), for
+    the admin (requests from before 25 Dec 2026 have none). Raises ResetError("limited") over the daily caps (decoys count).
     -> (record, reminders)."""
     login = str(login or "").strip().lower()[:64]
 
@@ -146,7 +149,8 @@ def make(login, nd_id, device_secret_hash, net_key, device=None, decoy=False, no
         rec = {"id": secrets.token_hex(8), "login": login, "nd_id": None if decoy else nd_id,
                "decoy": bool(decoy or not nd_id), "device_hash": device_secret_hash, "net": nh, "created": now,
                "state": "waiting", "device": dict(device or {}), "approved_by": None, "approved_at": None,
-               "other_device": None, "reminded": False}
+               "other_device": None, "reminded": False, "why": (why or "unknown") if decoy or not nd_id else None,
+               "alert": None}
         d["requests"].append(rec)
         return _public(rec)
     return _with(go, now)
@@ -164,7 +168,9 @@ def status(dh, now=None):
         if not r:
             return {"state": "none"}
         st = "approved" if r["state"] == "finishing" else r["state"]
-        out = {"state": st}
+        out = {"state": st, "login": r["login"]}       # what this browser typed itself, so a typo can be seen; same for a decoy
+        if st not in OPEN:
+            out["at"] = r.get("approved_at") or r["created"]
         if st == "approved":
             out["until"] = r["approved_at"] + FINISH_S
         return out
@@ -174,6 +180,65 @@ def status(dh, now=None):
 def pending(now=None):
     """Waiting, real requests, oldest first, for the admin card."""
     return _with(lambda d, now: [_public(r) for r in d["requests"] if r["state"] == "waiting" and not r.get("decoy")], now)
+
+
+def unmatched(now=None):
+    """Waiting requests nobody can approve (a name without an account, a blocked one), newest first, for the admin card.
+    An admin account's request had its own alert and isn't listed."""
+    return _with(lambda d, now: [_public(r) for r in reversed(d["requests"]) if r["state"] == "waiting" and r.get("decoy")
+                                 and r.get("why") != "admin" and not r.get("hidden")], now)
+
+
+def hide(rid, now=None):
+    """The admin has seen a request nobody can approve. Its browser isn't told: a decoy reads "waiting" until it expires."""
+    def go(d, now):
+        r = _find(d, rid)
+        if not r.get("decoy"):
+            raise ResetError("not_waiting")
+        r["hidden"] = True
+        return _public(r)
+    return _with(go, now)
+
+
+def decoy_alert_ok(now=None):
+    """True while today's phone alerts for names without an account aren't used up. Counts this one."""
+    def go(d, now):
+        n = [t for t in d.get("decoy_alerts") or [] if now - t < 86400]
+        ok = len(n) < DECOY_ALERTS_DAY
+        d["decoy_alerts"] = n + [now] if ok else n
+        return ok
+    return _with(go, now)[0]
+
+
+def alerted(rid, result, now=None):
+    """What came of the phone alert: "sent", "failed" or "none" (no phone alerts set up)."""
+    def go(d, now):
+        for r in d["requests"]:
+            if r["id"] == rid:
+                r["alert"] = result
+    _with(go, now)
+
+
+def open_for(nd_id, now=None):
+    """Every request of this account that could still change its password, approved ones included."""
+    return _with(lambda d, now: [_public(r) for r in d["requests"]
+                                 if nd_id and r.get("nd_id") == nd_id and r["state"] in OPEN], now)[0]
+
+
+def close_for(nd_id, by, now=None):
+    """An admin gave this account a new password: close its open requests, so the browser that asked says so and can't put
+    another password over it. -> how many."""
+    def go(d, now):
+        mine = [r for r in d["requests"] if nd_id and r.get("nd_id") == nd_id and r["state"] in OPEN]
+        for r in mine:
+            r.update(state="set_by_admin", approved_by=str(by)[:64], approved_at=now)
+        return len(mine)
+    return _with(go, now)[0]
+
+
+def holds(rid, now=None):
+    """False when a finish that had started was closed meanwhile (close_for)."""
+    return _with(lambda d, now: any(r["id"] == rid and r["state"] == "finishing" for r in d["requests"]), now)[0]
 
 
 def pending_for(nd_id, now=None):
@@ -238,6 +303,8 @@ def claim(dh, now=None):
             raise ResetError("not_found")
         if r["state"] == "expired":
             raise ResetError("expired")
+        if r["state"] == "set_by_admin":
+            raise ResetError("set_by_admin")
         if r["state"] != "approved" or r.get("decoy"):
             raise ResetError("not_approved")
         r.update(state="finishing", finishing_at=now)

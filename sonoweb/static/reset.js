@@ -1,7 +1,8 @@
 // reset.js - forgot password (14 Dec 2026, roadmap item 27; sonoweb/resetweb.py). On the sign-in page: ask for a reset,
 // wait for an admin to approve it, then set the new password on this same browser. When signed in: "Was it you?" for an
-// open request on your login (No denies it; Yes only tells the admin). Plain DOM, no inline styles (CSP), passwords stay
-// in the form fields only and are cleared after every try.
+// open request on your login (No denies it; Yes only tells the admin). While a request waits, the sign-in form stays usable under
+// a note (25 Dec 2026: it used to be hidden, so a password the admin had set couldn't be typed). Plain DOM, no
+// inline styles (CSP), passwords stay in the form fields only and are cleared after every try.
 "use strict";
 (() => {
   const url = (p) => (typeof U === "function" ? U(p) : p.replace(/^\//, ""));
@@ -18,42 +19,47 @@
   const box = () => document.getElementById("resetBox");
   const form = () => document.getElementById("loginForm");
   const link = () => document.getElementById("forgotBtn");
+  const note = () => document.getElementById("resetNote");
   function open(on) {
-    box().hidden = !on; form().hidden = on; link().hidden = on;
+    note().hidden = true; box().hidden = !on; form().hidden = on; link().hidden = on;
     if (!on) box().innerHTML = "";
   }
   const back = `<div class="row end"><button type="button" data-back>Back to sign in</button></div>`;
-  function wireBack() { const b = box().querySelector("[data-back]"); if (b) b.addEventListener("click", () => open(false)); }
+  function wireBack(then) {
+    box().querySelector("[data-back]").addEventListener("click", () => { open(false); if (then) then(); });
+  }
 
-  function askForm(note) {
+  function askForm(why) {
     open(true);
     box().innerHTML = `<h2>Reset your password</h2>
       <p class="muted">Enter your username. An admin approves the reset, then you pick a new password here, on this browser.</p>
-      ${note ? `<p class="callout small">${esc2(note)}</p>` : ""}
+      ${why ? `<p class="callout small">${esc2(why)}</p>` : ""}
       <form id="resetReq">
         <label>Username <input name="username" autocomplete="username" required maxlength="64"></label>
         <button class="primary" type="submit">Ask for a reset</button>
         <p class="err" role="alert"></p>
       </form>${back}`;
-    wireBack();
+    wireBack(() => check(false));                          // an older request's note comes back with the form
     const f = box().querySelector("#resetReq");
     f.username.value = form().username.value || "";
+    f.username.focus();
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = f.querySelector("button"); btn.disabled = true; f.querySelector(".err").textContent = "";
-      try { const d = await call("/api/reset/request", { username: f.username.value.trim() }); waiting(d.message); }
+      try { const name = f.username.value.trim(); await call("/api/reset/request", { username: name }); waiting(name); }
       catch (err) { f.querySelector(".err").textContent = err.message; }
       finally { btn.disabled = false; }
     });
   }
 
-  function waiting(msg) {
-    open(true);
-    box().innerHTML = `<h2>Waiting for an admin</h2>
-      <p>${esc2(msg || "Your reset request is waiting for an admin to approve it. Come back to this page on this same browser.")}</p>
-      <div class="row end"><button type="button" data-check>Check again</button></div>${back}`;
-    wireBack();
-    box().querySelector("[data-check]").addEventListener("click", () => check(true));
+  // a note above the sign-in form, which stays where it is
+  function tell(html) { open(false); note().innerHTML = html; note().hidden = false; }
+  function waiting(login, err) {
+    tell(`<h2>Waiting for an admin</h2>
+      <p>${err ? esc2(err) : `If ${login ? `<b>${esc2(login)}</b>` : "that name"} is a username here, an admin has been asked. Once they approve, you pick a new password on this same browser.`}</p>
+      <p class="small">Wrong name? Tap Forgot password? and ask again. Already have a password? Sign in below.</p>
+      <div class="row end"><button type="button" data-check>Check again</button></div>`);
+    note().querySelector("[data-check]").addEventListener("click", () => check(true));
   }
 
   function newPassword(st) {
@@ -91,20 +97,31 @@
     });
   }
 
-  const ENDED = { denied: "Your last reset request was denied, so your password didn't change. You can ask again.",
+  // how the last request ended: shown until somebody has signed in here since
+  const SEEN = "sonomill.reset.seen";
+  let told = "";
+  const seen = () => { try { return localStorage.getItem(SEEN) || ""; } catch (e) { return ""; } };
+  const ENDED = { set_by_admin: "An admin set a new password for you. Ask them for it, then sign in with it here.",
+                  denied: "Your last reset request was denied, so your password didn't change. You can ask again.",
                   expired: "Your last reset request expired. You can ask again.",
                   superseded: "A newer reset request replaced the one from this browser. You can ask again here." };
   async function check(fromButton) {
     let st;
-    try { st = await call("/api/reset/status"); } catch (e) { if (fromButton) waiting(e.message); return; }
+    try { st = await call("/api/reset/status"); } catch (e) { if (fromButton) waiting("", e.message); return; }
     link().hidden = st.enabled === false || !box().hidden;
     if (st.enabled === false) return;
     if (st.state === "approved") return newPassword(st);
-    if (st.state === "waiting") return waiting();
-    if (fromButton && ENDED[st.state]) return askForm(ENDED[st.state]);
+    if (st.state === "waiting") return waiting(st.login);
+    const mark = st.state + ":" + (st.at || "");
+    if (ENDED[st.state] && (fromButton || seen() !== mark)) {
+      tell(`<p>${esc2(ENDED[st.state])}</p>`);
+      told = mark;
+      if (st.state === "set_by_admin" && st.login && !form().username.value) form().username.value = st.login;
+    } else if (fromButton) open(false);
   }
 
   async function signedIn() {
+    if (told) { try { localStorage.setItem(SEEN, told); } catch (e) { /* private window */ } told = ""; note().hidden = true; }
     const el = document.getElementById("resetAsk");
     if (!el) return;
     let d;

@@ -98,7 +98,8 @@ docker compose exec scheduler sonomill script health_alerts.py --test
 **Problems only**, **Off**, or **Usual**, which follows the usual level set at the top of the page. There you also switch
 alerts off altogether and set how often a lasting problem is repeated (24 hours unless you change it). The next run, within
 10 minutes, uses the new choices. The storage guard's "drive nearly full" message follows its own row. Security changes and
-password reset requests always reach you and aren't listed.
+password reset requests always reach you and aren't listed. A reset asked for with a name that has no account reaches your
+phone at most three times a day; **Listeners > People** lists the newest ones.
 
 The page saves into `dashboard/config.json`, which you can also edit by hand:
 `{"alerts": {"min_level": "bad", "repeat_hours": 12, "checks": {"feed:deps": "off", "users:*": "bad"}}}`.

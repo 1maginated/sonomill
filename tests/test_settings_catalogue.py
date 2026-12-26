@@ -45,6 +45,8 @@ def drawn(files, what):
         ids = re.findall(r'id="([^"]+)"', src) + re.findall(r"check\('([\w-]+)'", src)
         return any(re.fullmatch("".join(".+" if part.startswith("${") else re.escape(part) for part in re.split(r"(\$\{[^}]*\})", i) if part), want)
                    for i in ids)
+    if what.startswith("[") and ", [" in what:            # whichever stands first on the page: every one of them is drawn
+        return all(drawn(files, w) for w in what.split(", "))
     if what.startswith("["):
         attr, val = re.fullmatch(r'\[([\w-]+)(?:="(.*)")?\]', what).groups()
         if val is None:

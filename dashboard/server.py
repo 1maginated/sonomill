@@ -961,7 +961,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             log("reset %s error: %s" % (op, traceback.format_exc().splitlines()[-1]))
             return self._send(500, {"error": "reset failed"})
-        if code == 200 and op in ("finish", "answer"):
+        if code == 200 and op in ("request", "finish", "answer"):      # a new request shows on the next look (25 Dec 2026)
             forget("listeners")
         return self._send(code, res)
 

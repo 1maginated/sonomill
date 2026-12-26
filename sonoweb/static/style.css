@@ -323,6 +323,7 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); } td,
 .kv input, .kv select { width: 160px; margin: 0; }
 .kv input.check { width: 24px; min-height: 24px; accent-color: var(--ink); }
 .callout { background: var(--chip); border-radius: var(--r-row); padding: 10px 12px; margin: 4px 0 10px; }
+#resetNote { margin: 12px 0 16px; } #resetNote h2, #resetNote p { margin: 0 0 6px; } #resetNote > :last-child { margin-bottom: 0; }
 .cols { display: flex; align-items: flex-end; gap: 2px; height: 120px; padding-top: 4px; border-bottom: 1px solid var(--line); }
 .cols .col { flex: 1 1 0; min-width: 2px; background: var(--accent); border-radius: 4px 4px 0 0; cursor: default; transform-origin: bottom; }
 .cols .col.zero { background: var(--line); }

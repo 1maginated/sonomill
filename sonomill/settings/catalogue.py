@@ -71,7 +71,7 @@ def _file(*rows):
 
 # The order counts: when two names fit equally well, the one higher up comes first, so what people reach for first stands on top.
 _at("listeners/people",
-    ("", "Reset somebody's password", ("[data-do=\"password\"]", ".lx-person"), "new password forgot login listener person user"),
+    ("", "Reset somebody's password", ("[data-do=\"reset_approve\"], [data-do=\"password\"]", ".lx-person"), "new password forgot login listener person user"),
     ("", "What a person gets", ("[data-feat]", ".lx-person"), "daily mixes brain discovery radio digest features listener user"),
     ("", "A person's limits", ("[data-bud]", ".lx-person"), "budget song cap downloads per run trial listener user"),
     ("", "Pause or remove a person", ("[data-do=\"remove\"]", ".lx-person"), "delete listener user account active display name"),
