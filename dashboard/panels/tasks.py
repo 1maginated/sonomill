@@ -76,7 +76,8 @@ def _builtin():
         rows.append([{"v": j.get("title") or name}, {"v": state, "tone": "muted" if state == "disabled" else ""},
                      {"v": res_txt, "tone": tone}, when, nxt])
     ok = sum(1 for r in rows if r[2]["tone"] == "ok")
-    summary = "%d of %d last runs ok" % (ok, len(rows))
+    ran = sum(1 for r in rows if r[2]["v"] != "not run yet")          # 26 Dec 2026: a new install read "2 of 14 last runs ok", as if 12 had failed
+    summary = "%d of %d last runs ok%s" % (ok, ran, ", %d not run yet" % (len(rows) - ran) if ran < len(rows) else "")
     if age is not None and age > 900:
         status = "bad"
         alerts.append({"level": "bad", "text": "The Sonomill scheduler has not updated its status for %d min" % (age // 60)})
