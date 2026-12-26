@@ -65,7 +65,7 @@ def get():
         last7_stat,
         c.stat("Never played", f"{lib.get('never_played', 0) * 100 // max(lib.get('songs', 1), 1)}%",
                f"{lib.get('never_played')} of {lib.get('songs')}"),
-        c.stat("Skip rate", f"{(sk.get('skip_rate') or 0) * 100:.0f}%", f"{sk.get('skipped')} of {sk.get('starts')} starts (since {sk.get('first')})"),
+        c.stat("Skip rate", f"{(sk.get('skip_rate') or 0) * 100:.0f}%", f"{sk.get('skipped')} of {sk.get('starts')} starts (since {sk.get('first')})" if sk.get("starts") else "no starts recorded yet"),
     ]})
     if h.get("ready") is False:
         blocks.append({"type": "text", "tone": "info",
@@ -133,5 +133,5 @@ def get():
             "genres": [{"genre": g["genre"], "plays": g["plays"], "lift": g.get("lift")} for g in gl],
             "artists": [{"artist": a["artist"], "plays": a["plays"], "songs_played": a["songs_played"], "library_songs": a["library_songs"]} for a in arts],
             "signals": sig[:6], "taste_ready": h.get("ready"), "taste_eta_days": h.get("eta_days"), "gap_note": gapnote, "digest_age_s": age}
-    return {"status": status, "summary": f"{h.get('plays')} plays, {sk.get('skipped')} skips in all, digest {c.ago(age) if age else '?'}",
+    return {"status": status, "summary": f"{h.get('plays') or 0} plays, {sk.get('skipped') or 0} skips in all, digest {c.ago(age) if age else '?'}",
             "blocks": blocks, "alerts": alerts, "data": data}

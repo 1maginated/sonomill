@@ -47,6 +47,30 @@ class Power(unittest.TestCase):
         self.assertEqual("PowerShell" in text, os.name == "nt")
 
 
+class FirstMinutes(unittest.TestCase):
+    """The dashboard of a new install starts a few seconds before the scheduler has written its first status."""
+    def test_a_missing_status_is_looked_at_again_soon(self):
+        from sonomill.ops import feedhealth, scheduler
+        now, seen = [1000.0], [None]
+        good = {"jobs": {"backup": {"last_exit": 0}}}
+        with mock.patch.object(feedhealth, "_task_cache", {"t": 0, "rows": None}), mock.patch.object(feedhealth.sonopaths, "SCHEDULER", "builtin"), \
+                mock.patch.object(feedhealth.time, "time", lambda: now[0]), mock.patch.object(scheduler, "read_status", lambda: seen[0]):
+            self.assertEqual(feedhealth._task_checks()[0]["level"], "bad")
+            seen[0] = good; now[0] += 16
+            self.assertEqual(feedhealth._task_checks()[0]["level"], "ok")
+            seen[0] = None; now[0] += 200                    # an answer is still kept for five minutes
+            self.assertEqual(feedhealth._task_checks()[0]["level"], "ok")
+
+    def test_jobs_that_never_ran_are_not_counted_as_failed(self):
+        import tasks
+        from datetime import datetime
+        from sonomill.ops import scheduler
+        t = datetime.now().isoformat()
+        st = {"updated": t, "jobs": {"a": {"last_exit": 0, "last_end": t}, "b": {}, "c": {}, "_scheduler": {"heartbeat": t}}}
+        with mock.patch.object(scheduler, "read_status", lambda: st):
+            self.assertEqual(tasks._builtin()["summary"], "1 of 1 last runs ok, 2 not run yet")
+
+
 @unittest.skipUnless(shutil.which("node"), "node runs the page's own code")
 class ServerTime(unittest.TestCase):
     def test_next_run_is_the_servers_clock_wherever_the_browser_is(self):

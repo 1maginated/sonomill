@@ -570,6 +570,7 @@ def _task_checks():
         return _task_cache["rows"]
     rows = []
     if getattr(sonopaths, "SCHEDULER", "windows") == "builtin":       # 30 Nov 2026 (packaging): scheduler.py's status file
+        st = {}
         try:
             from sonomill.ops import scheduler
             st = scheduler.read_status() or {}
@@ -583,7 +584,9 @@ def _task_checks():
                 rows.append({"key": "feed:tasks", "name": "scheduled tasks", "level": "ok", "text": "%d scheduler jobs, all last results fine" % len([n for n in (st.get("jobs") or {}) if not n.startswith("_")])})
         except Exception as e:
             rows.append({"key": "feed:tasks", "name": "scheduled tasks", "level": "info", "text": "could not read the scheduler status: %s" % str(e)[:100]})
-        _task_cache.update(t=time.time(), rows=rows)
+        # 26 Dec 2026: a new Docker install starts the dashboard a few seconds before the scheduler writes its first status, and Home
+        # then said "not running" in red for five minutes. "No file" is looked at again after 15 s; only an answer is kept for 5 min.
+        _task_cache.update(t=time.time() - (0 if st else 285), rows=rows)
         return rows
     try:
         from sonomill.ops import lost_files
