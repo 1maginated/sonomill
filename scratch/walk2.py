@@ -28,7 +28,16 @@ def admin_flow():
             step(x, "start sync", lambda: x.p.click("text=/Start it now/", timeout=5000), 6)
             step(x, "back up now", lambda: x.p.click("button:has-text('Back up now')", timeout=5000), 12)
             x.p.goto(BASE + "admin/#/listeners/add"); x.settle(3)
-            step(x, "add lena", lambda: (x.p.fill("#lx-disp", "Lena"), x.p.click("[data-do=add]")), 12)
+            step(x, "make service admin", lambda: x.p.click("[data-do=make_service]"), 2); x.settle(4); x.snap("after make service")
+            def lib():
+                x.p.goto(BASE + "admin/#/settings/library"); x.settle(3); x.snap("library settings")
+            lib()
+            step(x, "new accounts get it off", lambda: x.p.evaluate("()=>{const e=[...document.querySelectorAll('#page input[type=checkbox],#page [role=switch]')].filter(e=>/new/i.test((e.closest('label,div')||{}).innerText||''));e[0].click()}"), 2)
+            try: x.p.click("#page button:has-text('Save')", timeout=2500); x.settle(2); yes(x)
+            except Exception as e: x.say("no save", repr(e)[:80])
+            x.p.goto(BASE + "admin/#/listeners/add"); x.settle(4); x.snap("add, checks again")
+            step(x, "add lena", lambda: (x.p.fill("#lx-disp", "Lena"), x.p.fill("#lx-yt", "https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf"), x.p.click("[data-do=add]")), 14)
+            step(x, "multi-user on", lambda: (x.p.goto(BASE + "admin/#/settings/people"), x.settle(3), x.p.evaluate("()=>{const r=[...document.querySelectorAll('#page *')].filter(e=>e.children.length&&/^Multi-user/.test((e.innerText||'').trim())).pop();[...(r.closest('.lx-num,.row,.set-row,div')||r).parentElement.querySelectorAll('button')].find(b=>b.innerText.trim()=='On').click()}")), 3)
             x.p.goto(BASE + "admin/#/listeners/people"); x.settle(3); x.snap("people with lena")
             for i in range(10):
                 st = subprocess.run("docker compose exec -T scheduler cat /sonomill/digest/scheduler-status.json", shell=True, capture_output=True, text=True).stdout
@@ -90,4 +99,5 @@ if l: l=l[0]; l.update(password='made-up-pass-2',changePassword=True); c('PUT','
 P""")
     sh("python scratch/seed.py plays boss made-up-pass-1")
     sh("docker compose exec -T scheduler python scheduler.py now nightly-digest 2>&1 | tail -25")
-    par((crawl, ("full-pc-light", 1280, False)), (crawl, ("full-phone-dark", 375, True)), (listener, ("lena-phone-light", 375, False, "lena", pw)), (listener, ("lena-pc-dark", 1280, True, "lena", pw)), (listener, ("boss-phone-dark", 375, True, "boss", "made-up-pass-1")))
+    sh("docker compose exec -T scheduler python scheduler.py now library-sync 2>&1 | tail -8")
+    listener("lena-phone-light", 375, False, "lena", pw); time.sleep(20); listener("lena-pc-dark", 1280, True, "lena", pw); time.sleep(20); listener("boss-phone-dark", 375, True, "boss", "made-up-pass-1")
