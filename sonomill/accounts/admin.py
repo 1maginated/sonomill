@@ -164,7 +164,8 @@ def account_preflight(login=None, api=None):
         rows.append({"ok": bool(ok), "code": code, "text": text, "block": block})
     svc = nd_admin.service_login()
     if not svc:
-        say(False, "SERVICE_KEY", "no service admin key (navidrome-service.key): run python -m sonomill.accounts.set_login --service first")
+        say(False, "SERVICE_KEY", "Sonomill has no admin account of its own in Navidrome yet, and it needs one to make accounts for people. Press Make it "
+            "for me on Listeners > Add someone, or save an admin account you made with python -m sonomill.accounts.set_login --service")
         return rows, None
     try:
         api = api or service_api(svc)
@@ -218,6 +219,41 @@ def backup_ndb(tag):
     dst = d / ("navidrome-%s-%s.db" % (tag, time.strftime("%Y%m%d-%H%M%S")))
     dbsnap.snapshot(users.sonopaths.NDB, dst)
     return dst
+
+
+def make_service_admin():
+    """26 Dec 2026: the service admin with one press. Until now it took a command, so on a new Docker install nobody could be
+    added from the pages. Signed in as the owner ("This is me" saved that login), it makes a second Navidrome admin with a
+    generated password, checks that it signs in, and keeps it in navidrome-service.key, where the command put it. The password is
+    shown to nobody. The owner's own account isn't touched. -> the new account's login."""
+    from sonomill.accounts import login as key, navidrome as nd_admin
+    if nd_admin.service_login():
+        raise SystemExit("Sonomill already has an admin account of its own in Navidrome. Press Check again")
+    mine = nd_admin._read_key(nd_admin.KEYFILE)
+    if not mine:
+        raise SystemExit("finish This is me in Settings > Get started first: Sonomill signs in as you to make the account")
+    api = service_api(mine)
+    if not api.is_admin:
+        raise SystemExit("%s isn't a Navidrome admin any more, so Sonomill can't make an admin account with it" % mine[0])
+    taken = {str(u.get("userName", "")).lower() for u in api.users()}      # one whose key was lost can still be there
+    name = next(n for n in ["sonomill-service"] + ["sonomill-service-%d" % i for i in range(2, 100)] if n not in taken)
+    password = gen_password()
+    backup_ndb("service")
+    nd = api._raw("POST", "/api/user", {"userName": name, "name": "Sonomill (jobs)", "email": "", "password": password, "isAdmin": True}).get("id")
+    if not nd:
+        raise SystemExit("Navidrome answered without an account id; check its Users page")
+    try:
+        if not service_api((name, password)).is_admin:
+            raise RuntimeError("the new account is not an admin")
+        key.save_key(name, password, nd_admin.SERVICE_KEYFILE)
+    except Exception as e:                       # an admin account nobody has the password of must not stay behind
+        try:
+            api._raw("DELETE", "/api/user/%s" % nd)
+            left = "it was taken away again"
+        except Exception:
+            left = "delete the account %s on Navidrome's Users page" % name
+        raise SystemExit("the account was made but couldn't be used (%s), so %s" % (type(e).__name__, left))
+    return name
 
 
 def create_account(api, login, name, password):
