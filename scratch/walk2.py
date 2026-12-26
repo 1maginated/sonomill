@@ -28,11 +28,12 @@ def admin_flow():
             step(x, "start sync", lambda: x.p.click("text=/Start it now/", timeout=5000), 6)
             step(x, "back up now", lambda: x.p.click("button:has-text('Back up now')", timeout=5000), 12)
             x.p.goto(BASE + "admin/#/listeners/add"); x.settle(3)
+            x.p.set_viewport_size({"width": 375, "height": 780}); x.settle(1); x.snap("service admin phone"); x.p.set_viewport_size({"width": 1280, "height": 900}); x.settle(.5); x.snap("service admin pc")
             step(x, "make service admin", lambda: x.p.click("[data-do=make_service]"), 2); x.settle(4); x.snap("after make service")
             def lib():
                 x.p.goto(BASE + "admin/#/settings/library"); x.settle(3); x.snap("library settings")
             lib()
-            step(x, "new accounts get it off", lambda: x.p.evaluate("()=>{const e=[...document.querySelectorAll('#page input[type=checkbox],#page [role=switch]')].filter(e=>/new/i.test((e.closest('label,div')||{}).innerText||''));e[0].click()}"), 2)
+            step(x, "new accounts get it off", lambda: x.p.click("[data-lib] .switchrow button:has-text('Off')"), 2)
             try: x.p.click("#page button:has-text('Save')", timeout=2500); x.settle(2); yes(x)
             except Exception as e: x.say("no save", repr(e)[:80])
             x.p.goto(BASE + "admin/#/listeners/add"); x.settle(4); x.snap("add, checks again")
