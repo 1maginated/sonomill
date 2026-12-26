@@ -250,7 +250,7 @@ def write_starter(uid, mix):
 def finish(user, picks, starter_requests=None, now=None, con=None, writer=None, publisher=None):
     """Save the picks, the taste events and the Starter Mix; file starter requests for outside artists.
     picks: {"genres": [...], "artists": [...], "online_artists": [...], "kept": [sid], "skipped": [sid], "wish": "..."}.
-    -> {"mix": n songs, "requests": n filed, "message": ...}"""
+    -> {"mix": n songs, "requests": n filed, "waiting": how many of those need an admin, "message": ...}"""
     cfg = S.onboarding()
     now = now or time.time()
     writer = writer or write_starter
@@ -275,20 +275,25 @@ def finish(user, picks, starter_requests=None, now=None, con=None, writer=None, 
                     "on conflict(nd_user) do update set finished = excluded.finished, data = excluded.data, "
                     "uid = excluded.uid", (user["id"], user.get("uid") or "", user["username"], now, now, json.dumps(picks)))
         con.commit()
-        filed = 0
+        filed = waits = 0
         for it in (starter_requests or []):
-            ok, _ = reqqueue.submit(user, it, kind="starter", now=now, con=con)
+            ok, got = reqqueue.submit(user, it, kind="starter", now=now, con=con)
             filed += 1 if ok else 0
+            waits += 1 if ok and got.get("state") == "waiting" else 0
         if n_mix and user.get("uid"):
             publisher([user["uid"]])
             reqqueue.want_claim()
         if n_mix:
             msg = "Your Starter Mix is ready with %d songs. It shows up in your player within a few minutes." % n_mix
+        elif waits:                                    # 26 Dec 2026: they were "on the way" while an admin still had to say yes
+            songs_ = "song waits" if waits == 1 else "songs wait"
+            msg = ("Your first %d %s for an admin's OK." % (waits, songs_) if waits == filed else
+                   "Your first %d songs are chosen. %d of them %s for an admin's OK." % (filed, waits, songs_.split()[1])) + " Your Starter Mix fills up as they arrive."
         elif filed:
             msg = "Your first %d songs are on the way. Your Starter Mix fills up as they arrive." % filed
         else:                                          # 21 Dec 2026 (onboarding testing, 9): say it plainly
             msg = "Your picks are saved, but none of them gave songs on this server yet."
-        return {"mix": n_mix, "requests": filed, "message": msg}
+        return {"mix": n_mix, "requests": filed, "waiting": waits, "message": msg}
     finally:
         if own:
             con.close()

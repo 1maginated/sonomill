@@ -311,6 +311,7 @@ async function onbFinish() {
     ME.onboarding.done = true;
     // 21 Dec 2026 (onboarding testing, 9): name the Starter Mix only when one was made
     const next = d.mix ? "Look for <b>Starter Mix</b> in your music app. New songs arrive overnight, and anything you ask for shows up in <b>Requested</b>."
+      : d.waiting ? "After that they arrive one at a time in <b>Requested</b> in your music app. <b>Find</b> shows how far each one is."
       : d.requests ? "Your songs arrive one at a time in <b>Requested</b> in your music app. Your Starter Mix fills up as they come."
       : "Search for songs you like and ask for them. Your mixes start from what you play.";
     $("#onbBody").innerHTML = `<h1>You're all set</h1><p>${esc(d.message)}</p><p class="muted">${next}</p>`;

@@ -31,18 +31,24 @@ def allowed(user_id, now=None, per_min=None):
 
 
 # ------------------------------------------------------------------------------------------------- server side
+def _album(s):
+    """The album, or "" for the name Navidrome gives a song without one (26 Dec 2026: Find showed "[Unknown Album]")."""
+    a = s.get("album") or ""
+    return "" if a == "[Unknown Album]" else a
+
+
 def server_songs(sub, q, n=20):
     res = sub.search(q, songs=n, artists=0, albums=0)
     out = []
     for s in res.get("song") or []:
         out.append({"id": s.get("id"), "title": s.get("title") or "", "artist": s.get("artist") or "",
-                    "album": s.get("album") or "", "duration": s.get("duration") or 0, "cover": s.get("coverArt") or "",
+                    "album": _album(s), "duration": s.get("duration") or 0, "cover": s.get("coverArt") or "",
                     "starred": bool(s.get("starred"))})
     return out
 
 
 def _song_row(s):
-    return {"id": s.get("id"), "title": s.get("title") or "", "artist": s.get("artist") or "", "album": s.get("album") or "",
+    return {"id": s.get("id"), "title": s.get("title") or "", "artist": s.get("artist") or "", "album": _album(s),
             "duration": s.get("duration") or 0, "cover": s.get("coverArt") or "", "starred": bool(s.get("starred")),
             "genre": s.get("genre") or ""}
 
