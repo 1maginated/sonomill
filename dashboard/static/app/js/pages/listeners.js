@@ -152,7 +152,7 @@ function collect(card) {
 // ---------------------------------------------------------------- Add someone
 // 22 Nov 2026 (one-step onboarding): by default Sonomill makes their Navidrome account too (service admin, in panels\listeners.py
 // _add_create), so the owner never visits Navidrome's Users page. "They already have an account" keeps the old path.
-const PRE_NAME = { SERVICE_KEY: 'Service admin key', SERVICE_LOGIN: 'Service admin signs in', SERVICE_ADMIN: 'Service admin is an admin',
+const PRE_NAME = { SERVICE_KEY: "Sonomill's own admin account", SERVICE_LOGIN: 'Service admin signs in', SERVICE_ADMIN: 'Service admin is an admin',
   SERVICE_NOT_OWNER: 'Service admin is not your account', LOGIN_FORMAT: 'Login', LOGIN_FREE: 'Login is free',
   NO_DEFAULT_LIBRARY: 'New accounts see no music', ONE_ADMIN: 'Admins' };
 const preRow = r => checkRow({ id: r.code, name: PRE_NAME[r.code] || r.code, level: r.ok ? 'ok' : r.block ? 'bad' : 'warn', text: r.text });
@@ -161,7 +161,9 @@ const loginFrom = s => String(s || '').toLowerCase().normalize('NFKD').replace(/
 function preBox(d, st) {
   const keep = ['funnel', 'sharing', 'devices', 'pool'];
   const rows = st.pre ? st.pre.map(preRow).join('') : `<div class="ck" data-l="off"><span class="dot" data-s="off" aria-hidden="true"></span><span class="ck-n">Navidrome checks</span><span class="ck-t">checking…</span></div>`;
-  return rows + d.checks.filter(c => keep.includes(c.id)).map(c => checkRow(c)).join('') +
+  // 26 Dec 2026: without it nobody can be added, and only a command made it
+  const make = st.pre && st.pre.some(r => r.code === 'SERVICE_KEY' && !r.ok) ? '<div class="lx-btns"><button type="button" class="btn pri" data-do="make_service">Make it for me</button></div>' : '';
+  return rows + make + d.checks.filter(c => keep.includes(c.id)).map(c => checkRow(c)).join('') +
     checkRow({ id: 'mu', name: 'Multi-user', level: d.multiuser ? 'ok' : 'info', text: d.multiuser ? 'on: their runs start with the next sync' : 'off: you switch it on at the end (Settings, People)' });
 }
 
@@ -355,6 +357,11 @@ export function mount(root, ctx) {
       b.disabled = true; st.pre = null; fillPre();
       await precheck(st.mode === 'create' && lg && lg.value.trim() ? lg.value.trim() : null);
       b.disabled = false; return;
+    }
+    if (k === 'make_service') {
+      const r = await run(b, k, {});
+      if (r) { st.pre = null; fillPre(); await precheck(null); }
+      return;
     }
     if (k === 'welcome' || k === 'password') {         // 22 Nov 2026: the setup message again, or a new password with it
       const r = await run(b, k, { uid });

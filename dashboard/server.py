@@ -1129,7 +1129,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._cover_audit("GET", path, q)
             if path == "/api/info":
                 return self._send(200, {"local": self._is_local(), "global": folders_for("_global"),
-                                        "viewer": "this PC" if self._is_local() else "tailnet device" if self._is_tailnet() else "other",
+                                        "viewer": "the listener page" if getattr(self, "_proxied", False) else "this PC" if self._is_local() else "tailnet device" if self._is_tailnet() else "other",
                                         "bound": list(STATE["bound"]), "version": installed_version()})
             if path == "/api/browse":
                 d = browse(qp)

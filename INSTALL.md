@@ -132,7 +132,7 @@ To save a login for Sonomill's scripts from the command line:
 
 ```sh
 docker compose exec -it scheduler sonomill script set-nd-login.py            # your listening account
-docker compose exec -it scheduler sonomill script set-nd-login.py --service  # a separate admin only the scripts use; needed before you add listeners
+docker compose exec -it scheduler sonomill script set-nd-login.py --service  # a separate admin only the scripts use, for adding listeners; Listeners > Add someone makes it with one press
 ```
 
 The first command also puts your Navidrome user id into `users.json`. (If a container named `navidrome` already runs on
