@@ -1,0 +1,57 @@
+
+$ python -m pip install -q . -> 0 50s
+
+
+$ python -m sonomill.cli setup --quiet -> 0 4s
+
+
+$ python -m sonomill.cli start -> 0 5s
+Sonomill is running. Open http://127.0.0.1:4540  (`sonomill stop` stops it.)
+UP: dashboard and listener page after 0s
+ACT storage_settings get_restic 200 {"ok": true, "running": true, "message": "Getting restic.", "restic": {"here": false, "can_get": true, "version": "0.20.0", "project": "https://github.com/restic/restic", "busy": true, "mb": 14, "mb_disk": 40, "percent": 100}}
+restic.exe after 1s: [('restic.exe', 40002560)]
+ACT storage_settings get_restic 200 {"ok": true, "message": "The backup program is ready.", "restic": {"here": true, "can_get": true, "version": "0.20.0", "project": "https://github.com/restic/restic", "busy": false, "mb": 14, "mb_disk": 40}}
+
+$ python -m sonomill.cli doctor -> 1 0s
+Sonomill 0.4.0, home C:\Users\runneradmin\Sonomill
+  ffmpeg   MISSING
+  ffprobe  MISSING
+  yt-dlp   C:\hostedtoolcache\windows\Python\3.13.17\x64\Scripts\yt-dlp.EXE
+  deno     C:\hostedtoolcache\windows\Python\3.13.17\x64\Scripts\deno.EXE
+  restic   C:\Users\runneradmin\Sonomill\helpers\restic.exe
+  rclone   optional (backup repository does not use rclone)
+  apscheduler ok
+  mutagen  ok
+  numpy    ok
+  requests ok
+  PIL      ok
+Install missing tools. Windows: winget install Gyan.FFmpeg restic.restic; install rclone.rclone for rclone backups.
+
+$ ['C:\\Users\\runneradmin\\Sonomill\\helpers\\restic.exe', 'version'] -> 0 0s
+restic 0.20.0 compiled with go1.27.4 on windows/amd64
+backups page: {"status": "bad", "summary": "CPU 7%, RAM 20%, 0 of 0 containers up, up 0 d 0 h", "alerts": [{"level": "warn", "text": "C: has only 26 GB free"}, {"level": "bad", "text": "Navidrome port 4533 closed"}], "blocks": [{"type": "stats", "items": [{"label": "CPU", "value": "7%"}, {"label": "RAM", "value"
+
+$ python -m sonomill.cli script backup.py run -> 0 8s
+600 files, 11.2 MB added
+
+$ python -m sonomill.cli script backup.py status -> 0 0s
+where:     this computer: C:\Users\runneradmin\sonomill-backups
+restic:    installed
+password:  set
+last run:  Backed up 0 h ago: 600 files, 11.2 MB added, 1 snapshots (this computer only: add an off-site location, docs/BACKUPS.md)
+
+$ python -m sonomill.cli script backup.py snapshots -> 0 1s
+ID        Time                 Host        Tags        Paths                          Size
+------------------------------------------------------------------------------------------------
+54078a75  2026-12-26 04:57:15  sonomill    sonomill    C:\Users\runneradmin\Sonomill  10.380 MiB
+------------------------------------------------------------------------------------------------
+Timestamps shown in local time
+1 snapshots
+
+$ ['python', '-m', 'sonomill.cli', 'script', 'backup.py', 'restore', 'latest', '--target', 'C:\\Users\\runneradmin\\restored'] -> 0 2s
+restoring snapshot 54078a75 of [C:\Users\runneradmin\Sonomill] at 2026-12-26 04:57:15.7382765 +0000 UTC by runnervm8z2it\runneradmin@sonomill to C:\Users\runneradmin\restored
+Summary: Restored 666 files/dirs (10.380 MiB) in 0:01
+restored 600 files: ['.sonomill-manifest.json', 'config.example.json', 'config.json', 'cover_ai_workflow.json', 'folders.json', 'keys.secrets.json', 'listen-receiver-status.json', 'logs.json', 'navidrome.db', 'password-resets.json', 'requests.db', 'schedule.default.json', 'scheduler-status.json', 'services.example.json']
+
+$ python -m sonomill.cli stop -> 0 4s
+Sonomill has stopped. `sonomill start` starts it again.
