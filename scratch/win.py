@@ -41,8 +41,8 @@ def pipx():
         r = act("storage_settings", "get_restic", {}); 
         try: q = json.loads(r[1])
         except Exception: q = {}
-        say("asked:", q.get("confirm") or q)
-        act("storage_settings", "get_restic", {"confirm": True})
+        say("asked:", q.get("needs_confirm") or q)
+        act("storage_settings", "get_restic", {"confirm": True, "confirmed": True})
         for _ in range(40):
             time.sleep(3)
             if (H / "helpers" / "restic.exe").exists(): break
@@ -58,6 +58,19 @@ def pipx():
     say("\n===== the way back to 0.4.0")
     run("python -m pipx install --force " + URL + "v0.4.0"); run("sonomill upgrade", tail=2500); run("sonomill start"); up(); info(); run("sonomill stop")
     for f in (H / "digest" / "scheduler").glob("*.log"): say("== tail", f.name, f.read_text("utf-8", "replace")[-1500:])
+def restic():
+    os.environ["SONO_HOME"] = str(H); run("python -m pip install -q .", tail=600); run("python -m sonomill.cli setup --quiet"); run("python -m sonomill.cli start"); up()
+    act("storage_settings", "get_restic", {"confirm": True, "confirmed": True}); t0 = time.time()
+    while time.time() - t0 < 90 and not (H / "helpers" / "restic.exe").exists(): time.sleep(1)
+    say("restic.exe after %.0fs:" % (time.time() - t0), [(p.name, p.stat().st_size) for p in (H / "helpers").glob("*")] if (H / "helpers").exists() else "no helpers folder")
+    time.sleep(2); act("storage_settings", "get_restic", {"confirm": True, "confirmed": True})
+    run("python -m sonomill.cli doctor", tail=1100); run([str(H / "helpers" / "restic.exe"), "version"])
+    import sqlite3; nd = H / "navidrome-data"; nd.mkdir(exist_ok=True); c = sqlite3.connect(nd / "navidrome.db"); c.execute("create table if not exists t(a)"); c.commit(); c.close()
+    r = get("http://127.0.0.1:4540/api/panel/serverhealth")[1]; i = r.find("restic"); say("backups page:", r[max(0, i - 300):i + 300])
+    run("python -m sonomill.cli script backup.py run", tail=2500); run("python -m sonomill.cli script backup.py status"); run("python -m sonomill.cli script backup.py snapshots")
+    run(["python", "-m", "sonomill.cli", "script", "backup.py", "restore", "latest", "--target", str(Path.home() / "restored")])
+    fs = [p for p in (Path.home() / "restored").rglob("*") if p.is_file()]; say("restored", len(fs), "files:", sorted({p.name for p in fs if p.suffix in (".json", ".db")})[:14])
+    run("python -m sonomill.cli stop")
 def updater():
     N = Path("C:/navidrome"); run('git clone -q https://github.com/1maginated/sonomill C:\\navidrome'); run("git checkout -q v0.4.0", cwd=N)
     run("python -m pip install -q -r requirements.txt", cwd=N)
@@ -76,4 +89,4 @@ def updater():
         r = get("http://127.0.0.1:4540/api/panel/" + p); say("panel", p, r[0], r[1][:260])
     say("\n===== the way back"); run("python updater.py rollback", cwd=N, tail=2500); run("git describe --tags", cwd=N); up(90); say("back", get("http://127.0.0.1:4540/api/info")[1][:200])
     for f in ("update-run.log",): say("==", f, (N / f).read_text("utf-8", "replace")[-2500:] if (N / f).exists() else "none")
-{"pipx": pipx, "updater": updater}[sys.argv[1]]()
+{"pipx": pipx, "updater": updater, "restic": restic}[sys.argv[1]]()

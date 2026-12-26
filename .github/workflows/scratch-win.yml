@@ -6,7 +6,7 @@ permissions:
   contents: write   # the logs go to branches claude/scratch-041-out-*
 jobs:
   win:
-    strategy: {fail-fast: false, matrix: {part: [pipx, updater]}}
+    strategy: {fail-fast: false, matrix: {part: [restic]}}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
