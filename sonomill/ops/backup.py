@@ -63,7 +63,8 @@ DEFAULTS = {"enabled": True, "covers": True, "music": False,
 EXCLUDES = ["backup-progress.json*", "__pycache__", "*.pyc", "*.log", "*.log.*", "*.lock", "*.tmp", "*.bak", "*.bak-*",
             "digest/backup-stage-old", "digest/*-cache.json", "*.npz",
             ".tools",                                      # BUG-05: yt-dlp copy, re-downloaded on start
-            "digest/sonoweb-sessions.json"]                # 9 Dec 2026: sign-ins; a restored backup signs everyone in again
+            "digest/sonoweb-sessions.json",                # 9 Dec 2026: sign-ins; a restored backup signs everyone in again
+            "two-step-places.secrets.json"]                # 26 Dec 2026: a restore must not bring forgotten places back
 STALE_H = 30
 ND_COPY_MAX_S = 36 * 3600
 

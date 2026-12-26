@@ -31,6 +31,9 @@ WEB_DEFAULTS = {
     # (10/8, 172.16/12, 192.168/16, fc00::/7). Headers from anyone else are ignored.
     "trusted_proxies": ["loopback"],
     "session_hours": 72,
+    # 26 Dec 2026: two-step sign-in asks for a code only somewhere new. A network or browser where a code worked stays familiar
+    # until nobody signed in from it for this many days (0..365); 0 = a code at every sign-in (sonoweb/places.py)
+    "two_step_days": 30,
     "login_fails_per_10min": 8,   # per client address, on top of Navidrome's own limiter
     # 7 Dec 2026 (SEC-02): logins that may never sign in on this page (Navidrome usernames, case-insensitive). The service
     # account the scripts use (nd_admin's service key file) is always refused as well, so its stored password can't open the
@@ -198,6 +201,7 @@ def _block(name, defaults, env_prefix, refresh=False):
 def web(refresh=False):
     d = _block("listener_web", WEB_DEFAULTS, "SONO_WEB_", refresh)
     d["base_path"] = base_path(d["base_path"])
+    d["two_step_days"] = min(365, max(0, d["two_step_days"]))
     return d
 
 

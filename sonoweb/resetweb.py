@@ -162,6 +162,7 @@ def finish(h, srv, body, err):
     if code != 200 or not out.get("nd_id"):
         raise err(400, "Navidrome didn't accept that password. Try a different one.")
     n = srv.drop_user_sessions(out["nd_id"])
+    srv.forget_places(out["nd_id"])
     srv.log("password reset finished from %s; %d session(s) signed out" % (ip, n))
     return ({"ok": True, "message": "Password changed. Sign in with your new password, and use it in your music apps too."},
             {"Set-Cookie": _cookie(h, "", 0)})

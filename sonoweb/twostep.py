@@ -7,6 +7,8 @@ one step either side allowed for a phone clock that is a little off, and a code 
 shows a QR code and the key as text, and takes effect only once a code from the app is typed back, so a bad scan never
 locks anyone out. Ten one-time recovery codes are shown once, for a lost phone; only their hashes are kept.
 
+The code is asked only somewhere new: sonoweb/places.py remembers the networks and browsers where one worked.
+
 What it covers: signing in to this page (and so the Admin tab, which goes through it). It does not change Navidrome's own
 sign-in or the music apps, which keep using the password alone (Navidrome has no second step of its own); the You page
 says so. A listener who loses both the phone and the recovery codes asks the admin, who turns it off on the server:
@@ -33,7 +35,7 @@ import threading
 import time
 import urllib.parse
 from pathlib import Path
-from sonomill.core.durable import replace_retry
+from sonomill.core.durable import read_text_retry, replace_retry
 
 STEP = 30
 DIGITS = 6
@@ -169,7 +171,7 @@ def _unseal(blob: str) -> str | None:
 
 def _load() -> dict:
     try:
-        d = json.loads(store_path().read_text(encoding="utf-8"))
+        d = json.loads(read_text_retry(store_path()))        # read while it is being replaced: wait, or it would look "off"
     except (OSError, ValueError):
         return {}
     return d.get("users") if isinstance(d, dict) and isinstance(d.get("users"), dict) else {}
@@ -210,7 +212,18 @@ def enable(uid, username, secret, code, now=None) -> list:
         users[str(uid)] = {"username": str(username), "key": _seal(secret), "since": int(now), "last": st,
                            "salt": salt, "recovery": [_hash_recovery(c, salt) for c in codes]}
         _save(users)
+    _forget_places(uid)
     return codes
+
+
+def _forget_places(uid):
+    """The places a code isn't asked at (sonoweb/places.py). They stop working by themselves when two-step sign-in is turned
+    off or on again; this also takes them out of their file."""
+    try:
+        from sonoweb import places
+        places.forget(uid)
+    except OSError:
+        pass
 
 
 def check(uid, code, now=None) -> str | None:
@@ -264,6 +277,7 @@ def disable(uid) -> bool:
             return False
         users.pop(str(uid))
         _save(users)
+    _forget_places(uid)
     return True
 
 

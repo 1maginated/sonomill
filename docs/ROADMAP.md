@@ -766,6 +766,8 @@ with any check still to run on the server named.
     Listeners > Access; a switch to require it for admins; passkeys). Browser check with a real app **[PC]**.
     **Built** (22 Dec, PR #350): Listeners > Access shows who has it on, turns it off for a lost phone, and can require
     it for admins (off by default). Passkeys stay an idea. Browser check **[PC]**.
+    **Built** (26 Dec): a code only when both the browser and the network are new for the account, with the number of days in
+    Settings > Sign-in and security (0 = every time). Check on the real server that Funnel names the visitor **[PC]**.
 
 **Theme I. Brand and launch**
 

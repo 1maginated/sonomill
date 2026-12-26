@@ -46,8 +46,12 @@
       <p class="err" id="loginErr" role="alert"></p>
     </form>
     <form id="codeForm" hidden>
-      <p class="muted">Two-step sign-in is on for this account. Type the 6-digit code from your authenticator app.</p>
+      <p class="muted" id="codeWhy">Type the 6-digit code from your authenticator app.</p>
       <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required></label>
+      <div id="codeKeep">
+        <label class="tskeep"><input type="checkbox" name="remember" checked aria-describedby="codeKeepT"> <span>Don't ask for a code here next time</span></label>
+        <p class="small muted" id="codeKeepT">Untick this on a shared computer or public Wi-Fi.</p>
+      </div>
       <button class="primary" type="submit">Sign in</button>
       <p class="err" id="codeErr" role="alert"></p>
       <p class="small muted">Lost your phone? Type one of your recovery codes instead.</p>

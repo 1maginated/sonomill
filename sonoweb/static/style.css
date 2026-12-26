@@ -534,6 +534,9 @@ dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
 .tscard .tscodes code { user-select: all; }
 .tscard .row.end { gap: 8px; flex-wrap: wrap; }
 #codeForm label { margin: 10px 0; }
+#codeForm .tskeep { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; }
+#codeForm .tskeep input { width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--ink); }
+#codeKeep p { margin: 0 0 12px; }
 @media (max-width: 420px) { .tscard .tscodes { columns: 1; } .tscard .row.end button { min-height: 44px; } }
 
 /* 25 Dec 2026 (roadmap 78j): Your music apps (apps.js) */

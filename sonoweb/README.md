@@ -34,7 +34,7 @@ and set `listener_web.host` / `public_url`.
 
 ## Switches and limits (dashboard\config.json)
 
-`listener_web` (enabled, host, port, session_hours, login_fails_per_10min), `onboarding` (enabled, pool, previews,
+`listener_web` (enabled, host, port, session_hours, two_step_days, login_fails_per_10min), `onboarding` (enabled, pool, previews,
 starter_size, half_life_days, weights, starter allowance) and `requests` (who: off / approval / trusted, per_day 25,
 per_week 150, bulk_per_day 1, per_hour_server 60, one_at_a_time, storage_cap_gb 50, max_minutes 15, searches_per_min 30,
 youtube_music, soundcloud, grow_*). Admins can change the common ones on the page (Requests > Limits).

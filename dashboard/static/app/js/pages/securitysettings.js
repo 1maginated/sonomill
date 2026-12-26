@@ -40,6 +40,7 @@ export function rulesHtml(d, draft) {
     <div class="cs-block"><h4>Signing in</h4>
       <div class="cx-grid">
         ${textRow(d, draft, 'listener_web.session_hours', { num: true })}
+        ${textRow(d, draft, 'listener_web.two_step_days', { num: true })}
         ${textRow(d, draft, 'listener_web.login_fails_per_10min', { num: true })}
         ${textRow(d, draft, 'listener_web.blocked_logins')}
         ${textRow(d, draft, 'listener_web.trusted_proxies')}
@@ -71,7 +72,7 @@ export function deviceCards(d) {
 
 export function mount(root) {
   root.innerHTML = `<div class="sys-grid lx cs cx">
-    ${section({ id: 'two', ic: 'shield', title: 'Two-step sign-in', sub: 'a code from a phone after the password, on the listener page and Admin tab', cls: 'full', body: waiting('Reading who has it on') })}
+    ${section({ id: 'two', ic: 'shield', title: 'Two-step sign-in', sub: 'a code from a phone after the password, for a sign-in from somewhere new', cls: 'full', body: waiting('Reading who has it on') })}
     ${section({ id: 'rules', ic: 'lock', title: 'Who gets in', sub: 'used within a minute unless marked', cls: 'full', body: waiting('Loading') })}
     ${section({ id: 'chk', ic: 'shield', title: 'Security checklist', sub: 'before you share this PC', cls: 'full', body: waiting('Checking') })}</div>`;
   const stop = tickWaits(root);
