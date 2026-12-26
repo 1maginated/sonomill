@@ -1,0 +1,203 @@
+
+$ git clone -q https://github.com/1maginated/sonomill C:\navidrome -> 0 5s
+
+
+$ git checkout -q v0.4.0 -> 0 0s
+
+
+$ python -m pip install -q -r requirements.txt -> 0 41s
+
+
+$ ['powershell', '-ExecutionPolicy', 'Bypass', '-File', 'C:\\navidrome\\contrib\\windows\\Register-DashboardTask.ps1'] -> 0 4s
+TaskName            State
+--------            -----
+Navidrome Dashboard Ready
+
+$ ['powershell', '-ExecutionPolicy', 'Bypass', '-File', 'C:\\navidrome\\contrib\\windows\\Register-SonowebTask.ps1'] -> 0 1s
+Registered and started: Sonomill Listener Page
+
+$ ['powershell', '-ExecutionPolicy', 'Bypass', '-File', 'C:\\navidrome\\contrib\\windows\\Register-UpdaterTask.ps1'] -> 0 1s
+TaskName         State
+--------         -----
+Sonomill Updater Ready
+
+$ ['powershell', '-ExecutionPolicy', 'Bypass', '-File', 'C:\\navidrome\\contrib\\windows\\Register-NowPlayingPollTask.ps1'] -> 0 1s
+TaskName                   State
+--------                   -----
+Navidrome Now Playing Poll Ready
+
+$ ['schtasks', '/Run', '/TN', 'Navidrome Dashboard'] -> 0 0s
+SUCCESS: Attempted to run the scheduled task "Navidrome Dashboard".
+
+$ ['schtasks', '/Run', '/TN', 'Sonomill Listener Page'] -> 0 0s
+INFO: scheduled task "Sonomill Listener Page" is currently running.
+SUCCESS: Attempted to run the scheduled task "Sonomill Listener Page".
+UP: dashboard and listener page after 1s
+before {"local": true, "global": [{"label": "Project (C:\\navidrome)", "path": "C:\\navidrome", "exists": true}, {"label": "Covers", "path": "C:\\navidrome\\music\\covers", "exists": false}, {"label": "Libra
+newest tag v0.4.1-beta.25
+
+$ python updater.py run --target v0.4.1-beta.25 -> 0 9s
+{
+ "tag": "v0.4.1-beta.25",
+ "from_version": "0.4.0",
+ "to_version": "0.4.1-beta.25",
+ "layout": "windows",
+ "reason": "by hand",
+ "started_at": 1798260601.419598,
+ "result": "done",
+ "steps": [
+  {
+   "step": "checks",
+   "ok": true,
+   "detail": "from 74678926b7d8"
+  },
+  {
+   "step": "backup",
+   "ok": true,
+   "detail": "local\\update-backups\\20261226-045001"
+  },
+  {
+   "step": "probe",
+   "ok": true,
+   "detail": "dashboard, listener page"
+  },
+  {
+   "step": "switch",
+   "ok": true,
+   "detail": "now on v0.4.1-beta.25"
+  },
+  {
+   "step": "health",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "from_commit": "74678926b7d8c4a3ac668b23525a236cd5503b12",
+ "backup": {
+  "copy": "local\\update-backups\\20261226-045001",
+  "files": [
+   "dashboard/config.json"
+  ],
+  "restic": false
+ },
+ "expected": [
+  "dashboard",
+  "listener page"
+ ],
+ "message": "Sonomill 0.4.1-beta.25 is installed (was 0.4.0).",
+ "ended_at": 1798260610.366902
+}
+
+$ git describe --tags -> 0 0s
+v0.4.1-beta.25
+UP: dashboard and listener page after 0s
+after {"local": true, "global": [{"label": "Project (C:\\navidrome)", "path": "C:\\navidrome", "exists": true}, {"label": "Covers", "path": "C:\\navidrome\\music\\covers", "exists": false}, {"label": "Libra
+
+$ python updater.py status -> 0 0s
+"step": "checks",
+     "ok": true,
+     "detail": "from 74678926b7d8"
+    },
+    {
+     "step": "backup",
+     "ok": true,
+     "detail": "local\\update-backups\\20261226-045001"
+    },
+    {
+     "step": "probe",
+     "ok": true,
+     "detail": "dashboard, listener page"
+    },
+    {
+     "step": "switch",
+     "ok": true,
+     "detail": "now on v0.4.1-beta.25"
+    },
+    {
+     "step": "health",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "from_commit": "74678926b7d8c4a3ac668b23525a236cd5503b12",
+   "backup": {
+    "copy": "local\\update-backups\\20261226-045001",
+    "files": [
+     "dashboard/config.json"
+    ],
+    "restic": false
+   },
+   "expected": [
+    "dashboard",
+    "listener page"
+   ],
+   "message": "Sonomill 0.4.1-beta.25 is installed (was 0.4.0).",
+   "ended_at": 1798260610.366902
+  },
+  "usual": {
+   "checks": 0.9,
+   "backup": 0.1,
+   "switch": 7.3,
+   "health": 0.5
+  }
+ },
+ "request": null,
+ "progress": {
+  "state": null,
+  "tag": null,
+  "version": null,
+  "step": null,
+  "since": null,
+  "usual": null,
+  "slow": false,
+  "backup": null,
+  "starts_by": null,
+  "starting_now": false
+ },
+ "check": {
+  "installed_beta": true,
+  "stable_from": "0.4.1",
+  "enabled": true,
+  "channel": "beta",
+  "installed": "0.4.1-beta.25",
+  "latest": null,
+  "newer": false,
+  "auto": false,
+  "checked_at": null,
+  "error": null,
+  "retry_at": null,
+  "failing": false,
+  "notified": null
+ }
+}
+settings: {"mark": "kept", "updates": {"channel": "beta"}}
+
+$ git status --short -> 0 0s
+
+panel setup 200 {"status": "info", "summary": "Setup: 0 of 4 required steps done", "blocks": [{"type": "list", "title": "Steps", "items": ["This is me (to do): Not linked yet.", "Music folder (to do): The music folder doesn't exist yet.", "Your first playlist (to do): No play
+panel updates 200 {"status": "ok", "summary": "installing 0.4.1-beta.25", "alerts": [], "blocks": [], "data": {"installed_beta": true, "stable_from": "0.4.1", "enabled": true, "channel": "beta", "installed": "0.4.1-beta.25", "latest": null, "newer": false, "auto": false, "check
+panel startup 200 {"status": "ok", "summary": "Its own scheduled tasks start it", "data": {"how": "tasks", "can_switch": false, "on": null, "title": "Its own scheduled tasks start it", "sentence": "This server starts through its own Windows scheduled tasks (Navidrome Dashboard,
+panel restart 200 {"status": "warn", "summary": "restart by hand", "alerts": [], "blocks": [{"type": "text", "tone": "warn", "text": "The Sonomill Updater hasn't run in the last hour, so nothing here can restart Sonomill. Set it up as docs/UPDATING.md says, or restart it by han
+panel schedule 200 {"data": {"jobs": [{"name": "library-sync", "title": "Playlist sync and tagging", "kind": "every", "value": "8m", "enabled": true, "heavy": true, "default": {"kind": "every", "value": "8m", "enabled": true}, "next_run": null, "last_end": null, "last_exit": nul
+panel tasks 200 {"status": "bad", "summary": "0 of 10 last runs ok", "blocks": [{"type": "table", "cols": ["Task", "State", "Last result", "Last run", "Next"], "rows": [[{"v": "YT Playlist Sync"}, {"v": "Missing", "tone": ""}, {"v": "missing", "tone": "bad"}, "never", "-"], [
+panel serverhealth 200 {"status": "bad", "summary": "CPU 47%, RAM 19%, 0 of 0 containers up, up 0 d 0 h", "alerts": [{"level": "warn", "text": "C: has only 26 GB free"}, {"level": "bad", "text": "Navidrome port 4533 closed"}], "blocks": [{"type": "stats", "items": [{"label": "CPU", 
+panel storage_settings 200 {"data": {"folders": [{"key": "library", "name": "Music", "path": "C:\\navidrome\\music\\library", "free_gb": null}, {"key": "data", "name": "Sonomill's data", "path": "C:\\navidrome", "free_gb": 24.0}, {"key": "backup", "name": "Backups", "path": "C:\\sonomil
+
+===== the way back
+
+$ python updater.py rollback -> 0 5s
+Went back.
+
+$ git describe --tags -> 0 0s
+v0.4.0
+UP: dashboard and listener page after 0s
+back {"local": true, "global": [{"label": "Project (C:\\navidrome)", "path": "C:\\navidrome", "exists": true}, {"label": "Covers", "path": "C:\\navidrome\\music\\covers", "exists": false}, {"label": "Libra
+== update-run.log 2026-12-26 04:50:02 v0.4.1-beta.25 checks ok from 74678926b7d8
+2026-12-26 04:50:02 v0.4.1-beta.25 backup ok local\update-backups\20261226-045001
+2026-12-26 04:50:02 v0.4.1-beta.25 probe ok dashboard, listener page
+2026-12-26 04:50:09 v0.4.1-beta.25 switch ok now on v0.4.1-beta.25
+2026-12-26 04:50:10 v0.4.1-beta.25 health ok 
+2026-12-26 04:50:21 YouTube Listen Receiver: absent
+2026-12-26 04:50:22 Navidrome Now Playing Poll: off
+2026-12-26 04:50:22 manual rollback to 74678926b7d8: ok
+
