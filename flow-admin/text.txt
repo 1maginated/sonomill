@@ -1,0 +1,1580 @@
+STEP wrong password for this is me -> Navidrome refused that password for boss, so nothing was saved.
+
+######## [01] wrong password for this is me  /sonomill/admin/#/settings/setup  h1=Get started
+!! no name ['<a href="https://soundiiz.com/" target="_blank" rel="noopener noreferrer">Soundiiz</a>']
+Get started
+The steps a new Sonomill needs, checked by themselves each time you open this.
+2 of 3
+One step is left before Sonomill plays. Next: This is me.
+New install: some checks on Home and System > Health stay red until the first sync and the first night's backup. They turn green by themselves once these steps are done.
+Needed
+1
+This is me
+Not yet
+Sonomill needs to know which Navidrome account is yours, and a login its own jobs can use.
+Not linked yet.
+Your Navidrome password
+Sonomill checks it with Navidrome and keeps it in a file only this computer's account can read, for its own jobs. It's never shown again or sent anywhere else.
+This is me
+Navidrome refused that password for boss, so nothing was saved.
+Music folder
+Done
+87 GB free.
+First sync
+Done
+Songs are in your library.
+Your listener page
+This page is for running Sonomill. The listener page is the one for listening: your mixes, your week, and a place to search and ask for songs. Everyone you invite gets their own. Sign in there with your Navidrome account.
+Open the listener page
+Recommended
+4
+Your first playlist
+Not yet
+This is the playlist Sonomill keeps in sync with your library.
+Optional: your own songs already fill the library. Sonomill can also add songs from a YouTube playlist.
+YouTube playlist link
+Name (optional)
+Any playlist works. You can add more later on Listeners > People.
+My playlist is on Spotify
+Add playlist
+Skip
+Start with this PC
+Done
+Docker starts it
+6
+Backups
+Not yet
+A nightly backup keeps your settings, play history and Navidrome's database safe. Best on another disk.
+Backups go to the same disk as your music, so one broken disk loses both. You can choose another drive.
+Back up now
+Open Storage and backups
+Skip
+7
+Phone alerts
+Not yet
+Sonomill tells your phone when something breaks, so you hear about it before your listeners do.
+No phone alert topic yet.
+Open Alerts
+Skip
+8
+MusicBrainz contact
+Not yet
+The tag services ask every app for a contact e-mail; without one they may slow Sonomill down.
+No contact e-mail yet.
+Open Services and keys
+Skip
+9
+Your phone
+Not yet
+Add the server to a Subsonic app and turn on "report plays", so Sonomill learns from what you play.
+No plays from a phone app yet.
+Open Connections
+Skip
+10
+Songs you play on YouTube
+Not yet
+Play music on YouTube on a computer? A free browser add-on tells Sonomill, so those songs shape your mixes too. The steps are on your listener page under You, and everyone you invite has them on theirs.
+No songs from a browser yet.
+Set it up
+Skip
+11
+Release Radar
+Not yet
+Optional: a playlist for each listener of new songs by the artists they play, filled every night. It downloads songs, up to 3 GB for everybody together unless you change that. Songs nobody keeps leave after 4 weeks and are deleted later.
+Off. You can switch it on in Mixes and Discovery.
+Open Mixes and Discovery
+Skip
+12
+Songs you already have
+Not yet
+If your music folder already holds songs, choose whether Sonomill may write tags into them. Off leaves them as they are, and is the default.
+48 songs Sonomill didn't add. Choose whether Sonomill may write tags into them.
+Open
+Skip
+Tidy file names
+Done
+Off. Renaming needs the switch in the step above; your file names stay as they are.
+Later, when you want
+Listen away from home
+Pick a safe way for phones to reach Sonomill outside your home.
+AI extras
+Genre tags, the playlist box, the Ask box and covers, on this PC, on a second computer or with a hosted key. Nothing leaves your machines unless you add a hosted service.
+A second computer
+Let a laptop or desktop do the AI work when it is idle.
+Updates
+Stable is the default. Beta gets every change first.
+Invite listeners
+Give friends and family their own library and mixes.
+Get albums with Lidarr
+If you already run Lidarr, Sonomill can hand it the new albums of artists you follow. Add its address and API key in Services and keys, then switch it on here.
+Every player's plays
+Put the Sonomill plugin into Navidrome, so plays and skips from every app reach Sonomill, not only the phone app that reports them.
+I'll do this later
+Don't show this again
+See what new people see
+Nothing is saved in a preview.
+Preview as a new admin
+Preview a listener's first sign-in
+!! HTTP 401 GET http://127.0.0.1:4541/sonomill/api/me
+!! console error: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+!! HTTP 400 POST http://127.0.0.1:4541/sonomill/admin/api/action/listeners/link_me
+!! console error: Failed to load resource: the server responded with a status of 400 (Bad Request)
+DIALOG: Is this your account? | Make boss the Owner and save its login for Sonomill's own jobs (syncing, playlists and the nightly run)? The password is kept only in navidrome-login.key on this server. | Cancel | This is me
+STEP this is me -> 
+
+######## [02] this is me  /sonomill/admin/#/settings/setup  h1=Get started
+!! no name ['<a href="https://soundiiz.com/" target="_blank" rel="noopener noreferrer">Soundiiz</a>']
+Get started
+The steps a new Sonomill needs, checked by themselves each time you open this.
+You're set
+Sonomill has your account, your music folder, your playlist and its first sync. What's below is up to you.
+Needed
+This is me
+Done
+Your account is linked and Sonomill's jobs can sign in.
+Music folder
+Done
+87 GB free.
+First sync
+Done
+Songs are in your library.
+Your listener page
+This page is for running Sonomill. The listener page is the one for listening: your mixes, your week, and a place to search and ask for songs. Everyone you invite gets their own. Sign in there with your Navidrome account.
+Open the listener page
+Recommended
+4
+Your first playlist
+Not yet
+This is the playlist Sonomill keeps in sync with your library.
+Optional: your own songs already fill the library. Sonomill can also add songs from a YouTube playlist.
+YouTube playlist link
+Name (optional)
+Any playlist works. You can add more later on Listeners > People.
+My playlist is on Spotify
+Add playlist
+Skip
+Start with this PC
+Done
+Docker starts it
+6
+Backups
+Not yet
+A nightly backup keeps your settings, play history and Navidrome's database safe. Best on another disk.
+Backups go to the same disk as your music, so one broken disk loses both. You can choose another drive.
+Back up now
+Open Storage and backups
+Skip
+7
+Phone alerts
+Not yet
+Sonomill tells your phone when something breaks, so you hear about it before your listeners do.
+No phone alert topic yet.
+Open Alerts
+Skip
+8
+MusicBrainz contact
+Not yet
+The tag services ask every app for a contact e-mail; without one they may slow Sonomill down.
+No contact e-mail yet.
+Open Services and keys
+Skip
+9
+Your phone
+Not yet
+Add the server to a Subsonic app and turn on "report plays", so Sonomill learns from what you play.
+No plays from a phone app yet.
+Open Connections
+Skip
+10
+Songs you play on YouTube
+Not yet
+Play music on YouTube on a computer? A free browser add-on tells Sonomill, so those songs shape your mixes too. The steps are on your listener page under You, and everyone you invite has them on theirs.
+No songs from a browser yet.
+Set it up
+Skip
+11
+Release Radar
+Not yet
+Optional: a playlist for each listener of new songs by the artists they play, filled every night. It downloads songs, up to 3 GB for everybody together unless you change that. Songs nobody keeps leave after 4 weeks and are deleted later.
+Off. You can switch it on in Mixes and Discovery.
+Open Mixes and Discovery
+Skip
+12
+Songs you already have
+Not yet
+If your music folder already holds songs, choose whether Sonomill may write tags into them. Off leaves them as they are, and is the default.
+48 songs Sonomill didn't add. Choose whether Sonomill may write tags into them.
+Open
+Skip
+Tidy file names
+Done
+Off. Renaming needs the switch in the step above; your file names stay as they are.
+Later, when you want
+Listen away from home
+Pick a safe way for phones to reach Sonomill outside your home.
+AI extras
+Genre tags, the playlist box, the Ask box and covers, on this PC, on a second computer or with a hosted key. Nothing leaves your machines unless you add a hosted service.
+A second computer
+Let a laptop or desktop do the AI work when it is idle.
+Updates
+Stable is the default. Beta gets every change first.
+Invite listeners
+Give friends and family their own library and mixes.
+Get albums with Lidarr
+If you already run Lidarr, Sonomill can hand it the new albums of artists you follow. Add its address and API key in Services and keys, then switch it on here.
+Every player's plays
+Put the Sonomill plugin into Navidrome, so plays and skips from every app reach Sonomill, not only the phone app that reports them.
+See what new people see
+Nothing is saved in a preview.
+Preview as a new admin
+Preview a listener's first sign-in
+!! HTTP 409 POST http://127.0.0.1:4541/sonomill/admin/api/action/listeners/link_me
+!! console error: Failed to load resource: the server responded with a status of 409 (Conflict)
+STEP bad playlist link -> use a YouTube playlist link like https://www.youtube.com/playlist?list=...
+
+######## [03] bad playlist link  /sonomill/admin/#/settings/setup  h1=Get started
+!! no name ['<a href="https://soundiiz.com/" target="_blank" rel="noopener noreferrer">Soundiiz</a>']
+Get started
+The steps a new Sonomill needs, checked by themselves each time you open this.
+You're set
+Sonomill has your account, your music folder, your playlist and its first sync. What's below is up to you.
+Needed
+This is me
+Done
+Your account is linked and Sonomill's jobs can sign in.
+Music folder
+Done
+87 GB free.
+First sync
+Done
+Songs are in your library.
+Your listener page
+This page is for running Sonomill. The listener page is the one for listening: your mixes, your week, and a place to search and ask for songs. Everyone you invite gets their own. Sign in there with your Navidrome account.
+Open the listener page
+Recommended
+4
+Your first playlist
+Not yet
+This is the playlist Sonomill keeps in sync with your library.
+Optional: your own songs already fill the library. Sonomill can also add songs from a YouTube playlist.
+YouTube playlist link
+Name (optional)
+Any playlist works. You can add more later on Listeners > People.
+My playlist is on Spotify
+Add playlist
+Skip
+use a YouTube playlist link like https://www.youtube.com/playlist?list=...
+Start with this PC
+Done
+Docker starts it
+6
+Backups
+Not yet
+A nightly backup keeps your settings, play history and Navidrome's database safe. Best on another disk.
+Backups go to the same disk as your music, so one broken disk loses both. You can choose another drive.
+Back up now
+Open Storage and backups
+Skip
+7
+Phone alerts
+Not yet
+Sonomill tells your phone when something breaks, so you hear about it before your listeners do.
+No phone alert topic yet.
+Open Alerts
+Skip
+8
+MusicBrainz contact
+Not yet
+The tag services ask every app for a contact e-mail; without one they may slow Sonomill down.
+No contact e-mail yet.
+Open Services and keys
+Skip
+9
+Your phone
+Not yet
+Add the server to a Subsonic app and turn on "report plays", so Sonomill learns from what you play.
+No plays from a phone app yet.
+Open Connections
+Skip
+10
+Songs you play on YouTube
+Not yet
+Play music on YouTube on a computer? A free browser add-on tells Sonomill, so those songs shape your mixes too. The steps are on your listener page under You, and everyone you invite has them on theirs.
+No songs from a browser yet.
+Set it up
+Skip
+11
+Release Radar
+Not yet
+Optional: a playlist for each listener of new songs by the artists they play, filled every night. It downloads songs, up to 3 GB for everybody together unless you change that. Songs nobody keeps leave after 4 weeks and are deleted later.
+Off. You can switch it on in Mixes and Discovery.
+Open Mixes and Discovery
+Skip
+12
+Songs you already have
+Not yet
+If your music folder already holds songs, choose whether Sonomill may write tags into them. Off leaves them as they are, and is the default.
+48 songs Sonomill didn't add. Choose whether Sonomill may write tags into them.
+Open
+Skip
+Tidy file names
+Done
+Off. Renaming needs the switch in the step above; your file names stay as they are.
+Later, when you want
+Listen away from home
+Pick a safe way for phones to reach Sonomill outside your home.
+AI extras
+Genre tags, the playlist box, the Ask box and covers, on this PC, on a second computer or with a hosted key. Nothing leaves your machines unless you add a hosted service.
+A second computer
+Let a laptop or desktop do the AI work when it is idle.
+Updates
+Stable is the default. Beta gets every change first.
+Invite listeners
+Give friends and family their own library and mixes.
+Get albums with Lidarr
+If you already run Lidarr, Sonomill can hand it the new albums of artists you follow. Add its address and API key in Services and keys, then switch it on here.
+Every player's plays
+Put the Sonomill plugin into Navidrome, so plays and skips from every app reach Sonomill, not only the phone app that reports them.
+See what new people see
+Nothing is saved in a preview.
+Preview as a new admin
+Preview a listener's first sign-in
+!! HTTP 400 POST http://127.0.0.1:4541/sonomill/admin/api/action/listeners/add_source
+!! console error: Failed to load resource: the server responded with a status of 400 (Bad Request)
+DIALOG: Add this playlist? | Add the playlist 'My playlist'? From the next 8-minute sync its songs download into your library, and it shows up in your app as 'YouTube - My playlist'. | Cancel | Add playlist
+STEP playlist -> 
+
+######## [04] playlist  /sonomill/admin/#/settings/setup  h1=Get started
+Get started
+The steps a new Sonomill needs, checked by themselves each time you open this.
+3 of 4
+One step is left before Sonomill plays. Next: First sync.
+New install: some checks on Home and System > Health stay red until the first sync and the first night's backup. They turn green by themselves once these steps are done.
+Needed
+This is me
+Done
+Your account is linked and Sonomill's jobs can sign in.
+Music folder
+Done
+87 GB free.
+Your first playlist
+Done
+Your playlist is saved.
+4
+First sync
+Not yet
+The first sync downloads your playlist. After that it runs by itself every few minutes.
+Your library has songs, but none from your playlist yet.
+Start it now
+Open Schedule
+Your listener page
+This page is for running Sonomill. The listener page is the one for listening: your mixes, your week, and a place to search and ask for songs. Everyone you invite gets their own. Sign in there with your Navidrome account.
+Open the listener page
+Recommended
+Start with this PC
+Done
+Docker starts it
+6
+Backups
+Not yet
+A nightly backup keeps your settings, play history and Navidrome's database safe. Best on another disk.
+Backups go to the same disk as your music, so one broken disk loses both. You can choose another drive.
+Back up now
+Open Storage and backups
+Skip
+7
+Phone alerts
+Not yet
+Sonomill tells your phone when something breaks, so you hear about it before your listeners do.
+No phone alert topic yet.
+Open Alerts
+Skip
+8
+MusicBrainz contact
+Not yet
+The tag services ask every app for a contact e-mail; without one they may slow Sonomill down.
+No contact e-mail yet.
+Open Services and keys
+Skip
+9
+Your phone
+Not yet
+Add the server to a Subsonic app and turn on "report plays", so Sonomill learns from what you play.
+No plays from a phone app yet.
+Open Connections
+Skip
+10
+Songs you play on YouTube
+Not yet
+Play music on YouTube on a computer? A free browser add-on tells Sonomill, so those songs shape your mixes too. The steps are on your listener page under You, and everyone you invite has them on theirs.
+No songs from a browser yet.
+Set it up
+Skip
+11
+Release Radar
+Not yet
+Optional: a playlist for each listener of new songs by the artists they play, filled every night. It downloads songs, up to 3 GB for everybody together unless you change that. Songs nobody keeps leave after 4 weeks and are deleted later.
+Off. You can switch it on in Mixes and Discovery.
+Open Mixes and Discovery
+Skip
+12
+Songs you already have
+Not yet
+If your music folder already holds songs, choose whether Sonomill may write tags into them. Off leaves them as they are, and is the default.
+48 songs Sonomill didn't add. Choose whether Sonomill may write tags into them.
+Open
+Skip
+Tidy file names
+Done
+Off. Renaming needs the switch in the step above; your file names stay as they are.
+Later, when you want
+Listen away from home
+Pick a safe way for phones to reach Sonomill outside your home.
+AI extras
+Genre tags, the playlist box, the Ask box and covers, on this PC, on a second computer or with a hosted key. Nothing leaves your machines unless you add a hosted service.
+A second computer
+Let a laptop or desktop do the AI work when it is idle.
+Updates
+Stable is the default. Beta gets every change first.
+Invite listeners
+Give friends and family their own library and mixes.
+Get albums with Lidarr
+If you already run Lidarr, Sonomill can hand it the new albums of artists you follow. Add its address and API key in Services and keys, then switch it on here.
+Every player's plays
+Put the Sonomill plugin into Navidrome, so plays and skips from every app reach Sonomill, not only the phone app that reports them.
+I'll do this later
+Don't show this again
+See what new people see
+Nothing is saved in a preview.
+Preview as a new admin
+Preview a listener's first sign-in
+!! HTTP 409 POST http://127.0.0.1:4541/sonomill/admin/api/action/listeners/add_source
+!! console error: Failed to load resource: the server responded with a status of 409 (Conflict)
+STEP start sync -> The sync starts within a minute. New songs show up as they download.
+
+######## [05] start sync  /sonomill/admin/#/settings/setup  h1=Get started
+Get started
+The steps a new Sonomill needs, checked by themselves each time you open this.
+3 of 4
+One step is left before Sonomill plays. Next: First sync.
+New install: some checks on Home and System > Health stay red until the first sync and the first night's backup. They turn green by themselves once these steps are done.
+Needed
+This is me
+Done
+Your account is linked and Sonomill's jobs can sign in.
+Music folder
+Done
+87 GB free.
+Your first playlist
+Done
+Your playlist is saved.
+4
+First sync
+Not yet
+The first sync downloads your playlist. After that it runs by itself every few minutes.
+Your library has songs, but none from your playlist yet.
+Start it now
+Open Schedule
+The sync starts within a minute. New songs show up as they download.
+Your listener page
+This page is for running Sonomill. The listener page is the one for listening: your mixes, your week, and a place to search and ask for songs. Everyone you invite gets their own. Sign in there with your Navidrome account.
+Open the listener page
+Recommended
+Start with this PC
+Done
+Docker starts it
+6
+Backups
+Not yet
+A nightly backup keeps your settings, play history and Navidrome's database safe. Best on another disk.
+Backups go to the same disk as your music, so one broken disk loses both. You can choose another drive.
+Back up now
+Open Storage and backups
+Skip
+7
+Phone alerts
+Not yet
+Sonomill tells your phone when something breaks, so you hear about it before your listeners do.
+No phone alert topic yet.
+Open Alerts
+Skip
+8
+MusicBrainz contact
+Not yet
+The tag services ask every app for a contact e-mail; without one they may slow Sonomill down.
+No contact e-mail yet.
+Open Services and keys
+Skip
+9
+Your phone
+Not yet
+Add the server to a Subsonic app and turn on "report plays", so Sonomill learns from what you play.
+No plays from a phone app yet.
+Open Connections
+Skip
+10
+Songs you play on YouTube
+Not yet
+Play music on YouTube on a computer? A free browser add-on tells Sonomill, so those songs shape your mixes too. The steps are on your listener page under You, and everyone you invite has them on theirs.
+No songs from a browser yet.
+Set it up
+Skip
+11
+Release Radar
+Not yet
+Optional: a playlist for each listener of new songs by the artists they play, filled every night. It downloads songs, up to 3 GB for everybody together unless you change that. Songs nobody keeps leave after 4 weeks and are deleted later.
+Off. You can switch it on in Mixes and Discovery.
+Open Mixes and Discovery
+Skip
+12
+Songs you already have
+Not yet
+If your music folder already holds songs, choose whether Sonomill may write tags into them. Off leaves them as they are, and is the default.
+48 songs Sonomill didn't add. Choose whether Sonomill may write tags into them.
+Open
+Skip
+Tidy file names
+Done
+Off. Renaming needs the switch in the step above; your file names stay as they are.
+Later, when you want
+Listen away from home
+Pick a safe way for phones to reach Sonomill outside your home.
+AI extras
+Genre tags, the playlist box, the Ask box and covers, on this PC, on a second computer or with a hosted key. Nothing leaves your machines unless you add a hosted service.
+A second computer
+Let a laptop or desktop do the AI work when it is idle.
+Updates
+Stable is the default. Beta gets every change first.
+Invite listeners
+Give friends and family their own library and mixes.
+Get albums with Lidarr
+If you already run Lidarr, Sonomill can hand it the new albums of artists you follow. Add its address and API key in Services and keys, then switch it on here.
+Every player's plays
+Put the Sonomill plugin into Navidrome, so plays and skips from every app reach Sonomill, not only the phone app that reports them.
+I'll do this later
+Don't show this again
+See what new people see
+Nothing is saved in a preview.
+Preview as a new admin
+Preview a listener's first sign-in
+STEP back up now -> The sync starts within a minute. New songs show up as they download. // The backup starts within a minute. The first one can take a while; this step turns Done when it finishes, and its password is then in Services and keys.
+
+######## [06] back up now  /sonomill/admin/#/settings/setup  h1=Get started
+Get started
+The steps a new Sonomill needs, checked by themselves each time you open this.
+3 of 4
+One step is left before Sonomill plays. Next: First sync.
+New install: some checks on Home and System > Health stay red until the first sync and the first night's backup. They turn green by themselves once these steps are done.
+Needed
+This is me
+Done
+Your account is linked and Sonomill's jobs can sign in.
+Music folder
+Done
+87 GB free.
+Your first playlist
+Done
+Your playlist is saved.
+4
+First sync
+Not yet
+The first sync downloads your playlist. After that it runs by itself every few minutes.
+Your library has songs, but none from your playlist yet.
+Start it now
+Open Schedule
+The sync starts within a minute. New songs show up as they download.
+Your listener page
+This page is for running Sonomill. The listener page is the one for listening: your mixes, your week, and a place to search and ask for songs. Everyone you invite gets their own. Sign in there with your Navidrome account.
+Open the listener page
+Recommended
+Start with this PC
+Done
+Docker starts it
+6
+Backups
+Not yet
+A nightly backup keeps your settings, play history and Navidrome's database safe. Best on another disk.
+Backups go to the same disk as your music, so one broken disk loses both. You can choose another drive.
+Back up now
+Open Storage and backups
+Skip
+The backup starts within a minute. The first one can take a while; this step turns Done when it finishes, and its password is then in Services and keys.
+7
+Phone alerts
+Not yet
+Sonomill tells your phone when something breaks, so you hear about it before your listeners do.
+No phone alert topic yet.
+Open Alerts
+Skip
+8
+MusicBrainz contact
+Not yet
+The tag services ask every app for a contact e-mail; without one they may slow Sonomill down.
+No contact e-mail yet.
+Open Services and keys
+Skip
+9
+Your phone
+Not yet
+Add the server to a Subsonic app and turn on "report plays", so Sonomill learns from what you play.
+No plays from a phone app yet.
+Open Connections
+Skip
+10
+Songs you play on YouTube
+Not yet
+Play music on YouTube on a computer? A free browser add-on tells Sonomill, so those songs shape your mixes too. The steps are on your listener page under You, and everyone you invite has them on theirs.
+No songs from a browser yet.
+Set it up
+Skip
+11
+Release Radar
+Not yet
+Optional: a playlist for each listener of new songs by the artists they play, filled every night. It downloads songs, up to 3 GB for everybody together unless you change that. Songs nobody keeps leave after 4 weeks and are deleted later.
+Off. You can switch it on in Mixes and Discovery.
+Open Mixes and Discovery
+Skip
+12
+Songs you already have
+Not yet
+If your music folder already holds songs, choose whether Sonomill may write tags into them. Off leaves them as they are, and is the default.
+48 songs Sonomill didn't add. Choose whether Sonomill may write tags into them.
+Open
+Skip
+Tidy file names
+Done
+Off. Renaming needs the switch in the step above; your file names stay as they are.
+Later, when you want
+Listen away from home
+Pick a safe way for phones to reach Sonomill outside your home.
+AI extras
+Genre tags, the playlist box, the Ask box and covers, on this PC, on a second computer or with a hosted key. Nothing leaves your machines unless you add a hosted service.
+A second computer
+Let a laptop or desktop do the AI work when it is idle.
+Updates
+Stable is the default. Beta gets every change first.
+Invite listeners
+Give friends and family their own library and mixes.
+Get albums with Lidarr
+If you already run Lidarr, Sonomill can hand it the new albums of artists you follow. Add its address and API key in Services and keys, then switch it on here.
+Every player's plays
+Put the Sonomill plugin into Navidrome, so plays and skips from every app reach Sonomill, not only the phone app that reports them.
+I'll do this later
+Don't show this again
+See what new people see
+Nothing is saved in a preview.
+Preview as a new admin
+Preview a listener's first sign-in
+
+######## [07] service admin phone  /sonomill/admin/#/listeners/add  h1=Listeners
+How to add someone
+five steps, in this order
+updated 0 s ago
+1. Before you start: every line under Safety checks should be green. Red ones stop the add and say what to fix.
+2. Fill in the form and press Create account and add. It asks first and lists what it will do. Sonomill backs up navidrome.db, makes their Navidrome account (a normal user, not admin), registers them and gives them their own library, so they never see your music.
+3. Send them the welcome message it shows (server link, login, password, app settings): copy it into a private chat. The password is shown only once.
+4. They set up their music app with the settings below. The one that matters: Scrobbling / report plays to server.
+5. Check: after they have played a few songs, press Check setup on their card; every line should be ok. Then switch Multi-user on (Settings, People): their songs arrive over the next sync runs, their lists after the 3:30 digest.
+They reach Navidrome the way you set it up: your LAN address, or your own domain if you added one. Ways to reach it.
+Optional, later: more YouTube playlists on their card; and songs they play on YouTube in a browser. They can set that up themselves on their listener page, under You, or you can send the steps with Count their YouTube plays.
+What a new listener gets
+change it per person afterwards
+Daily mixes
+Brain lists
+Discovery
+Recommendations
+Radio
+Nightly digest
+Browser listens
+Song cap 3,000, 10 downloads per sync run, 10 Discovery songs a week.
+Safety checks
+step 1: read-only, run again before anything is written
+Sonomill's own admin account
+Sonomill has no admin account of its own in Navidrome yet, and it needs one to make accounts for people. Press Make it for me on Listeners > Add someone, or save an admin account you made with python -m sonomill.accounts.set_login --service
+Problem
+Make it for me
+Public Navidrome link
+no Tailscale Funnel on this PC; listeners use your LAN address or your own domain (docs/EXPOSURE.md)
+Unknown
+Navidrome share links
+off
+OK
+Dashboard limited to your devices
+not needed: Tailscale isn't set up, so only this computer and Navidrome admins (Admin tab) can open it
+Unknown
+Your smart lists keep to your songs
+on
+OK
+Multi-user
+off: you switch it on at the end (Settings, People)
+Unknown
+Check again
+Add someone
+step 2: shows what it will do, then asks
+Their Navidrome account
+Sonomill makes it for you, signed in as the service admin.
+Make it for me
+They already have one
+Display name
+For you, and in their list names.
+Their login
+3 to 32 lowercase letters, digits, dot, dash or underscore. Filled in from the display name; change it if you like.
+Password
+Leave empty for a strong generated one (recommended). If you type one: at least 12 characters, because the login page is public.
+Short id
+Lowercase letters and digits; used in folder names.
+YouTube playlist link
+https://www.youtube.com/playlist?list=... (public or unlisted)
+Playlist name
+Optional: what their playlist is called in their app.
+Create account and add
+Music app settings
+step 4: what they turn on in the app
+Add a server
+important
+Navidrome / Subsonic, with the server link, their login and password (all in the welcome message)
+The link is HTTPS with a real certificate: leave any 'allow insecure / self-signed certificates' option off.
+Scrobbling / report plays to server
+important
+On (the name differs per app)
+Without it Sonomill learns nothing from what they play.
+The welcome message lists these for them. Any Subsonic app works (AmpSonic, Symfonium, play:Sub, Substreamer, Feishin), and each names its switches differently; the play-reporting one matters in every app.
+
+######## [08] service admin pc  /sonomill/admin/#/listeners/add  h1=Listeners
+How to add someone
+five steps, in this order
+updated 0 s ago
+1. Before you start: every line under Safety checks should be green. Red ones stop the add and say what to fix.
+2. Fill in the form and press Create account and add. It asks first and lists what it will do. Sonomill backs up navidrome.db, makes their Navidrome account (a normal user, not admin), registers them and gives them their own library, so they never see your music.
+3. Send them the welcome message it shows (server link, login, password, app settings): copy it into a private chat. The password is shown only once.
+4. They set up their music app with the settings below. The one that matters: Scrobbling / report plays to server.
+5. Check: after they have played a few songs, press Check setup on their card; every line should be ok. Then switch Multi-user on (Settings, People): their songs arrive over the next sync runs, their lists after the 3:30 digest.
+They reach Navidrome the way you set it up: your LAN address, or your own domain if you added one. Ways to reach it.
+Optional, later: more YouTube playlists on their card; and songs they play on YouTube in a browser. They can set that up themselves on their listener page, under You, or you can send the steps with Count their YouTube plays.
+What a new listener gets
+change it per person afterwards
+Daily mixes
+Brain lists
+Discovery
+Recommendations
+Radio
+Nightly digest
+Browser listens
+Song cap 3,000, 10 downloads per sync run, 10 Discovery songs a week.
+Safety checks
+step 1: read-only, run again before anything is written
+Sonomill's own admin account
+Sonomill has no admin account of its own in Navidrome yet, and it needs one to make accounts for people. Press Make it for me on Listeners > Add someone, or save an admin account you made with python -m sonomill.accounts.set_login --service
+Problem
+Make it for me
+Public Navidrome link
+no Tailscale Funnel on this PC; listeners use your LAN address or your own domain (docs/EXPOSURE.md)
+Unknown
+Navidrome share links
+off
+OK
+Dashboard limited to your devices
+not needed: Tailscale isn't set up, so only this computer and Navidrome admins (Admin tab) can open it
+Unknown
+Your smart lists keep to your songs
+on
+OK
+Multi-user
+off: you switch it on at the end (Settings, People)
+Unknown
+Check again
+Add someone
+step 2: shows what it will do, then asks
+Their Navidrome account
+Sonomill makes it for you, signed in as the service admin.
+Make it for me
+They already have one
+Display name
+For you, and in their list names.
+Their login
+3 to 32 lowercase letters, digits, dot, dash or underscore. Filled in from the display name; change it if you like.
+Password
+Leave empty for a strong generated one (recommended). If you type one: at least 12 characters, because the login page is public.
+Short id
+Lowercase letters and digits; used in folder names.
+YouTube playlist link
+https://www.youtube.com/playlist?list=... (public or unlisted)
+Playlist name
+Optional: what their playlist is called in their app.
+Create account and add
+Music app settings
+step 4: what they turn on in the app
+Setting	Set to	Why
+Add a server important	Navidrome / Subsonic, with the server link, their login and password (all in the welcome message)	The link is HTTPS with a real certificate: leave any 'allow insecure / self-signed certificates' option off.
+Scrobbling / report plays to server important	On (the name differs per app)	Without it Sonomill learns nothing from what they play.
+The welcome message lists these for them. Any Subsonic app works (AmpSonic, Symfonium, play:Sub, Substreamer, Feishin), and each names its switches differently; the play-reporting one matters in every app.
+DIALOG: Please confirm | Make an admin account for Sonomill in Navidrome? It's called sonomill-service, and Sonomill uses it to make accounts and libraries for the people you add. Its password is generated and kept only in navidrome-service.key on this server. Your own account stays as it is. | Cancel | Yes, go ahead
+STEP make service admin -> Done. Sonomill now has its own account, sonomill-service.
+
+######## [09] make service admin  /sonomill/admin/#/listeners/add  h1=Listeners
+How to add someone
+five steps, in this order
+updated 0 s ago
+1. Before you start: every line under Safety checks should be green. Red ones stop the add and say what to fix.
+2. Fill in the form and press Create account and add. It asks first and lists what it will do. Sonomill backs up navidrome.db, makes their Navidrome account (a normal user, not admin), registers them and gives them their own library, so they never see your music.
+3. Send them the welcome message it shows (server link, login, password, app settings): copy it into a private chat. The password is shown only once.
+4. They set up their music app with the settings below. The one that matters: Scrobbling / report plays to server.
+5. Check: after they have played a few songs, press Check setup on their card; every line should be ok. Then switch Multi-user on (Settings, People): their songs arrive over the next sync runs, their lists after the 3:30 digest.
+They reach Navidrome the way you set it up: your LAN address, or your own domain if you added one. Ways to reach it.
+Optional, later: more YouTube playlists on their card; and songs they play on YouTube in a browser. They can set that up themselves on their listener page, under You, or you can send the steps with Count their YouTube plays.
+What a new listener gets
+change it per person afterwards
+Daily mixes
+Brain lists
+Discovery
+Recommendations
+Radio
+Nightly digest
+Browser listens
+Song cap 3,000, 10 downloads per sync run, 10 Discovery songs a week.
+Safety checks
+step 1: read-only, run again before anything is written
+Service admin is an admin
+service admin signs in as a Navidrome admin
+OK
+Service admin is not your account
+service admin is a separate account from yours
+OK
+New accounts see no music
+library Music Library is marked 'default for new users', so a new account would see it. Navidrome marks its first library that way by itself. Open Settings > Library, switch off 'New accounts get it' for Music Library, then check again
+Problem
+Admins
+2 admin account(s) in Navidrome, and each sees everybody's music
+OK
+Public Navidrome link
+no Tailscale Funnel on this PC; listeners use your LAN address or your own domain (docs/EXPOSURE.md)
+Unknown
+Navidrome share links
+off
+OK
+Dashboard limited to your devices
+not needed: Tailscale isn't set up, so only this computer and Navidrome admins (Admin tab) can open it
+Unknown
+Your smart lists keep to your songs
+on
+OK
+Multi-user
+off: you switch it on at the end (Settings, People)
+Unknown
+Check again
+Add someone
+step 2: shows what it will do, then asks
+Their Navidrome account
+Sonomill makes it for you, signed in as the service admin.
+Make it for me
+They already have one
+Display name
+For you, and in their list names.
+Their login
+3 to 32 lowercase letters, digits, dot, dash or underscore. Filled in from the display name; change it if you like.
+Password
+Leave empty for a strong generated one (recommended). If you type one: at least 12 characters, because the login page is public.
+Short id
+Lowercase letters and digits; used in folder names.
+YouTube playlist link
+https://www.youtube.com/playlist?list=... (public or unlisted)
+Playlist name
+Optional: what their playlist is called in their app.
+Create account and add
+Music app settings
+step 4: what they turn on in the app
+Setting	Set to	Why
+Add a server important	Navidrome / Subsonic, with the server link, their login and password (all in the welcome message)	The link is HTTPS with a real certificate: leave any 'allow insecure / self-signed certificates' option off.
+Scrobbling / report plays to server important	On (the name differs per app)	Without it Sonomill learns nothing from what they play.
+The welcome message lists these for them. Any Subsonic app works (AmpSonic, Symfonium, play:Sub, Substreamer, Feishin), and each names its switches differently; the play-reporting one matters in every app.
+!! HTTP 409 POST http://127.0.0.1:4541/sonomill/admin/api/action/listeners/make_service
+!! console error: Failed to load resource: the server responded with a status of 409 (Conflict)
+
+######## [10] after make service  /sonomill/admin/#/listeners/add  h1=Listeners
+How to add someone
+five steps, in this order
+updated 0 s ago
+1. Before you start: every line under Safety checks should be green. Red ones stop the add and say what to fix.
+2. Fill in the form and press Create account and add. It asks first and lists what it will do. Sonomill backs up navidrome.db, makes their Navidrome account (a normal user, not admin), registers them and gives them their own library, so they never see your music.
+3. Send them the welcome message it shows (server link, login, password, app settings): copy it into a private chat. The password is shown only once.
+4. They set up their music app with the settings below. The one that matters: Scrobbling / report plays to server.
+5. Check: after they have played a few songs, press Check setup on their card; every line should be ok. Then switch Multi-user on (Settings, People): their songs arrive over the next sync runs, their lists after the 3:30 digest.
+They reach Navidrome the way you set it up: your LAN address, or your own domain if you added one. Ways to reach it.
+Optional, later: more YouTube playlists on their card; and songs they play on YouTube in a browser. They can set that up themselves on their listener page, under You, or you can send the steps with Count their YouTube plays.
+What a new listener gets
+change it per person afterwards
+Daily mixes
+Brain lists
+Discovery
+Recommendations
+Radio
+Nightly digest
+Browser listens
+Song cap 3,000, 10 downloads per sync run, 10 Discovery songs a week.
+Safety checks
+step 1: read-only, run again before anything is written
+Service admin is an admin
+service admin signs in as a Navidrome admin
+OK
+Service admin is not your account
+service admin is a separate account from yours
+OK
+New accounts see no music
+library Music Library is marked 'default for new users', so a new account would see it. Navidrome marks its first library that way by itself. Open Settings > Library, switch off 'New accounts get it' for Music Library, then check again
+Problem
+Admins
+2 admin account(s) in Navidrome, and each sees everybody's music
+OK
+Public Navidrome link
+no Tailscale Funnel on this PC; listeners use your LAN address or your own domain (docs/EXPOSURE.md)
+Unknown
+Navidrome share links
+off
+OK
+Dashboard limited to your devices
+not needed: Tailscale isn't set up, so only this computer and Navidrome admins (Admin tab) can open it
+Unknown
+Your smart lists keep to your songs
+on
+OK
+Multi-user
+off: you switch it on at the end (Settings, People)
+Unknown
+Check again
+Add someone
+step 2: shows what it will do, then asks
+Their Navidrome account
+Sonomill makes it for you, signed in as the service admin.
+Make it for me
+They already have one
+Display name
+For you, and in their list names.
+Their login
+3 to 32 lowercase letters, digits, dot, dash or underscore. Filled in from the display name; change it if you like.
+Password
+Leave empty for a strong generated one (recommended). If you type one: at least 12 characters, because the login page is public.
+Short id
+Lowercase letters and digits; used in folder names.
+YouTube playlist link
+https://www.youtube.com/playlist?list=... (public or unlisted)
+Playlist name
+Optional: what their playlist is called in their app.
+Create account and add
+Music app settings
+step 4: what they turn on in the app
+Setting	Set to	Why
+Add a server important	Navidrome / Subsonic, with the server link, their login and password (all in the welcome message)	The link is HTTPS with a real certificate: leave any 'allow insecure / self-signed certificates' option off.
+Scrobbling / report plays to server important	On (the name differs per app)	Without it Sonomill learns nothing from what they play.
+The welcome message lists these for them. Any Subsonic app works (AmpSonic, Symfonium, play:Sub, Substreamer, Feishin), and each names its switches differently; the play-reporting one matters in every app.
+
+######## [11] library settings  /sonomill/admin/#/settings/library  h1=Library
+!! no name ['<button class="btn">Rename</button>', '<button class="btn pri">Add library</button>']
+New songs
+Navidrome last looked 2026-12-26 01:18.
+Look for new songs
+Read every file again
+Navidrome also looks by itself. Read every file again when tags look wrong, or after you moved a lot of files.
+Libraries
+the folders Navidrome plays from
+Music Library
+/music
+48 songs
+New accounts get it
+Off is safer: a new account then sees nothing until you give it something.
+On
+Off
+Rename
+Add a library
+Sonomill's mixes and Discovery only use the main library and the ones it made. Moving a library to another folder, or removing one, is done in Navidrome.
+DIALOG: Please confirm | Change the library Music Library: don't give it to every new account? | Cancel | Yes, change it
+STEP new accounts get it off -> Saved.
+
+######## [12] new accounts get it off  /sonomill/admin/#/settings/library  h1=Library
+!! no name ['<button class="btn">Rename</button>', '<button class="btn pri">Add library</button>']
+New songs
+Navidrome last looked 2026-12-26 01:18.
+Look for new songs
+Read every file again
+Navidrome also looks by itself. Read every file again when tags look wrong, or after you moved a lot of files.
+Libraries
+the folders Navidrome plays from
+Music Library
+/music
+48 songs
+New accounts get it
+Off is safer: a new account then sees nothing until you give it something.
+On
+Off
+Rename
+Add a library
+Sonomill's mixes and Discovery only use the main library and the ones it made. Moving a library to another folder, or removing one, is done in Navidrome.
+!! HTTP 409 POST http://127.0.0.1:4541/sonomill/admin/api/action/nd_library/library
+!! console error: Failed to load resource: the server responded with a status of 409 (Conflict)
+no save TimeoutError('Page.click: Timeout 2500ms exceeded.\nCall log:\n  - waiting for l
+
+######## [13] add, checks again  /sonomill/admin/#/listeners/add  h1=Listeners
+How to add someone
+five steps, in this order
+updated 0 s ago
+1. Before you start: every line under Safety checks should be green. Red ones stop the add and say what to fix.
+2. Fill in the form and press Create account and add. It asks first and lists what it will do. Sonomill backs up navidrome.db, makes their Navidrome account (a normal user, not admin), registers them and gives them their own library, so they never see your music.
+3. Send them the welcome message it shows (server link, login, password, app settings): copy it into a private chat. The password is shown only once.
+4. They set up their music app with the settings below. The one that matters: Scrobbling / report plays to server.
+5. Check: after they have played a few songs, press Check setup on their card; every line should be ok. Then switch Multi-user on (Settings, People): their songs arrive over the next sync runs, their lists after the 3:30 digest.
+They reach Navidrome the way you set it up: your LAN address, or your own domain if you added one. Ways to reach it.
+Optional, later: more YouTube playlists on their card; and songs they play on YouTube in a browser. They can set that up themselves on their listener page, under You, or you can send the steps with Count their YouTube plays.
+What a new listener gets
+change it per person afterwards
+Daily mixes
+Brain lists
+Discovery
+Recommendations
+Radio
+Nightly digest
+Browser listens
+Song cap 3,000, 10 downloads per sync run, 10 Discovery songs a week.
+Safety checks
+step 1: read-only, run again before anything is written
+Service admin is an admin
+service admin signs in as a Navidrome admin
+OK
+Service admin is not your account
+service admin is a separate account from yours
+OK
+New accounts see no music
+no library is 'default for new users', so the new account sees nothing until its own library is set up
+OK
+Admins
+2 admin account(s) in Navidrome, and each sees everybody's music
+OK
+Public Navidrome link
+no Tailscale Funnel on this PC; listeners use your LAN address or your own domain (docs/EXPOSURE.md)
+Unknown
+Navidrome share links
+off
+OK
+Dashboard limited to your devices
+not needed: Tailscale isn't set up, so only this computer and Navidrome admins (Admin tab) can open it
+Unknown
+Your smart lists keep to your songs
+on
+OK
+Multi-user
+off: you switch it on at the end (Settings, People)
+Unknown
+Check again
+Add someone
+step 2: shows what it will do, then asks
+Their Navidrome account
+Sonomill makes it for you, signed in as the service admin.
+Make it for me
+They already have one
+Display name
+For you, and in their list names.
+Their login
+3 to 32 lowercase letters, digits, dot, dash or underscore. Filled in from the display name; change it if you like.
+Password
+Leave empty for a strong generated one (recommended). If you type one: at least 12 characters, because the login page is public.
+Short id
+Lowercase letters and digits; used in folder names.
+YouTube playlist link
+https://www.youtube.com/playlist?list=... (public or unlisted)
+Playlist name
+Optional: what their playlist is called in their app.
+Create account and add
+Music app settings
+step 4: what they turn on in the app
+Setting	Set to	Why
+Add a server important	Navidrome / Subsonic, with the server link, their login and password (all in the welcome message)	The link is HTTPS with a real certificate: leave any 'allow insecure / self-signed certificates' option off.
+Scrobbling / report plays to server important	On (the name differs per app)	Without it Sonomill learns nothing from what they play.
+The welcome message lists these for them. Any Subsonic app works (AmpSonic, Symfonium, play:Sub, Substreamer, Feishin), and each names its switches differently; the play-reporting one matters in every app.
+DIALOG: Please confirm | Create a Navidrome account for Lena and add them as u2? 1) navidrome.db is backed up. 2) Account 'lena' is made as a normal user (not admin) with a generated password; it sees no music yet. 3) They are registered: their YouTube playlist (read without your cookies), Daily mixes, Brain lists, Discovery, browser listens and a receiver token. 4) Library u2 (/listeners/u2) is created and granted to them alone; your own account is reset to only your library if it has any other. The password is shown once on the next screen. Nothing runs for them until multi-user is on. | Cancel | Yes, go ahead
+STEP add lena -> Added Lena: Navidrome account, registration and their own library are done. Send them the message below.
+
+######## [14] add lena  /sonomill/admin/#/listeners/add  h1=Listeners
+How to add someone
+five steps, in this order
+updated 0 s ago
+1. Before you start: every line under Safety checks should be green. Red ones stop the add and say what to fix.
+2. Fill in the form and press Create account and add. It asks first and lists what it will do. Sonomill backs up navidrome.db, makes their Navidrome account (a normal user, not admin), registers them and gives them their own library, so they never see your music.
+3. Send them the welcome message it shows (server link, login, password, app settings): copy it into a private chat. The password is shown only once.
+4. They set up their music app with the settings below. The one that matters: Scrobbling / report plays to server.
+5. Check: after they have played a few songs, press Check setup on their card; every line should be ok. Then switch Multi-user on (Settings, People): their songs arrive over the next sync runs, their lists after the 3:30 digest.
+They reach Navidrome the way you set it up: your LAN address, or your own domain if you added one. Ways to reach it.
+Optional, later: more YouTube playlists on their card; and songs they play on YouTube in a browser. They can set that up themselves on their listener page, under You, or you can send the steps with Count their YouTube plays.
+What a new listener gets
+change it per person afterwards
+Daily mixes
+Brain lists
+Discovery
+Recommendations
+Radio
+Nightly digest
+Browser listens
+Song cap 3,000, 10 downloads per sync run, 10 Discovery songs a week.
+Safety checks
+step 1: read-only, run again before anything is written
+Service admin is an admin
+service admin signs in as a Navidrome admin
+OK
+Service admin is not your account
+service admin is a separate account from yours
+OK
+New accounts see no music
+no library is 'default for new users', so the new account sees nothing until its own library is set up
+OK
+Admins
+2 admin account(s) in Navidrome, and each sees everybody's music
+OK
+Public Navidrome link
+no Tailscale Funnel on this PC; listeners use your LAN address or your own domain (docs/EXPOSURE.md)
+Unknown
+Navidrome share links
+off
+OK
+Dashboard limited to your devices
+not needed: Tailscale isn't set up, so only this computer and Navidrome admins (Admin tab) can open it
+Unknown
+Your smart lists keep to your songs
+on
+OK
+Multi-user
+off: you switch it on at the end (Settings, People)
+Unknown
+Check again
+Add someone
+step 2: shows what it will do, then asks
+Their Navidrome account
+Sonomill makes it for you, signed in as the service admin.
+Make it for me
+They already have one
+Display name
+For you, and in their list names.
+Their login
+3 to 32 lowercase letters, digits, dot, dash or underscore. Filled in from the display name; change it if you like.
+Password
+Leave empty for a strong generated one (recommended). If you type one: at least 12 characters, because the login page is public.
+Short id
+Lowercase letters and digits; used in folder names.
+YouTube playlist link
+https://www.youtube.com/playlist?list=... (public or unlisted)
+Playlist name
+Optional: what their playlist is called in their app.
+Create account and add
+Added Lena: Navidrome account, registration and their own library are done. Send them the message below.
+record: {"uid": "u2", "display": "Lena", "role": "user", "enabled": true, "added": "2026-12-26", "sources": [{"platform": "youtube", "id": "main", "role": "main", "cookies": false, "name": "Lena - YouTube"}], "features": {"mixes": true, "brain": true, "discovery": true, "recommend": true, "radio": true, "digest": true, "receiver": true, "brain_radio": false, "dashboard": false}, "budgets": {"playlist_cap": 30, "trial_per_week": 10, "trial_days": 14, "gym_per_run": 0, "downloads_per_run": 10, "max_songs": 3000}, "delivery": "files"}
+wrote users.json (add u2)
+wrote users.secrets.json (link and receiver token for u2)
+receiver token written to /sonomill/digest/users/u2/receiver-token.txt (not shown here)
+library /listeners/u2: creating
+user u2 libraries: [] -> [2]
+granted library 2 only
+Server
+http://127.0.0.1:4533 (needs Tailscale)
+Username
+lena
+Password
+3req-8yu8-qgxa-mzqy
+Shown once and not stored anywhere. If it is lost, press New password on their card.
+Message to send them (privately)
+Hi Lena! Your Sonomill music server is ready.
+Server: http://127.0.0.1:4533 (needs Tailscale)
+Username: lena
+Password: 3req-8yu8-qgxa-mzqy
+Use your Subsonic app (or any Subsonic app). In your Subsonic app:
+1. Add a server: type Navidrome (Subsonic), then the Server, Username and Password above (important)
+2. Scrobbling / report plays to server: On (the name differs per app) (important)
+Turning on scrobbling is what lets it learn your taste: your own mixes, taste lists and new songs to try each week build from what you play and skip.
+Add songs to your YouTube playlist any time and they arrive by themselves.
+Copy message
+Copy password
+Hide
+Go to their card on People (copy the message first).
+Music app settings
+step 4: what they turn on in the app
+Setting	Set to	Why
+Add a server important	Navidrome / Subsonic, with the server link, their login and password (all in the welcome message)	The link is HTTPS with a real certificate: leave any 'allow insecure / self-signed certificates' option off.
+Scrobbling / report plays to server important	On (the name differs per app)	Without it Sonomill learns nothing from what they play.
+The welcome message lists these for them. Any Subsonic app works (AmpSonic, Symfonium, play:Sub, Substreamer, Feishin), and each names its switches differently; the play-reporting one matters in every app.
+!! HTTP 409 POST http://127.0.0.1:4541/sonomill/admin/api/action/listeners/add
+!! console error: Failed to load resource: the server responded with a status of 409 (Conflict)
+DIALOG: Please confirm | Switch multi-user ON? From the next runs, the sync, nightly digest and Monday Discovery also work for every enabled listener. | Cancel | Yes, go ahead
+STEP multi-user on -> Multi-user is now on
+
+######## [15] multi-user on  /sonomill/admin/#/settings/people  h1=People
+Song requests
+who can ask for songs, and how many
+People can request songs
+YouTube Music results
+SoundCloud results
+Whole albums (from MusicBrainz)
+Who can request
+Admins only
+Everyone, admin approves
+Trusted skip approval
+Songs a day per person
+Songs a week per person
+Album or top 10 requests a day
+Storage cap (GB)
+Longest song (minutes)
+Trusted (skip approval)
+Separate with commas.
+Blocked people
+Separate with commas.
+Blocked words
+Separate with commas.
+Advanced
+Save song requests
+Requests waiting for you are on Listeners, Requests.
+What people can do
+for themselves, on the listener page
+Home, Mixes and You on the listener page
+Add their own playlists
+Keep their look on their account
+Connect their Last.fm
+Upload their YouTube history (Google Takeout)
+Connect their MyAnimeList (anime openings and endings)
+Upload their Spotify listening history (Spotify data download)
+Connect their ListenBrainz (loves, listens and weekly playlists)
+Add playlists from a file (Spotify data download or CSV)
+Look back at their month, their year and all time
+Play their year as a story, from a banner on top of Home
+Play a month, half a year and all time as a story too
+Most playlists per person
+Most Discovery songs a week
+The year's story is on Home from
+January
+February
+March
+April
+May
+June
+July
+August
+September
+October
+November
+December
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+Until and including
+January
+February
+March
+April
+May
+June
+July
+August
+September
+October
+November
+December
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+Advanced
+Save what people can do
+New people
+their first sign-in and first days
+Welcome steps at the first sign-in
+Popular on this server
+Starter Mix songs from
+Whole server
+Their own library
+Keep-or-skip songs
+Starter Mix size
+Save new people
+Gentle start for new listeners
+On: for someone's first 3 days, at most 3 of their songs download per 8-minute run (normally 6), so a big first playlist does not crowd the night jobs.
+On
+Off
+Everyone on this server
+each one asks before it changes anything
+Multi-user
+On: the 8-minute sync, the 3:30 digest and Monday Discovery also work for every active listener. Off: only you, exactly as before; their songs stay protected.
+On
+Off
+Keep my music separate
+Your smart lists and Mood mixes include only files under your main playlist folder and Discovery Trial. Other listeners' songs download into library\_store, which your Navidrome library skips (library\.ndignore); each listener plays them from their own library.
+On
+Off
+Hide listeners' song titles from admins
+Off: admin pages such as Library, Talk list every song on the server, whoever's library it is in, and listeners are told that admins can see their titles. On: other listeners' songs show only as a count.
+On
+Off
+One person's playlists, apps, limits, password and admin right are on their card.
+Share links
+music that plays without an account
+Sharing is off in Navidrome, so nobody can make a link that plays without an account. To switch it on, go to Navidrome, Change Navidrome's settings.
+!! HTTP 409 POST http://127.0.0.1:4541/sonomill/admin/api/action/listeners/switch
+!! console error: Failed to load resource: the server responded with a status of 409 (Conflict)
+
+######## [16] people with lena  /sonomill/admin/#/listeners/people  h1=Listeners
+!! no name ['<button type="button" class="btn" data-pa="person">Save name and email</button>']
+Listeners
+multi-user is on
+updated 3 s ago
+On
+multi-user
+loops run for everyone enabled
+1
+other listeners
+1 active
+On
+your music kept separate
+smart-list folder rule
+What holds for everyone
+Song requests, what people can do, and what new people get.
+Settings for people
+What a new listener sees
+Walk through the welcome steps of a first sign-in with sample music. Nothing is saved.
+Preview
+Pause everyone
+Stops every sync, mix, digest and Discovery run for other listeners at once (multi-user off). Your own runs carry on exactly as before. Their songs, lists and accounts stay; they can still log in and play. Turn it back on in Settings, People.
+Pause everyone
+Owner
+owner · state in /sonomill/digest
+You
+all
+songs held
+your folders
+0
+Navidrome plays, last 14 days
+0 all time · last never
+0
+playlists
+brain cap 30
+1/1
+sources linked
+read with your cookies
+Sources, activity and your record
+Sources
+Source	Link	Last accepted read	Songs	
+My playlist youtube · main	set	waiting for the first read	n/a	Change link Stop reading
+Add a YouTube playlist
+Read with your cookies, so private ones work too. Songs you add to it later on YouTube arrive by themselves.
+Its name in your app
+Optional; for example "My songs". Shown as "YouTube - <name>".
+Add playlist
+Activity
+0
+songs added, 7 days
+in your folders
+0
+lists in Navidrome
+mixes, smart and brain lists
+Last Navidrome login
+2026-12-26 05:18
+Last seen
+2026-12-26 05:19
+No sync or digest results for them yet.
+8-minute sync (summaries)
+Daily mixes
+Nightly digest
+Monday Discovery
+Apps and devices
+No app has signed in yet.
+Navidrome account
+Signs in as boss, last seen 24 s ago.
+Name
+What they see on their own pages.
+Email
+Optional. Sonomill sends nothing to it.
+Save name and email
+Admin
+Can change everything here, and sees everybody's music in Navidrome.
+On
+Off
+Your own record keeps everything on and today's budgets. Nothing here changes what runs for you.
+What they get
+Daily mixes
+Their own Daily mix lists, built from their songs only.
+Brain lists
+Taste-based lists from the nightly brain and curator, named by the local model. Needs sound data of your songs. Switch it on in Settings > AI and Worker.
+Discovery
+New songs to try each week, judged by what they play and skip.
+Recommendations
+The nightly recommendation dry run for them. Needs sound data of your songs. Switch it on in Settings > AI and Worker.
+Radio
+Radio draws from their plays. Needs sound data of your songs. Switch it on in Settings > AI and Worker.
+Nightly digest
+Their listening digest, which the brain and curator read.
+Browser listens
+Web Scrobbler sends browser listens to the receiver on port 8766; each listener has a separate token.
+Brain Radio
+Owner only. Needs sound data of your songs. Switch it on in Settings > AI and Worker.
+Dashboard
+Owner only.
+Budgets
+Discovery songs a week
+Trial songs Discovery gives them each Monday.
+Trial length (days)
+How long a Discovery song stays on trial.
+Playlist cap
+Most brain playlists they can own.
+Gym songs per run
+Owner's Gym source only.
+Lena (u2)
+listener · state in /sonomill/digest/users/u2
+0
+songs on disk
+cap 3,000
+0
+Navidrome plays, last 14 days
+0 all time · last never
+0
+playlists
+given to them
+1/1
+sources linked
+no cookies
+Playlists, activity, settings and actions
+YouTube playlists
+Playlist	Link	Last accepted read	Songs	
+Lena - YouTube youtube · main	set	waiting for the first read	n/a	Change link Stop reading
+Add a YouTube playlist
+Public or unlisted, with at least one song. Songs they add to it later on YouTube arrive by themselves.
+Its name in their app
+Optional; for example "My songs".
+Add playlist
+Activity
+0
+songs added, 7 days
+from their sources
+0
+lists in Navidrome
+mixes and brain lists
+Last Navidrome login
+never
+Last seen
+never
+No sync or digest results for them yet.
+8-minute sync (their lines)
+Their Daily mixes
+Nightly digest (their lines)
+Their Monday Discovery
+Apps and devices
+No app has signed in yet.
+Navidrome account
+Signs in as lena, never signed in.
+Name
+What they see on their own pages.
+Email
+Optional. Sonomill sends nothing to it.
+Save name and email
+Admin
+Can change everything here, and sees everybody's music in Navidrome.
+On
+Off
+Active
+Paused listeners keep their songs (protected from prune) but nothing runs for them.
+On
+Off
+Display name
+Shown only on this dashboard and in their list names.
+What they get
+Daily mixes
+Their own Daily mix lists, built from their songs only.
+Brain lists
+Taste-based lists from the nightly brain and curator, named by the local model. Needs sound data of your songs. Switch it on in Settings > AI and Worker.
+Discovery
+New songs to try each week, judged by what they play and skip.
+Recommendations
+The nightly recommendation dry run for them. Needs sound data of your songs. Switch it on in Settings > AI and Worker.
+Radio
+Radio draws from their plays. Needs sound data of your songs. Switch it on in Settings > AI and Worker.
+Nightly digest
+Their listening digest, which the brain and curator read.
+Browser listens
+Web Scrobbler sends browser listens to the receiver on port 8766; each listener has a separate token.
+Brain Radio
+Owner only. Needs sound data of your songs. Switch it on in Settings > AI and Worker.
+Dashboard
+Owner only.
+Budgets
+Song cap
+Most songs they can hold; new downloads stop above it (health warns at 80%).
+Downloads per sync run
+New songs fetched per 8-minute sync run that serves them.
+Discovery songs a week
+Trial songs Discovery gives them each Monday.
+Trial length (days)
+How long a Discovery song stays on trial.
+Playlist cap
+Most brain playlists they can own.
+Save changes
+Check setup
+Check and read playlist
+Set up their library
+Preview playlist read
+Setup message
+New password
+Count their YouTube plays
+Delete token file
+Remove listener
+Other Navidrome accounts
+they can sign in, but Sonomill makes nothing for them
+Sonomill (jobs) Admin Used by Sonomill 0 apps
+To make mixes and playlists for one of them, add them and pick "They already have one".
+jobs {'nowplaying-poll': ('running', None), 'backup': ('idle', 0), 'models': ('idle', 0)}
+jobs {'nowplaying-poll': ('running', None), 'backup': ('idle', 0), 'models': ('idle', 0)}
+jobs {'nowplaying-poll': ('running', None), 'backup': ('idle', 0), 'models': ('idle', 0)}
+jobs {'nowplaying-poll': ('running', None), 'backup': ('idle', 0), 'models': ('idle', 0)}

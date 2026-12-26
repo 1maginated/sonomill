@@ -1,0 +1,329 @@
+dashboard-1  | yt-dlp 2026.12.12
+dashboard-1  | Sonomill listener page on http://0.0.0.0:4541/
+dashboard-1  | wrote users.json (owner linked to boss (dashboard))
+dashboard-1  | wrote users.secrets.json (source main for u1 (dashboard))
+dashboard-1  | wrote users.json (first playlist for u1 (dashboard))
+dashboard-1  | wrote users.json (multiuser on (dashboard))
+receiver-1   | yt-dlp 2026.12.12
+scheduler-1  | yt-dlp 2026.12.12
+receiver-1   | listen_receiver: listening on 0.0.0.0:8766, data /sonomill/digest/youtube-listens.jsonl, token in /sonomill/listen-receiver.token (not shown)
+scheduler-1  | scheduler: 14 jobs loaded (backup, cover-ai, dashboard, discovery-weekly, health-alerts, library-sync, listen-receiver, listener-page, models, morning-check, nightly-digest, nowplaying-poll, sound-data, tempo-tiers)
+scheduler-1  | scheduler: starting backup now (asked for from the dashboard)
+navidrome    |  _   _             _     _
+navidrome    | | \ | |           (_)   | |
+navidrome    | |  \| | __ ___   ___  __| |_ __ ___  _ __ ___   ___
+navidrome    | | . ` |/ _` \ \ / / |/ _` | '__/ _ \| '_ ` _ \ / _ \
+navidrome    | | |\  | (_| |\ V /| | (_| | | | (_) | | | | | |  __/
+navidrome    | \_| \_/\__,_| \_/ |_|\__,_|_|  \___/|_| |_| |_|\___|
+navidrome    |                           Version: 0.65.0 (b2debbb3)
+navidrome    | 
+navidrome    | time="2026-12-26T05:18:02Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+navidrome    | time="2026-12-26T05:18:02Z" level=info msg="Creating DB Schema"
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Starting signaler"
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Starting scheduler"
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Starting Insight Collector"
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Scheduling DB analysis check" schedule="@every 30m"
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Scheduling periodic scan" schedule="@every 2m"
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Starting plugin manager"
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Starting plugin manager" folder=/data/plugins
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Creating Image cache" maxSize="100 MB" path=/data/cache/images
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Finished initializing cache" cache=Image elapsedTime="251.94µs" maxSize=100MB
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Starting artwork worker"
+navidrome    | time="2026-12-26T05:18:04Z" level=warning msg="Transcoding cache disabled"
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Finished initializing cache" cache=Transcoding elapsedTime="81.833µs" maxSize=0
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Running initial setup"
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Setting Session Timeout" value=48h
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Creating new JWT secret" key=JWTSecret
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Creating new JWT secret" key=JWTPublicSecret
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Scheduling periodic backup" schedule="0 6 * * *"
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Login rate limit set" requestLimit=5 windowLength=20s
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Found ffmpeg" path=/usr/bin/ffmpeg
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Mounting Native API routes" path=/api
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Mounting Subsonic API routes" path=/rest
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Mounting Public Endpoints routes" path=/share
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Mounting LastFM Auth routes" path=/api/lastfm
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Mounting ListenBrainz Auth routes" path=/api/listenbrainz
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Mounting Background images routes" path=/backgrounds
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Mounting WebUI routes" path=/app
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Creating backgrounds cache" maxSize="100 MB" path=/data/cache/backgrounds
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Finished initializing cache" cache=backgrounds elapsedTime=1.7ms maxSize=100MB
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Started watcher for library" libraryID=1 name="Music Library" path=/music
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="Watcher started for library" absoluteLibPath=/music libraryID=1 name="Music Library" path=/music
+navidrome    | time="2026-12-26T05:18:04Z" level=info msg="----> Navidrome server is ready!" address="0.0.0.0:4533" startupTime=1.37s tlsEnabled=false
+navidrome    | time="2026-12-26T05:18:06Z" level=warning msg="Full scan required after migration"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Starting scan" fullScan=true numLibraries=1
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=5.1ms imageCount=0 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Ada & The Tides"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=8.7ms imageCount=0 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Lune Kask"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=20.5ms imageCount=0 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Juno Fell"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=2.3ms imageCount=0 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="MIRA 9"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=1 elapsed=326.4ms imageCount=0 library="Music Library" plsCount=0 tracksImported=1 tracksMissing=0 ​folder="MIRA 9/First Album"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=1 elapsed=332.1ms imageCount=0 library="Music Library" plsCount=0 tracksImported=1 tracksMissing=0 ​folder="Lune Kask/First Album"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=1 elapsed=332.4ms imageCount=0 library="Music Library" plsCount=0 tracksImported=1 tracksMissing=0 ​folder="Juno Fell/First Album"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=1 elapsed=331.5ms imageCount=0 library="Music Library" plsCount=0 tracksImported=1 tracksMissing=0 ​folder="Ada & The Tides/First Album"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=1 elapsed=311.9ms imageCount=0 library="Music Library" plsCount=0 tracksImported=1 tracksMissing=0 ​folder="Old Copper Road/First Album"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=20.2ms imageCount=0 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Old Copper Road"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=1 elapsed=27ms imageCount=0 library="Music Library" plsCount=0 tracksImported=1 tracksMissing=0 ​folder="Paper Harbor/First Album"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=2.5ms imageCount=0 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Paper Harbor"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=1 elapsed=12.2ms imageCount=0 library="Music Library" plsCount=0 tracksImported=1 tracksMissing=0 ​folder="The Very Long Name Orchestra of Northern Something/First Album"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=308.9ms imageCount=0 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="The Very Long Name Orchestra of Northern Something"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=1 elapsed=312.8ms imageCount=0 library="Music Library" plsCount=0 tracksImported=1 tracksMissing=0 ​folder="Ночной Поезд/First Album"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=11ms imageCount=0 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder="Ночной Поезд"
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Completed processing folder" audioCount=40 elapsed=109.2ms imageCount=0 library="Music Library" plsCount=0 tracksImported=40 tracksMissing=0 ​folder=.
+navidrome    | time="2026-12-26T05:18:06Z" level=warning msg="Playlists will not be imported, as there are no admin users yet. They will be imported automatically once an admin user is created."
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Finished refreshing albums" refreshed=2 skipped=12
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scanner: Finished scanning all libraries" duration=487.7ms
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="DB analysis complete" elapsed=158ms
+navidrome    | time="2026-12-26T05:18:06Z" level=info msg="Scan completed"
+navidrome    | time="2026-12-26T05:18:09Z" level=warning msg="Artist not found in deezer" artist="Lune Kask"
+navidrome    | time="2026-12-26T05:18:09Z" level=warning msg="Artist not found in deezer" artist="MIRA 9"
+navidrome    | time="2026-12-26T05:18:10Z" level=warning msg="Artist not found in deezer" artist="Ada & The Tides"
+navidrome    | time="2026-12-26T05:18:10Z" level=warning msg="Artist not found in deezer" artist="Old Copper Road"
+navidrome    | time="2026-12-26T05:18:11Z" level=warning msg="Artist not found in deezer" artist="The Very Long Name Orchestra of Northern Something"
+navidrome    | time="2026-12-26T05:18:21Z" level=warning msg="Creating initial user" requestId=207a7ebada45/nGT4wz6jf4-000004 user=boss
+navidrome    | time="2026-12-26T05:18:38Z" level=warning msg="Unsuccessful login" request="map[Accept-Encoding:[identity] Connection:[close] Content-Length:[50] Content-Type:[application/json] User-Agent:[Python-urllib/3.13]]" requestId=207a7ebada45/nGT4wz6jf4-000007 username=boss
+navidrome    | time="2026-12-26T05:18:38Z" level=warning msg="HTTP: POST http://navidrome:4533/auth/login" elapsedTime="796.679µs" httpStatus=401 remoteAddr="172.18.0.3:48512" requestId=207a7ebada45/nGT4wz6jf4-000007 responseSize=40
+navidrome    | time="2026-12-26T05:18:55Z" level=info msg="Registering new player" client=brain id=0CttjsAE7EPr1xRPx25irL requestId=207a7ebada45/nGT4wz6jf4-000013 type=Python-urllib username=boss
+navidrome    | time="2026-12-26T05:19:10Z" level=warning msg="HTTP: GET http://navidrome:4533/api/share?_end=1000" elapsedTime="12.083µs" httpStatus=404 remoteAddr="172.18.0.3:44986" requestId=207a7ebada45/nGT4wz6jf4-000025 responseSize=19
+navidrome    | time="2026-12-26T05:19:40Z" level=info msg="Registering new player" client=brain id=6u6rRbaUKJsJiSvqeilFGp requestId=207a7ebada45/nGT4wz6jf4-000048 type=Python-urllib username=sonomill-service
+navidrome    | time="2026-12-26T05:19:41Z" level=warning msg="HTTP: GET http://navidrome:4533/api/share?_end=1000" elapsedTime="18.254µs" httpStatus=404 remoteAddr="172.18.0.3:56892" requestId=207a7ebada45/nGT4wz6jf4-000050 responseSize=19
+navidrome    | time="2026-12-26T05:20:04Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+navidrome    | time="2026-12-26T05:20:04Z" level=info msg="Scanner: Starting scan" fullScan=false numLibraries=1
+navidrome    | time="2026-12-26T05:20:04Z" level=info msg="Scanner: Finished scanning all libraries" duration=7.7ms
+navidrome    | time="2026-12-26T05:20:09Z" level=info msg="Started watcher for library" libraryID=2 name=u2 path=/listeners/u2 requestId=207a7ebada45/nGT4wz6jf4-000086 username=sonomill-service
+navidrome    | time="2026-12-26T05:20:09Z" level=info msg="Watcher started for library" absoluteLibPath=/listeners/u2 libraryID=2 name=u2 path=/listeners/u2
+navidrome    | time="2026-12-26T05:20:09Z" level=info msg="Triggering scan for new library" libraryID=2 name=u2 path=/listeners/u2 requestId=207a7ebada45/nGT4wz6jf4-000086 username=sonomill-service
+navidrome    | time="2026-12-26T05:20:09Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+navidrome    | time="2026-12-26T05:20:09Z" level=info msg="Scanner: Starting scan" fullScan=false numLibraries=2
+navidrome    | time="2026-12-26T05:20:09Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=2.1ms imageCount=0 library=u2 plsCount=0 tracksImported=0 tracksMissing=0 ​folder=.
+navidrome    | time="2026-12-26T05:20:09Z" level=info msg="Scanner: Finished scanning all libraries" duration=22.4ms
+navidrome    | time="2026-12-26T05:20:09Z" level=info msg="Scan completed for new library" elapsed=56.3ms libraryID=2 name=u2 requestId=207a7ebada45/nGT4wz6jf4-000086 username=sonomill-service warnings=0
+navidrome    | time="2026-12-26T05:20:12Z" level=warning msg="HTTP: GET http://navidrome:4533/api/share?_end=1000" elapsedTime="12.603µs" httpStatus=404 remoteAddr="172.18.0.3:43662" requestId=207a7ebada45/nGT4wz6jf4-000095 responseSize=19
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg="Registering new player" client=AmpSonic id=6SLzjAJGLV2UmErzPBu2Cy requestId=207a7ebada45/nGT4wz6jf4-000116 type=Python-urllib username=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000117 timestamp="2026-12-19 21:15:30.93 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000118 timestamp="2026-12-23 17:50:08.177 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000119 timestamp="2026-12-11 12:51:00.793 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000120 timestamp="2026-12-13 09:58:16.514 +0000 UTC" title="Halogen (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000121 timestamp="2026-12-17 15:15:35.401 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000122 timestamp="2026-12-21 19:05:55.758 +0000 UTC" title="Somewhere Else (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Ada & The Tides" requestId=207a7ebada45/nGT4wz6jf4-000123 timestamp="2026-12-22 19:00:54.687 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000124 timestamp="2026-12-11 09:11:39.532 +0000 UTC" title="Halogen (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000125 timestamp="2026-12-13 09:58:22.753 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Paper Harbor" requestId=207a7ebada45/nGT4wz6jf4-000126 timestamp="2026-12-23 03:03:56.446 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000127 timestamp="2026-12-14 12:17:50.599 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000128 timestamp="2026-12-12 13:09:35.954 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000129 timestamp="2026-12-16 12:41:52.2 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000130 timestamp="2026-12-15 11:24:41.751 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000131 timestamp="2026-12-18 15:29:13.949 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000132 timestamp="2026-12-24 19:02:09.648 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000133 timestamp="2026-12-17 11:03:05.871 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000134 timestamp="2026-12-21 10:03:02.134 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000135 timestamp="2026-12-12 02:32:06.492 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000136 timestamp="2026-12-12 15:41:45.697 +0000 UTC" title="Somewhere Else (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000137 timestamp="2026-12-16 15:21:45.243 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000138 timestamp="2026-12-19 07:49:27.977 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000139 timestamp="2026-12-13 05:18:34.223 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000140 timestamp="2026-12-25 12:44:28.985 +0000 UTC" title="Somewhere Else (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000141 timestamp="2026-12-21 17:39:30.973 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000142 timestamp="2026-12-17 16:03:00.675 +0000 UTC" title="Halogen (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000143 timestamp="2026-12-10 06:23:23.529 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000144 timestamp="2026-12-23 02:14:41.046 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000145 timestamp="2026-12-16 02:24:05.774 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Paper Harbor" requestId=207a7ebada45/nGT4wz6jf4-000146 timestamp="2026-12-21 19:14:38.041 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000147 timestamp="2026-12-21 02:12:29.153 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000148 timestamp="2026-12-17 06:52:11.378 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000149 timestamp="2026-12-25 05:41:11.846 +0000 UTC" title="Halogen (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000150 timestamp="2026-12-22 13:27:32.73 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000151 timestamp="2026-12-22 10:10:36.349 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Paper Harbor" requestId=207a7ebada45/nGT4wz6jf4-000152 timestamp="2026-12-20 22:12:54.83 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000153 timestamp="2026-12-25 12:54:19.659 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000154 timestamp="2026-12-15 01:35:05.548 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000155 timestamp="2026-12-14 11:09:06.558 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Paper Harbor" requestId=207a7ebada45/nGT4wz6jf4-000156 timestamp="2026-12-10 20:45:20.886 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000157 timestamp="2026-12-10 18:23:54.104 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000158 timestamp="2026-12-13 19:39:10.849 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000159 timestamp="2026-12-16 07:04:08.169 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:41Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000160 timestamp="2026-12-13 03:15:38.453 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000161 timestamp="2026-12-19 02:47:39.613 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000162 timestamp="2026-12-24 00:57:10.47 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000163 timestamp="2026-12-20 22:07:22.731 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ada & The Tides" requestId=207a7ebada45/nGT4wz6jf4-000164 timestamp="2026-12-26 01:44:12.169 +0000 UTC" title="Glass Rivers (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000165 timestamp="2026-12-13 16:23:11.824 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000166 timestamp="2026-12-20 10:03:31.818 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000167 timestamp="2026-12-10 12:21:12.511 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000168 timestamp="2026-12-19 10:32:49.882 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000169 timestamp="2026-12-25 08:07:15.732 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Paper Harbor" requestId=207a7ebada45/nGT4wz6jf4-000170 timestamp="2026-12-23 12:34:32.061 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000171 timestamp="2026-12-25 13:38:32.237 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000172 timestamp="2026-12-18 08:55:42.933 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000173 timestamp="2026-12-24 06:23:31.293 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000174 timestamp="2026-12-17 18:06:58.275 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000175 timestamp="2026-12-10 10:05:04.276 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000176 timestamp="2026-12-18 13:53:03.707 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000177 timestamp="2026-12-25 15:11:13.883 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000178 timestamp="2026-12-19 11:35:45.987 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000179 timestamp="2026-12-12 22:13:22.307 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000180 timestamp="2026-12-18 05:53:25.24 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000181 timestamp="2026-12-22 08:16:03.119 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000182 timestamp="2026-12-22 21:26:52.107 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ada & The Tides" requestId=207a7ebada45/nGT4wz6jf4-000183 timestamp="2026-12-23 22:55:53.321 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000184 timestamp="2026-12-25 09:39:21.047 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000185 timestamp="2026-12-10 08:57:56.89 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000186 timestamp="2026-12-19 18:36:27.085 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000187 timestamp="2026-12-13 13:39:20.129 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000188 timestamp="2026-12-14 07:22:12.227 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000189 timestamp="2026-12-22 20:21:04.247 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000190 timestamp="2026-12-12 05:48:12.116 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000191 timestamp="2026-12-20 20:05:40.403 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000192 timestamp="2026-12-15 17:05:30.843 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000193 timestamp="2026-12-13 04:27:06.145 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000194 timestamp="2026-12-17 18:35:01.615 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000195 timestamp="2026-12-21 22:19:05.244 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000196 timestamp="2026-12-11 10:59:23.176 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000197 timestamp="2026-12-10 16:26:49.41 +0000 UTC" title="Halogen (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000198 timestamp="2026-12-10 20:01:25.719 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000199 timestamp="2026-12-11 20:08:26.101 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000200 timestamp="2026-12-24 04:20:02.279 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000201 timestamp="2026-12-25 06:07:09.991 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000202 timestamp="2026-12-23 13:06:53.86 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000203 timestamp="2026-12-14 06:41:27.769 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000204 timestamp="2026-12-11 09:11:32.184 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000205 timestamp="2026-12-11 11:09:28.625 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000206 timestamp="2026-12-26 00:18:38.197 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Paper Harbor" requestId=207a7ebada45/nGT4wz6jf4-000207 timestamp="2026-12-13 06:21:14.318 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Paper Harbor" requestId=207a7ebada45/nGT4wz6jf4-000208 timestamp="2026-12-13 16:41:04.488 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000209 timestamp="2026-12-12 03:55:16.641 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000210 timestamp="2026-12-22 23:54:13.999 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000211 timestamp="2026-12-11 22:54:46.607 +0000 UTC" title="Halogen (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000212 timestamp="2026-12-13 20:17:33.342 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000213 timestamp="2026-12-25 19:12:35.527 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ada & The Tides" requestId=207a7ebada45/nGT4wz6jf4-000214 timestamp="2026-12-25 16:13:07.058 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000215 timestamp="2026-12-12 09:17:33.159 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000216 timestamp="2026-12-16 11:49:29.639 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000217 timestamp="2026-12-13 22:35:39.961 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000218 timestamp="2026-12-17 20:31:05.594 +0000 UTC" title="Somewhere Else (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000219 timestamp="2026-12-12 23:33:40.86 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000220 timestamp="2026-12-24 20:39:02.912 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000221 timestamp="2026-12-13 14:59:17.389 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000222 timestamp="2026-12-21 05:51:21.302 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000223 timestamp="2026-12-10 18:17:38.297 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000224 timestamp="2026-12-24 16:49:08.412 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000225 timestamp="2026-12-12 01:22:23.832 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000226 timestamp="2026-12-18 00:33:16.89 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000227 timestamp="2026-12-13 19:08:09.029 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000228 timestamp="2026-12-25 03:38:54.579 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000229 timestamp="2026-12-21 09:15:34.767 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000230 timestamp="2026-12-12 20:09:04.458 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Paper Harbor" requestId=207a7ebada45/nGT4wz6jf4-000231 timestamp="2026-12-23 13:04:19.924 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000232 timestamp="2026-12-12 05:37:07.286 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000233 timestamp="2026-12-18 07:33:03.416 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000234 timestamp="2026-12-20 19:19:42.066 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000235 timestamp="2026-12-14 20:30:30.459 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000236 timestamp="2026-12-26 03:12:32.764 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000237 timestamp="2026-12-18 10:31:34.994 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000238 timestamp="2026-12-14 18:33:34.847 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="The Very Long Name Orchestra of Northern Something" requestId=207a7ebada45/nGT4wz6jf4-000239 timestamp="2026-12-22 07:05:43.959 +0000 UTC" title="Halogen (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000240 timestamp="2026-12-12 15:52:40.937 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000241 timestamp="2026-12-10 10:47:45.347 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000242 timestamp="2026-12-16 04:41:30.993 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000243 timestamp="2026-12-21 05:02:53.844 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000244 timestamp="2026-12-11 14:50:00.218 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ada & The Tides" requestId=207a7ebada45/nGT4wz6jf4-000245 timestamp="2026-12-21 07:58:30.725 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000246 timestamp="2026-12-12 08:12:53.781 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Paper Harbor" requestId=207a7ebada45/nGT4wz6jf4-000247 timestamp="2026-12-19 03:35:30.504 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000248 timestamp="2026-12-23 23:19:43 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000249 timestamp="2026-12-15 15:06:13.224 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000250 timestamp="2026-12-24 02:10:30.482 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000251 timestamp="2026-12-13 06:40:49.472 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000252 timestamp="2026-12-23 09:07:12.623 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000253 timestamp="2026-12-17 00:10:03.665 +0000 UTC" title="Bright Machine" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000254 timestamp="2026-12-20 14:46:32.403 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Paper Harbor" requestId=207a7ebada45/nGT4wz6jf4-000255 timestamp="2026-12-19 18:46:00.255 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Old Copper Road" requestId=207a7ebada45/nGT4wz6jf4-000256 timestamp="2026-12-11 05:50:55.445 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000257 timestamp="2026-12-20 23:54:09.756 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000258 timestamp="2026-12-21 09:55:19.855 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ada & The Tides" requestId=207a7ebada45/nGT4wz6jf4-000259 timestamp="2026-12-11 00:46:42.112 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000260 timestamp="2026-12-12 22:42:42.338 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000261 timestamp="2026-12-10 23:15:55.09 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ada & The Tides" requestId=207a7ebada45/nGT4wz6jf4-000262 timestamp="2026-12-23 16:29:38.799 +0000 UTC" title="Glass Rivers (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000263 timestamp="2026-12-17 00:58:51.584 +0000 UTC" title="Low Tide" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000264 timestamp="2026-12-11 05:11:12.858 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000265 timestamp="2026-12-24 08:29:03.86 +0000 UTC" title=Halogen user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Paper Harbor" requestId=207a7ebada45/nGT4wz6jf4-000266 timestamp="2026-12-15 19:08:50.732 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000267 timestamp="2026-12-16 08:05:02.547 +0000 UTC" title="Somewhere Else (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000268 timestamp="2026-12-12 22:08:24.044 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Lune Kask" requestId=207a7ebada45/nGT4wz6jf4-000269 timestamp="2026-12-19 17:23:53.43 +0000 UTC" title="Somewhere Else (Slowed)" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ada & The Tides" requestId=207a7ebada45/nGT4wz6jf4-000270 timestamp="2026-12-16 15:18:57.07 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000271 timestamp="2026-12-21 06:25:44.957 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="MIRA 9" requestId=207a7ebada45/nGT4wz6jf4-000272 timestamp="2026-12-22 12:53:00.285 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000273 timestamp="2026-12-10 06:42:30.514 +0000 UTC" title="Night Bus" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000274 timestamp="2026-12-11 20:07:19.645 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Ночной Поезд" requestId=207a7ebada45/nGT4wz6jf4-000275 timestamp="2026-12-13 03:25:41.878 +0000 UTC" title="Somewhere Else" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=info msg=Scrobbled artist="Juno Fell" requestId=207a7ebada45/nGT4wz6jf4-000276 timestamp="2026-12-21 16:22:36.438 +0000 UTC" title="Glass Rivers" user=boss
+navidrome    | time="2026-12-26T05:20:42Z" level=warning msg="HTTP: GET http://navidrome:4533/api/share?_end=1000" elapsedTime="8.616µs" httpStatus=404 remoteAddr="172.18.0.3:44828" requestId=207a7ebada45/nGT4wz6jf4-000280 responseSize=19
+navidrome    | time="2026-12-26T05:21:13Z" level=warning msg="HTTP: GET http://navidrome:4533/api/share?_end=1000" elapsedTime="8.866µs" httpStatus=404 remoteAddr="172.18.0.3:60496" requestId=207a7ebada45/nGT4wz6jf4-000302 responseSize=19
+navidrome    | time="2026-12-26T05:21:44Z" level=warning msg="HTTP: GET http://navidrome:4533/api/share?_end=1000" elapsedTime="8.766µs" httpStatus=404 remoteAddr="172.18.0.3:44054" requestId=207a7ebada45/nGT4wz6jf4-000324 responseSize=19
+navidrome    | time="2026-12-26T05:22:04Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+navidrome    | time="2026-12-26T05:22:04Z" level=info msg="Scanner: Starting scan" fullScan=false numLibraries=2
+navidrome    | time="2026-12-26T05:22:04Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=2.2ms imageCount=0 library=u2 plsCount=0 tracksImported=0 tracksMissing=0 ​folder=.
+navidrome    | time="2026-12-26T05:22:04Z" level=info msg="Scanner: Finished scanning all libraries" duration=17.7ms
+navidrome    | time="2026-12-26T05:22:14Z" level=warning msg="HTTP: GET http://navidrome:4533/api/share?_end=1000" elapsedTime="8.285µs" httpStatus=404 remoteAddr="172.18.0.3:42812" requestId=207a7ebada45/nGT4wz6jf4-000349 responseSize=19
+navidrome    | time="2026-12-26T05:24:04Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+navidrome    | time="2026-12-26T05:24:04Z" level=info msg="Scanner: Starting scan" fullScan=false numLibraries=2
+navidrome    | time="2026-12-26T05:24:04Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=2.4ms imageCount=0 library=u2 plsCount=0 tracksImported=0 tracksMissing=0 ​folder=.
+navidrome    | time="2026-12-26T05:24:04Z" level=info msg="Scanner: Finished scanning all libraries" duration=18ms
+navidrome    | time="2026-12-26T05:25:10Z" level=info msg="Watcher: Triggering scan for changed folders" numTargets=1
+navidrome    | time="2026-12-26T05:25:10Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+navidrome    | time="2026-12-26T05:25:10Z" level=info msg="Scanning specific folders" numTargets=1
+navidrome    | time="2026-12-26T05:25:10Z" level=info msg="Scanner: Starting selective scan" fullScan=false numLibraries=1 numTargets=1
+navidrome    | time="2026-12-26T05:25:10Z" level=info msg="Scanner: Finished scanning selected folders" duration=5.4ms numTargets=1
+navidrome    | time="2026-12-26T05:25:10Z" level=info msg="Watcher: Scan completed"
+navidrome    | time="2026-12-26T05:25:20Z" level=info msg="Watcher: Triggering scan for changed folders" numTargets=1
+navidrome    | time="2026-12-26T05:25:20Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+navidrome    | time="2026-12-26T05:25:20Z" level=info msg="Scanning specific folders" numTargets=1
+navidrome    | time="2026-12-26T05:25:20Z" level=info msg="Scanner: Starting selective scan" fullScan=false numLibraries=1 numTargets=1
+navidrome    | time="2026-12-26T05:25:20Z" level=info msg="Scanner: Finished scanning selected folders" duration=6.2ms numTargets=1
+navidrome    | time="2026-12-26T05:25:20Z" level=info msg="Watcher: Scan completed"
+navidrome    | time="2026-12-26T05:26:04Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+navidrome    | time="2026-12-26T05:26:04Z" level=info msg="Scanner: Starting scan" fullScan=false numLibraries=2
+navidrome    | time="2026-12-26T05:26:04Z" level=info msg="Scanner: Completed processing folder" audioCount=40 elapsed=5.4ms imageCount=0 library="Music Library" plsCount=0 tracksImported=0 tracksMissing=0 ​folder=.
+navidrome    | time="2026-12-26T05:26:04Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=5.3ms imageCount=0 library=u2 plsCount=0 tracksImported=0 tracksMissing=0 ​folder=.
+navidrome    | time="2026-12-26T05:26:04Z" level=info msg="Scanner: Finished scanning all libraries" duration=19.4ms
+navidrome    | time="2026-12-26T05:26:13Z" level=info msg="Watcher: Triggering scan for changed folders" numTargets=1
+navidrome    | time="2026-12-26T05:26:13Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+navidrome    | time="2026-12-26T05:26:13Z" level=info msg="Scanning specific folders" numTargets=1
+navidrome    | time="2026-12-26T05:26:13Z" level=info msg="Scanner: Starting selective scan" fullScan=false numLibraries=1 numTargets=1
+navidrome    | time="2026-12-26T05:26:13Z" level=info msg="Scanner: Completed processing folder" audioCount=40 elapsed=3.5ms imageCount=0 library="Music Library" plsCount=4 tracksImported=0 tracksMissing=0 ​folder=.
+navidrome    | time="2026-12-26T05:26:13Z" level=info msg="Adding synced playlist" owner=boss path="/music/Daily - Wild Card.m3u8" playlist="Daily - Wild Card"
+navidrome    | time="2026-12-26T05:26:13Z" level=info msg="Adding synced playlist" owner=boss path="/music/Mood - Focus.nsp" playlist=Focus
+navidrome    | time="2026-12-26T05:26:13Z" level=info msg="Adding synced playlist" owner=boss path="/music/Mood - Hype Mode.nsp" playlist="Hype Mode"
+navidrome    | time="2026-12-26T05:26:13Z" level=info msg="Adding synced playlist" owner=boss path="/music/Mood - Wind Down.nsp" playlist="Wind Down"
+navidrome    | time="2026-12-26T05:26:13Z" level=info msg="Scanner: Finished refreshing playlists" refreshed=4
+navidrome    | time="2026-12-26T05:26:13Z" level=info msg="Scanner: Finished scanning selected folders" duration=24.9ms numTargets=1
+navidrome    | time="2026-12-26T05:26:13Z" level=info msg="Watcher: Scan completed"
+navidrome    | time="2026-12-26T05:26:17Z" level=warning msg="Unsuccessful login" request="map[Accept-Encoding:[identity] Connection:[close] Content-Length:[40] Content-Type:[application/json] User-Agent:[Python-urllib/3.13]]" requestId=207a7ebada45/nGT4wz6jf4-000413 username=lena
+navidrome    | time="2026-12-26T05:26:17Z" level=warning msg="HTTP: POST http://navidrome:4533/auth/login" elapsedTime=1.2ms httpStatus=401 remoteAddr="172.18.0.3:58452" requestId=207a7ebada45/nGT4wz6jf4-000413 responseSize=40
+navidrome    | time="2026-12-26T05:27:12Z" level=info msg="Registering new player" client=sonomill-web id=1HZZBoKMx2fJNLqLS9hZ3j requestId=207a7ebada45/nGT4wz6jf4-000427 type=Python-urllib username=lena
+navidrome    | time="2026-12-26T05:28:04Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+navidrome    | time="2026-12-26T05:28:04Z" level=info msg="Scanner: Starting scan" fullScan=false numLibraries=2
+navidrome    | time="2026-12-26T05:28:04Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=1.7ms imageCount=0 library=u2 plsCount=0 tracksImported=0 tracksMissing=0 ​folder=.
+navidrome    | time="2026-12-26T05:28:04Z" level=info msg="Scanner: Finished scanning all libraries" duration=22.8ms
+navidrome    | time="2026-12-26T05:28:59Z" level=warning msg="Unsuccessful login" request="map[Accept-Encoding:[identity] Connection:[close] Content-Length:[40] Content-Type:[application/json] User-Agent:[Python-urllib/3.13]]" requestId=207a7ebada45/nGT4wz6jf4-000455 username=lena
+navidrome    | time="2026-12-26T05:28:59Z" level=warning msg="HTTP: POST http://navidrome:4533/auth/login" elapsedTime=1.2ms httpStatus=401 remoteAddr="172.18.0.3:35026" requestId=207a7ebada45/nGT4wz6jf4-000455 responseSize=40
+navidrome    | time="2026-12-26T05:30:04Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+navidrome    | time="2026-12-26T05:30:04Z" level=info msg="Scanner: Starting scan" fullScan=false numLibraries=2
+navidrome    | time="2026-12-26T05:30:04Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=1.6ms imageCount=0 library=u2 plsCount=0 tracksImported=0 tracksMissing=0 ​folder=.
+navidrome    | time="2026-12-26T05:30:04Z" level=info msg="Scanner: Finished scanning all libraries" duration=22.4ms
+navidrome    | time="2026-12-26T05:31:19Z" level=warning msg="Unsuccessful login" request="map[Accept-Encoding:[identity] Connection:[close] Content-Length:[40] Content-Type:[application/json] User-Agent:[Python-urllib/3.13]]" requestId=207a7ebada45/nGT4wz6jf4-000493 username=boss
+navidrome    | time="2026-12-26T05:31:19Z" level=warning msg="HTTP: POST http://navidrome:4533/auth/login" elapsedTime="721.767µs" httpStatus=401 remoteAddr="172.18.0.3:56940" requestId=207a7ebada45/nGT4wz6jf4-000493 responseSize=40
+navidrome    | time="2026-12-26T05:31:35Z" level=info msg="Registering new player" client=sonomill-web id=7ajgDXOhqSRKZTl2VVtBdN requestId=207a7ebada45/nGT4wz6jf4-000497 type=Python-urllib username=boss
+navidrome    | time="2026-12-26T05:32:04Z" level=info msg="No configuration file found. Loaded configuration only from environment variables"
+navidrome    | time="2026-12-26T05:32:04Z" level=info msg="Scanner: Starting scan" fullScan=false numLibraries=2
+navidrome    | time="2026-12-26T05:32:04Z" level=info msg="Scanner: Completed processing folder" audioCount=0 elapsed=1.7ms imageCount=0 library=u2 plsCount=0 tracksImported=0 tracksMissing=0 ​folder=.
+navidrome    | time="2026-12-26T05:32:04Z" level=info msg="Scanner: Finished scanning all libraries" duration=22.6ms
+navidrome    | time="2026-12-26T05:32:30Z" level=warning msg="HTTP: GET http://navidrome:4533/api/share?_end=1000" elapsedTime="6.813µs" httpStatus=404 remoteAddr="172.18.0.3:34972" requestId=207a7ebada45/nGT4wz6jf4-000534 responseSize=19
+NAME                   IMAGE                     COMMAND                  SERVICE     CREATED          STATUS                    PORTS
+navidrome              deluan/navidrome:0.65.0   "/app/navidrome"         navidrome   15 minutes ago   Up 15 minutes (healthy)   127.0.0.1:4533->4533/tcp
+sonomill-dashboard-1   sonomill:local            "/opt/sonomill/docke…"   dashboard   15 minutes ago   Up 15 minutes (healthy)   127.0.0.1:4541->4541/tcp
+sonomill-receiver-1    sonomill:local            "/opt/sonomill/docke…"   receiver    15 minutes ago   Up 15 minutes (healthy)   127.0.0.1:8766->8766/tcp
+sonomill-scheduler-1   sonomill:local            "/opt/sonomill/docke…"   scheduler   15 minutes ago   Up 14 minutes (healthy)   

@@ -1,0 +1,757 @@
+
+######## [01] signed out  /sonomill/  h1=Sign in
+Sign in
+Use the same username and password as your music app.
+Username 
+Password 
+Sign in
+Forgot password?
+!! HTTP 401 GET http://127.0.0.1:4541/sonomill/api/me
+!! console error: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+STEP wrong password -> That username or password didn't work. It's the same login as your music app.
+
+######## [02] wrong password  /sonomill/  h1=Sign in
+Sign in
+Use the same username and password as your music app.
+Username 
+Password 
+Sign in
+That username or password didn't work. It's the same login as your music app.
+Forgot password?
+!! HTTP 401 POST http://127.0.0.1:4541/sonomill/api/login
+!! console error: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+STEP forgot password open -> 
+
+######## [03] forgot password open  /sonomill/  h1=Sign in
+Sign in
+Use the same username and password as your music app.
+Reset your password
+Enter your username. An admin approves the reset, then you pick a new password here, on this browser.
+Username 
+Ask for a reset
+Back to sign in
+
+######## [04] signed in  /sonomill/  h1=Sign in
+Genres
+Artists
+History
+Keep or skip
+Done
+What do you like?
+Pick 3 or more. This server is still small, so these come from a general list.
+Hip Hop
+Pop
+R&B
+Rock
+Indie
+Electronic
+House
+Drum & Bass
+Phonk
+Trap
+Drill
+Afrobeats
+Dancehall
+Reggae
+Latin
+K-Pop
+J-Pop
+Anime
+Metal
+Jazz
+Soul
+Gospel
+Country
+Lo-fi
+Classical
+Soundtrack
+Anything you like that isn't here? 
+Skip setup
+Next
+!! HTTP 401 GET http://127.0.0.1:4541/sonomill/api/me
+!! console error: Failed to load resource: the server responded with a status of 401 (Unauthorized)
+
+######## [05] welcome 0 after Next  /sonomill/  h1=Sign in
+Genres
+Artists
+History
+Keep or skip
+Done
+Pick some artists
+Pick 3 or more. Search for anyone who's missing and we'll get a few of their songs.
+Laufey
+Not here yet: we'll get a few songs
+Avril Lavigne
+Not here yet: we'll get a few songs
+LISA
+Not here yet: we'll get a few songs
+Denny Caknan
+Not here yet: we'll get a few songs
+IVE
+Not here yet: we'll get a few songs
+R. Kelly
+Not here yet: we'll get a few songs
+Miguel
+Not here yet: we'll get a few songs
+Summer Walker
+Not here yet: we'll get a few songs
+Relax R&B Soul
+Not here yet: we'll get a few songs
+Ashanti
+Not here yet: we'll get a few songs
+R&B Refreshed
+Not here yet: we'll get a few songs
+Tamia
+Not here yet: we'll get a few songs
+王子-R&B新歌
+Not here yet: we'll get a few songs
+RnB Party
+Not here yet: we'll get a few songs
+Rnb Soul Sleeping
+Not here yet: we'll get a few songs
+Måneskin
+Not here yet: we'll get a few songs
+Pink Floyd
+Not here yet: we'll get a few songs
+Airbag
+Not here yet: we'll get a few songs
+ELVIS PRESLEY
+Not here yet: we'll get a few songs
+Back
+Next
+
+######## [06] welcome 1 after Next  /sonomill/  h1=Sign in
+Genres
+Artists
+History
+Keep or skip
+Done
+Bring your listening history
+Optional. If you use ListenBrainz, add your public user name and your mixes start from what you already play. No password is needed and nothing is posted there. You can add a YouTube or Spotify history file later on the You page, under Music you play elsewhere.
+Your ListenBrainz user name 
+Connect
+Back
+Next
+
+######## [07] welcome 2 after Next  /sonomill/  h1=Sign in
+Genres
+Artists
+History
+Keep or skip
+Done
+You're all set
+Your first 12 songs are on the way. Your Starter Mix fills up as they arrive.
+Your songs arrive one at a time in Requested in your music app. Your Starter Mix fills up as they come.
+Count what I play on YouTube
+Search for songs
+
+######## [08] welcome 3 after Search for songs  /sonomill/  h1=Sign in
+Find a song or album
+Or paste a song's link from YouTube, Spotify, Apple Music or Shazam.
+25 requests left today.
+Browse your library by genre
+On the way
+Ready songs land in your Requested playlist with a heart.
+Pulung
+Denny Caknan
+Waiting for an admin
+Dahlia
+Denny Caknan
+Waiting for an admin
+Negoro Angin
+Denny Caknan
+Waiting for an admin
+ReawakeR (feat. Felix of Stray Kids)
+LiSA
+Waiting for an admin
+Crossing Field
+LiSA
+Waiting for an admin
+紅蓮華 - Gurenge
+LiSA
+Waiting for an admin
+Wish You Were Here
+Avril Lavigne
+Waiting for an admin
+I'm with You
+Avril Lavigne
+Waiting for an admin
+Complicated
+Avril Lavigne
+Waiting for an admin
+Lover Girl
+Laufey
+Waiting for an admin
+Have Yourself a Merry Little Christmas (From "Snoopy Presents: 12 Days of Snoopy")
+Laufey, Peanuts
+Waiting for an admin
+From The Start
+Laufey
+Waiting for an admin
+
+######## [09] view home  /sonomill/  h1=Sign in
+Home for Lena
+Long YouTube mixes
+one video with many songs in it
+Where should mixes like these go? Either way, the songs you hear in one count toward your taste.
+In a YouTube mixes list
+Your Daily mixes stay single songs.
+In that list and in my Daily mixes
+An hour-long mix can play between songs.
+Nowhere
+No list, and none in your Daily mixes. They stay in your library.
+You can change this later in Preferences.
+Nothing played yet
+Your music lands here
+Play something in your music app, or find a song to ask for.
+Find a song
+Your week
+counted just now
+0
+plays in your music apps, last 7 days,
+the same as the week before
+0
+songs in your library, 2 still downloading
+Play on Spotify or YouTube too? Count it here
+Made for you
+Your Daily mixes appear after your first few days of listening.
+On the way
+12 on the way
+Find a song
+Pulung
+Denny Caknan
+waiting for the admin
+Dahlia
+Denny Caknan
+waiting for the admin
+Negoro Angin
+Denny Caknan
+waiting for the admin
+ReawakeR (feat. Felix of Stray Kids)
+LiSA
+waiting for the admin
+Where your music comes from
+Manage
+Lena - YouTube
+YouTube · 2 songs
+Last read just now, 2 songs.
+
+######## [10] view find  /sonomill/  h1=Sign in
+Find a song or album
+Or paste a song's link from YouTube, Spotify, Apple Music or Shazam.
+25 requests left today.
+Browse your library by genre
+On the way
+Ready songs land in your Requested playlist with a heart.
+Pulung
+Denny Caknan
+Waiting for an admin
+Dahlia
+Denny Caknan
+Waiting for an admin
+Negoro Angin
+Denny Caknan
+Waiting for an admin
+ReawakeR (feat. Felix of Stray Kids)
+LiSA
+Waiting for an admin
+Crossing Field
+LiSA
+Waiting for an admin
+紅蓮華 - Gurenge
+LiSA
+Waiting for an admin
+Wish You Were Here
+Avril Lavigne
+Waiting for an admin
+I'm with You
+Avril Lavigne
+Waiting for an admin
+Complicated
+Avril Lavigne
+Waiting for an admin
+Lover Girl
+Laufey
+Waiting for an admin
+Have Yourself a Merry Little Christmas (From "Snoopy Presents: 12 Days of Snoopy")
+Laufey, Peanuts
+Waiting for an admin
+From The Start
+Laufey
+Waiting for an admin
+
+######## [11] view mixes  /sonomill/  h1=Sign in
+Mixes
+Your mixes
+tap one to see its songs or keep a copy
+No playlists yet. Your Daily mixes appear after your first few days of listening.
+Discovery
+10 new songs a week
+New songs to try, also in your Discovery list. Keep one to hold on to it, or choose Not for me and it leaves now. Songs you leave alone stay if you play them during their 14-day trial.
+New picks arrive on Monday.
+Your taste
+Your taste profile appears after a few days of listening.
+
+######## [12] view you  /sonomill/  h1=Sign in
+!! no name ['<a href="https://support.spotify.com/us/article/data-rights-and-privacy-settings/" target="_blank" rel="noopener norefer', '<a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">Spotify\'s privacy page</a>', '<a href="https://listenbrainz.org/" target="_blank" rel="noopener">Make a free ListenBrainz account</a>', '<a href="https://listenbrainz.org/settings/music-services/details/" target="_blank" rel="noopener">Music services</a>']
+L
+Lena
+Listener
+Sign out
+Your source playlists
+where your music comes from
+Lena - YouTube
+YouTube · Last read just now, 2 songs. · 0 of 2 downloaded
+Remove
+The server's admins can see the titles of the songs in your library.
+Where from 
+YouTube
+Spotify (through YouTube)
+SoundCloud
+Bandcamp
+Deezer
+Playlist link 
+Name in your app 
+Add playlist
+YouTube playlists must be public or unlisted. Sonomill reads them every few minutes and downloads a few new songs each time.
+Add playlists from a file
+Preferences
+Discovery (new songs to try each week)
+Discovery songs a week
+Starting picks come from
+Server default (the whole server)
+The whole server
+Only my own library
+Slowed and sped-up songs in mixes
+Server default (mixed in)
+Mixed in like any song
+Fewer (about 25% of a mix)
+None
+Long YouTube mixes
+In a YouTube mixes list (default)
+In that list and in my Daily mixes
+Nowhere
+Look back at
+Your year
+Every six months
+Every month
+Notifications: none yet. Requests show their progress under Find, in On the way.
+Save preferences
+Music you play elsewhere
+only you see it
+Play music on Spotify or YouTube too? Add it here, and it counts in your week, your look back and the new songs Sonomill finds for you. A song that reaches Sonomill two ways is counted once.
+Spotify: what you played before
+Spotify gives you your own history as a file: the last year, or everything. Add it once.
+Add it: three steps
+Spotify from now on, and other apps
+Through ListenBrainz, a free site that keeps a list of what you play. Link your Spotify to it once, and new plays arrive here a few times a day. Other apps that report to ListenBrainz count too.
+Set it up: three steps
+YouTube: what you played before
+Music you played on YouTube and YouTube Music, from the file Google gives you. Good for the phone app, which nothing else can hear.
+Add it: three steps
+Last.fm
+This server can't read Last.fm right now: since December 2026 Last.fm only answers a server whose key has a Pro subscription. ListenBrainz works without one.
+MyAnimeList
+Your public MyAnimeList, read once a week: shows you're watching or scored 8 or more. Sonomill looks up their openings and endings on AnimeThemes; nothing else from your list is kept.
+Your MyAnimeList name 
+Connect
+It can't steer your mixes yet: this server has no sound data of its songs.
+Removing one deletes everything Sonomill has from it, here and in your look back.
+Count what you play on YouTube
+If you play music on YouTube on a computer, a free add-on can tell Sonomill. Those songs then count like any other: in Home, in your mixes, and in what it finds for you.
+Install Web Scrobbler, a free add-on for Chrome, Edge, Firefox, Brave and Opera. It can't hear the YouTube phone app.
+Click the puzzle-piece icon next to the address bar, then Web Scrobbler, then the gear. Open Accounts.
+Find ListenBrainz and choose Use local instance. You don't need a ListenBrainz account, and nothing is sent there.
+Paste these two and save.
+Show my two details
+This address only works on this computer. For another computer, open this page there and copy the address it shows. If this page doesn't open there, that browser can't reach Sonomill yet. Ask the person who runs this Sonomill for an address that works there.
+Play a song on YouTube or YouTube Music, then press this.
+Did it arrive?
+Only the song, artist, video link and time are sent, and only to this Sonomill. Help
+Appearance
+saved on this device
+Keep my look on my account
+Your wallpaper and these settings follow you to any browser you sign in on. Your pictures are stored on this Sonomill server with location and camera details removed.
+Wallpaper
+Plain
+Orbit, ink
+Orbit, paper
+Groove, kiln
+Groove, rose
+Dusk
+Fern
+Night city
+Use your own picture
+JPG, PNG or WebP. It stays in this browser; nobody else sees it.
+Use a different picture on your phone
+Shown on narrow screens when Your picture is the wallpaper. Tall pictures fit best.
+Colours from your wallpaper
+used for the glass edges, the focus ring and a light card tint
+Theme
+Light
+Dark
+Follow device
+Glass
+clear to frosted
+Larger text
+makes reading text bigger
+Calm motion
+less movement on the page
+Your music apps
+See which apps play as you, use less mobile data on your phone, or give one app its own password.
+Your password 
+Open
+It's the one you signed in here with. This closes again by itself after 10 minutes.
+Password
+the same login as your music app
+Current password 
+New password 
+At least 8 characters. A few unrelated words make a strong one.
+New password again 
+Show passwords
+Change password
+After the change, sign in to your music apps with the new password. Other browsers signed in here are signed out.
+Two-step sign-in
+off
+After your password, this page can ask for a code from an authenticator app on your phone when you sign in somewhere new, so a stolen password alone can't get in from there.
+This covers signing in to this page and the Admin tab. Your music apps and Navidrome keep using your password alone.
+Turn on
+Your starting picks
+the songs you chose when you joined
+They steer your mixes until your own listening takes over. Pick again any time, or clear them. Your plays and hearts stay either way.
+Pick again
+Clear them
+STEP search something in the library -> 
+
+######## [13] search something in the library  /sonomill/  h1=Sign in
+Find a song or album
+Or paste a song's link from YouTube, Spotify, Apple Music or Shazam.
+25 requests left today.
+Browse your library by genre
+On this server
+Nothing on this server yet.
+Get it
+YouTube Music
+SoundCloud
+Artist's top 10
+Albums
+Glass: Aguas da Amazonia: Negro River
+Uakti · Philip Glass: Aguas da Amazonia
+4:23
+Request
+Glass Rivers
+Amani Bauer · Reflections
+3:56
+Request
+Glass Rivers
+Elias Music · Neoclassical Piano Music for Short Films - Tender and Reflective
+2:29
+Request
+Autumn Static Beneath Glass Rivers
+Yurika Bella · Autumn Static Beneath Glass Rivers
+5:03
+Request
+Glass Rivers
+Luna & B · Ashes of Yesterday
+2:46
+Request
+Glass River
+Bill Cash · River of Riches
+3:56
+Request
+Glass Rivers
+Willow Mae · Freedom
+2:49
+Request
+Glass Rivers
+Nora Lysander · Passing Tides
+4:30
+Request
+Glass Rivers
+Sarah Assad · War?
+4:45
+Request
+Glass Rivers
+Lonely R&B · Hours That Refuse to Rest
+4:53
+Request
+On the way
+Ready songs land in your Requested playlist with a heart.
+Pulung
+Denny Caknan
+Waiting for an admin
+Dahlia
+Denny Caknan
+Waiting for an admin
+Negoro Angin
+Denny Caknan
+Waiting for an admin
+ReawakeR (feat. Felix of Stray Kids)
+LiSA
+Waiting for an admin
+Crossing Field
+LiSA
+Waiting for an admin
+紅蓮華 - Gurenge
+LiSA
+Waiting for an admin
+Wish You Were Here
+Avril Lavigne
+Waiting for an admin
+I'm with You
+Avril Lavigne
+Waiting for an admin
+Complicated
+Avril Lavigne
+Waiting for an admin
+Lover Girl
+Laufey
+Waiting for an admin
+Have Yourself a Merry Little Christmas (From "Snoopy Presents: 12 Days of Snoopy")
+Laufey, Peanuts
+Waiting for an admin
+From The Start
+Laufey
+Waiting for an admin
+STEP search nothing -> 
+
+######## [14] search nothing  /sonomill/  h1=Sign in
+Find a song or album
+Or paste a song's link from YouTube, Spotify, Apple Music or Shazam.
+25 requests left today.
+Browse your library by genre
+On this server
+Nothing on this server yet.
+Get it
+YouTube Music
+SoundCloud
+Artist's top 10
+Albums
+All I Want for Christmas Is You
+Mariah Carey · Merry Christmas
+4:02
+Request
+Speed Me Up
+Wiz Khalifa, Ty Dolla $ign, Sueco, Lil Yachty · Speed Me Up (From "Sonic the Hedgehog")
+3:35
+Request
+Sunflower (Spider-Man: Into the Spider-Verse)
+Post Malone, Swae Lee · Spider-Man: Into the Spider-Verse (Soundtrack From & Inspired by the Motion Picture)
+2:39
+Request
+Let It Go (From "Frozen"/Soundtrack Version)
+Idina Menzel, Disney · Frozen (Original Motion Picture Soundtrack)
+3:44
+Request
+Axel F
+Crazy Frog · Crazy Hits
+2:49
+Request
+Dame Tu Cosita
+El Chombo, Dancing Green Alien, Cutty Ranks · Dame Tu Cosita
+2:32
+Request
+I Like to Move It
+Crazy Frog · Best of Crazy Hits
+3:00
+Request
+Young Dumb & Broke
+Khalid · American Teen
+3:23
+Request
+Boomerang
+Jojo Siwa · Boomerang
+3:28
+Request
+Last Christmas
+Wham! · LAST CHRISTMAS
+4:23
+Request
+On the way
+Ready songs land in your Requested playlist with a heart.
+Pulung
+Denny Caknan
+Waiting for an admin
+Dahlia
+Denny Caknan
+Waiting for an admin
+Negoro Angin
+Denny Caknan
+Waiting for an admin
+ReawakeR (feat. Felix of Stray Kids)
+LiSA
+Waiting for an admin
+Crossing Field
+LiSA
+Waiting for an admin
+紅蓮華 - Gurenge
+LiSA
+Waiting for an admin
+Wish You Were Here
+Avril Lavigne
+Waiting for an admin
+I'm with You
+Avril Lavigne
+Waiting for an admin
+Complicated
+Avril Lavigne
+Waiting for an admin
+Lover Girl
+Laufey
+Waiting for an admin
+Have Yourself a Merry Little Christmas (From "Snoopy Presents: 12 Days of Snoopy")
+Laufey, Peanuts
+Waiting for an admin
+From The Start
+Laufey
+Waiting for an admin
+STEP paste a tiktok link -> 
+
+######## [15] paste a tiktok link  /sonomill/  h1=Sign in
+Find a song or album
+Or paste a song's link from YouTube, Spotify, Apple Music or Shazam.
+25 requests left today.
+Browse your library by genre
+From your link
+A TikTok link doesn't say which song it is. Type the song's name here, or press Add Song under the video to save it to YouTube Music.
+Type the song's name
+On the way
+Ready songs land in your Requested playlist with a heart.
+Pulung
+Denny Caknan
+Waiting for an admin
+Dahlia
+Denny Caknan
+Waiting for an admin
+Negoro Angin
+Denny Caknan
+Waiting for an admin
+ReawakeR (feat. Felix of Stray Kids)
+LiSA
+Waiting for an admin
+Crossing Field
+LiSA
+Waiting for an admin
+紅蓮華 - Gurenge
+LiSA
+Waiting for an admin
+Wish You Were Here
+Avril Lavigne
+Waiting for an admin
+I'm with You
+Avril Lavigne
+Waiting for an admin
+Complicated
+Avril Lavigne
+Waiting for an admin
+Lover Girl
+Laufey
+Waiting for an admin
+Have Yourself a Merry Little Christmas (From "Snoopy Presents: 12 Days of Snoopy")
+Laufey, Peanuts
+Waiting for an admin
+From The Start
+Laufey
+Waiting for an admin
+STEP paste a youtube link -> 
+
+######## [16] paste a youtube link  /sonomill/  h1=Sign in
+Find a song or album
+Or paste a song's link from YouTube, Spotify, Apple Music or Shazam.
+25 requests left today.
+Browse your library by genre
+From your link
+Never Gonna Give You Up
+Rick Astley
+3:33
+Request
+Search these words instead
+On the way
+Ready songs land in your Requested playlist with a heart.
+Pulung
+Denny Caknan
+Waiting for an admin
+Dahlia
+Denny Caknan
+Waiting for an admin
+Negoro Angin
+Denny Caknan
+Waiting for an admin
+ReawakeR (feat. Felix of Stray Kids)
+LiSA
+Waiting for an admin
+Crossing Field
+LiSA
+Waiting for an admin
+紅蓮華 - Gurenge
+LiSA
+Waiting for an admin
+Wish You Were Here
+Avril Lavigne
+Waiting for an admin
+I'm with You
+Avril Lavigne
+Waiting for an admin
+Complicated
+Avril Lavigne
+Waiting for an admin
+Lover Girl
+Laufey
+Waiting for an admin
+Have Yourself a Merry Little Christmas (From "Snoopy Presents: 12 Days of Snoopy")
+Laufey, Peanuts
+Waiting for an admin
+From The Start
+Laufey
+Waiting for an admin
+
+######## [17] after reload  /sonomill/  h1=Sign in
+Home for Lena
+Long YouTube mixes
+one video with many songs in it
+Where should mixes like these go? Either way, the songs you hear in one count toward your taste.
+In a YouTube mixes list
+Your Daily mixes stay single songs.
+In that list and in my Daily mixes
+An hour-long mix can play between songs.
+Nowhere
+No list, and none in your Daily mixes. They stay in your library.
+You can change this later in Preferences.
+Nothing played yet
+Your music lands here
+Play something in your music app, or find a song to ask for.
+Find a song
+Your week
+counted just now
+0
+plays in your music apps, last 7 days,
+the same as the week before
+0
+songs in your library, 2 still downloading
+Play on Spotify or YouTube too? Count it here
+Made for you
+Your Daily mixes appear after your first few days of listening.
+On the way
+12 on the way
+Find a song
+Pulung
+Denny Caknan
+waiting for the admin
+Dahlia
+Denny Caknan
+waiting for the admin
+Negoro Angin
+Denny Caknan
+waiting for the admin
+ReawakeR (feat. Felix of Stray Kids)
+LiSA
+waiting for the admin
+Where your music comes from
+Manage
+Lena - YouTube
+YouTube · 2 songs
+Last read 2 min ago, 2 songs.
+STEP back button -> 
+
+######## [18] back button  blank  h1=None
+
