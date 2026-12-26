@@ -88,6 +88,7 @@ DASH_DEFAULTS = {                 # 30 Nov 2026 (#17): the listener's own Home t
     "taste_lastfm": True,
     "taste_youtube": True,        # 42b: listeners may upload their YouTube history from a Google Takeout export
     "taste_mal": True,            # 42c: listeners may connect their public MyAnimeList list (needs the mal_client_id key)
+    "taste_anilist": True,        # 80b: listeners may connect their public AniList list (no key)
     "taste_spotify": True,
     "taste_listenbrainz": True,   # 42d: listeners may connect their public ListenBrainz profile (loves, listens, weekly lists)        # 42e: listeners may upload their Spotify listening history from Spotify's data download
 }
@@ -275,7 +276,7 @@ EDITABLE = {
     "onboarding": ("enabled", "pool", "previews", "starter_size", "popular_row"),
     "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",
                            "password_min_length", "password_tries_per_10min", "password_reset",
-                           "wallpaper_account", "wallpaper_mb", "taste_lastfm", "taste_youtube", "taste_mal",
+                           "wallpaper_account", "wallpaper_mb", "taste_lastfm", "taste_youtube", "taste_mal", "taste_anilist",
                            "taste_spotify", "taste_listenbrainz", "playlist_files", "lookback", "story", "story_more", "story_from", "story_to"),
 }
 _DEFAULTS_FOR = {"requests": REQ_DEFAULTS, "onboarding": ONB_DEFAULTS, "listener_dashboard": DASH_DEFAULTS}

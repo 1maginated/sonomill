@@ -58,7 +58,7 @@ CATALOG = [
     ("feed:alerts", "Alert delivery", "The last alert or check-in didn't go through, or the job that sends alerts isn't running."),
     ("feed:discovery", "Discovery", "The weekly Discovery run failed or found nothing."),
     ("feed:youtube", "YouTube downloads", "YouTube asks this connection to sign in, so new songs wait."),
-    ("feed:taste", "Taste sources", "Last.fm, ListenBrainz or MyAnimeList of a listener isn't being read."),
+    ("feed:taste", "Taste sources", "Last.fm, ListenBrainz, MyAnimeList or AniList of a listener isn't being read."),
     ("feed:old-copies", "Old script copies", "A task or the music folder uses an old copy of a Sonomill script, which updates don't reach."),
     ("feed:lost-files", "Missing job files", "A scheduled job on this computer needs a file that is gone."),
     ("better:copies", "Better copies", "Songs that got a better file by themselves overnight: a quiet message, nothing is wrong."),

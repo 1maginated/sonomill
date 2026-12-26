@@ -2,7 +2,7 @@
 plays-elsewhere-83c.md).
 
 GET  /api/me/taste   what the You > Music you play elsewhere card shows: each source's state, counts and times, never the data.
-POST /api/me/taste   {"action": "connect", "source": "lastfm" | "listenbrainz" | "mal", "user": "<public name>"}
+POST /api/me/taste   {"action": "connect", "source": "lastfm" | "listenbrainz" | "mal" | "anilist", "user": "<public name>"}
                      {"action": "update" | "disconnect", "source": "lastfm"}
                      {"action": "level", "level": "off" | "little" | "more"}
                      {"action": "stats", "on": true | false}: whether these plays count in their week and look back (83c)

@@ -2,7 +2,7 @@
 // plans docs/designs/taste-connectors-42.md and plays-elsewhere-83c.md). GET/POST /api/me/taste (sonoweb/tasteweb.py).
 // A listener adds what they play on Spotify, YouTube and elsewhere, by themselves and only for themselves. It counts in their week
 // on Home, their look back, their mixes and what Discovery finds. This page only ever gets counts and times, never the songs.
-// Two ways: a public user name that Sonomill reads now and then (ListenBrainz, Last.fm, MyAnimeList), or the file of their own
+// Two ways: a public user name that Sonomill reads now and then (ListenBrainz, Last.fm, MyAnimeList, AniList), or the file of their own
 // history that Spotify or Google gives them. A file is read here, in the browser, the .zip as it came or the .json files from it:
 // only songs, when each play began and how long it played are sent (POST /api/me/taste/spotify and /youtube). IP addresses, devices,
 // countries, private sessions, podcasts, searches and other videos never leave their device. No inline styles (CSP style-src 'self').
@@ -19,6 +19,7 @@
     lastfm: "Your public Last.fm profile, read once a week: your top songs of the last six months, your loved songs and the last 90 days. Nothing is posted there and no password is needed.",
     listenbrainz: "Through ListenBrainz, a free site that keeps a list of what you play. Link your Spotify to it once, and new plays arrive here a few times a day. Other apps that report to ListenBrainz count too.",
     mal: "Your public MyAnimeList, read once a week: shows you're watching or scored 8 or more. Sonomill looks up their openings and endings on AnimeThemes; nothing else from your list is kept.",
+    anilist: "Your public AniList, read once a week: shows you're watching or scored 8 or more. Sonomill looks up their openings and endings on AnimeThemes; nothing else from your list is kept.",
     youtube: "Music you played on YouTube and YouTube Music, from the file Google gives you. Good for the phone app, which nothing else can hear.",
     spotify: "Spotify gives you your own history as a file: the last year, or everything. Add it once.",
   };
@@ -47,7 +48,7 @@
   };
   // 42d (19 Dec 2026): sending plays to ListenBrainz is Navidrome's own feature, so Sonomill keeps no ListenBrainz token
   const SEND = { listenbrainz: "To send your plays to ListenBrainz too, use Your music apps, further down this page." };
-  const MAXLEN = { mal: 16, listenbrainz: 64 };
+  const MAXLEN = { mal: 16, anilist: 20, listenbrainz: 64 };
   const MIN_S = 30, MAX_PLAYS = 150000, MAX_MB = 400;
   const MUSICY = /\s-\s*Topic$|VEVO$/i;
   const text = (v) => String(v ?? "").slice(0, 300);
