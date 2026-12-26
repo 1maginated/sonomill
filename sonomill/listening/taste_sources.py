@@ -3,7 +3,7 @@ r"""taste_sources.py (15 Dec 2026, roadmap items 42a to 42c, 42e on 18 Dec): opt
 
 Plan: docs/designs/taste-connectors-42.md (approved by the owner on 15 Dec). 42a: the shared frame and Last.fm. 42b: YouTube
 history from a Google Takeout export (uploaded, see "YouTube history" below). 42c: MyAnimeList, whose shows' openings and
-endings (from AnimeThemes) count. 42e: Spotify listening history from Spotify's own data download (uploaded, like 42b).
+endings (from AnimeThemes) count; AniList does the same without a key (80b, 26 Dec 2026). 42e: Spotify listening history from Spotify's own data download (uploaded, like 42b).
 42d step 1 (19 Dec): ListenBrainz by public user name, like Last.fm: loved songs, the last 90 days of listens, and the
 songs in the newest playlists ListenBrainz made for them (Weekly Jams, Weekly Exploration, Daily Jams). Sending plays TO
 ListenBrainz is Navidrome's own job (the listener adds their ListenBrainz token under You > Your music apps, sonoweb/appsweb.py), so
@@ -51,10 +51,10 @@ from sonomill.core import safepath  # noqa: E402
 from sonomill.core import users as _users  # noqa: E402
 from sonomill.core.durable import replace_retry  # noqa: E402
 
-SOURCES = ("listenbrainz", "lastfm", "youtube", "mal", "spotify")      # the page's order: free for every server first
+SOURCES = ("listenbrainz", "lastfm", "youtube", "anilist", "mal", "spotify")      # the page's order: free for every server first
 NAMES = {"lastfm": "Last.fm", "listenbrainz": "ListenBrainz", "youtube": "YouTube history", "mal": "MyAnimeList",
-         "spotify": "Spotify history"}
-KIND = {"lastfm": "name", "listenbrainz": "name", "youtube": "file", "mal": "name", "spotify": "file"}           # connected by a public user name, or by uploading an export file
+         "anilist": "AniList", "spotify": "Spotify history"}
+KIND = {"lastfm": "name", "listenbrainz": "name", "youtube": "file", "mal": "name", "anilist": "name", "spotify": "file"}           # connected by a public user name, or by uploading an export file
 KEYED = ("lastfm", "mal")                              # read with the server's own key
 LEVELS = {"off": 0.0, "little": 0.10, "more": 0.20}   # most of a song's score the sources together can make up
 DEFAULT_LEVEL = "little"
@@ -67,6 +67,7 @@ SAME_PLAY_S = 600                                      # a scrobble this close t
 TOP_LIMIT, LOVED_LIMIT, RECENT_PAGES = 200, 200, 5     # Last.fm pages of 200; 1000 recent scrobbles at most
 USER_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{1,14}$")  # Last.fm user names: 2 to 15, letter first
 NAME_RE = {"lastfm": USER_RE, "mal": re.compile(r"^[A-Za-z0-9_-]{2,16}$"),   # MyAnimeList: 2 to 16
+           "anilist": re.compile(r"^[A-Za-z0-9_-]{2,20}$"),
            # ListenBrainz uses MusicBrainz names, which allow more; these cover nearly all, and the name is URL-quoted anyway
            "listenbrainz": re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")}
 API = "https://ws.audioscrobbler.com/2.0/"
@@ -88,7 +89,7 @@ def _index_path(uid=None):
     return folder(uid) / "sources.json"
 
 
-DATA_FILES = {"lastfm": "lastfm.json", "listenbrainz": "listenbrainz.json", "youtube": "youtube.json", "mal": "mal.json", "spotify": "spotify.json"}     # fixed names: a request only picks one of these, never builds a path
+DATA_FILES = {"lastfm": "lastfm.json", "listenbrainz": "listenbrainz.json", "youtube": "youtube.json", "mal": "mal.json", "anilist": "anilist.json", "spotify": "spotify.json"}     # fixed names: a request only picks one of these, never builds a path
 
 
 def _elsewhere():
@@ -725,16 +726,20 @@ def _mal_key():
         return ""
 
 
-HOSTS = {"api.listenbrainz.org": "ListenBrainz", "api.myanimelist.net": "MyAnimeList", "api.animethemes.moe": "AnimeThemes"}
+HOSTS = {"api.listenbrainz.org": "ListenBrainz", "api.myanimelist.net": "MyAnimeList", "api.animethemes.moe": "AnimeThemes",
+         "graphql.anilist.co": "AniList"}
 BUSY = (429, 502, 503, 504)
 BUSY_WAIT_S = 5
 
 
-def _get_json(url, headers=None, opener=None, sleep=time.sleep):
+def _get_json(url, headers=None, opener=None, sleep=time.sleep, post=None):
     """(status, json or None). HTTP errors come back as their status, never raised; a service that is busy for a moment is
     asked once more. An empty answer is None (ListenBrainz sends one, HTTP 204, when it has nothing). An answer that
-    isn't JSON raises TasteError with the service's name."""
-    req = urllib.request.Request(url, headers=dict(headers or {}, **{"User-Agent": _ua(), "Accept": "application/json"}))
+    isn't JSON raises TasteError with the service's name. `post` is a question sent as JSON (AniList takes them that way)."""
+    headers = dict(headers or {}, **{"User-Agent": _ua(), "Accept": "application/json"})
+    if post is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, headers=headers, data=None if post is None else json.dumps(post).encode("utf-8"))
     for last in (False, True):
         try:
             with (opener or urllib.request.urlopen)(req, timeout=20) as r:
@@ -819,10 +824,61 @@ def fetch_mal(name, now, key, get=None):
     return {"user": name, "fetched_at": now, "shows": len(shows), "themes": _themes(shows, get) if shows else []}
 
 
-def _theme_why(r):
+# ------------------------------------------------------------------------------------------------ AniList (roadmap 80b, 26 Dec 2026)
+# The same as MyAnimeList, for people who keep their list on AniList: their PUBLIC anime list by user name, then the openings
+# and endings of the shows they're watching or scored 8 or more. AniList needs no key, so it works on every server. It names the
+# MyAnimeList number of nearly every show, which is what AnimeThemes is asked with; a show without one is left out.
+# Its terms allow free use by an app like this and forbid mass collection: one listener's list, once a week.
+ANILIST_API = "https://graphql.anilist.co"
+ANILIST_CHUNK, ANILIST_CHUNKS = 500, 10                # AniList's most per request; 5000 list entries, as above
+ANILIST_ASK = """query ($name: String, $chunk: Int, $size: Int) {
+  MediaListCollection(userName: $name, type: ANIME, chunk: $chunk, perChunk: $size) {
+    hasNextChunk
+    lists { entries { status score(format: POINT_10) media { idMal title { romaji english } } } }
+  }
+}"""
+
+
+def _anilist_list(name, get):
+    shows = {}
+    for chunk in range(1, ANILIST_CHUNKS + 1):
+        status, d = get(ANILIST_API, {}, post={"query": ANILIST_ASK, "variables": {"name": name, "chunk": chunk, "size": ANILIST_CHUNK}})
+        if status == 404:
+            raise TasteError(404, "AniList shows no list for %s. Check the name, and that the profile isn't private in AniList's "
+                                  "settings." % name)
+        got = ((d or {}).get("data") or {}).get("MediaListCollection") if isinstance(d, dict) and not d.get("errors") else None
+        if status != 200 or not isinstance(got, dict):
+            raise TasteError(502, "AniList didn't answer properly (HTTP %s)." % status)
+        for part in got.get("lists") or []:             # one list per status, and the listener's own, which can repeat a show
+            for e in part.get("entries") or []:
+                m = e.get("media") or {}
+                try:
+                    sid, score = int(m.get("idMal") or 0), int(e.get("score") or 0)
+                except (TypeError, ValueError):
+                    continue
+                st = "watching" if e.get("status") in ("CURRENT", "REPEATING") else str(e.get("status") or "").lower()
+                if sid > 0 and (st == "watching" or score >= MAL_GOOD):
+                    names = m.get("title") or {}
+                    shows[sid] = {"id": sid, "show": str(names.get("romaji") or names.get("english") or "")[:200], "status": st, "score": score}
+        if not got.get("hasNextChunk"):
+            break
+    return sorted(shows.values(), key=lambda x: (x["status"] != "watching", -x["score"]))[:MAL_SHOWS]
+
+
+def fetch_anilist(name, now, key=None, get=None):
+    """The public AniList anime list, reduced exactly like fetch_mal's."""
+    get = get or _get_json
+    shows = _anilist_list(name, get)
+    return {"user": name, "fetched_at": now, "shows": len(shows), "themes": _themes(shows, get) if shows else []}
+
+
+ANIME = ("mal", "anilist")                             # both keep "themes"
+
+
+def _theme_why(r, source="mal"):
     what = "opening" if r.get("kind") == "OP" else "ending"
     how = "which you're watching" if r.get("status") == "watching" else "which you scored %s" % r.get("score")
-    return "the %s of %s, %s on MyAnimeList" % (what, r.get("show") or "a show", how)
+    return "the %s of %s, %s on %s" % (what, r.get("show") or "a show", how, NAMES[source])
 
 
 def _theme_strength(r):
@@ -986,9 +1042,10 @@ def taste_counts(uid, songs=None, sonomill_plays=None):
             put(tracks, k, min(0.8, 0.3 + 0.05 * n), "you play this on Spotify")
             acounts[k[0]] = acounts.get(k[0], 0) + n
         artist_strengths(acounts, "on Spotify")
-    if "mal" in d["sources"] and allowed("mal"):
-        for r in _read(data_path(uid, "mal"), {}).get("themes") or []:
-            put(tracks, (norm_artist(r["artist"]), norm(r["title"])), _theme_strength(r), _theme_why(r))
+    for src in ANIME:
+        if src in d["sources"] and allowed(src):
+            for r in _read(data_path(uid, src), {}).get("themes") or []:
+                put(tracks, (norm_artist(r["artist"]), norm(r["title"])), _theme_strength(r), _theme_why(r, src))
     return tracks, artists
 
 
@@ -1050,9 +1107,10 @@ def discovery_picks(uid, known, limit):
         # three plays or more: a year of history holds plenty of songs that played once on someone else's playlist
         rows += [(r, min(0.85, 0.4 + 0.05 * int(r.get("count") or 1)), "played %d times on Spotify" % int(r.get("count") or 1),
                   "spotify") for r in _songs(uid, "spotify") if int(r.get("count") or 1) >= 3]
-    if "mal" in d["sources"] and allowed("mal"):
-        rows += [(r, _theme_strength(r) - 0.1, _theme_why(r), "mal")
-                 for r in _read(data_path(uid, "mal"), {}).get("themes") or []]
+    for src in ANIME:
+        if src in d["sources"] and allowed(src):
+            rows += [(r, _theme_strength(r) - 0.1, _theme_why(r, src), src)
+                     for r in _read(data_path(uid, src), {}).get("themes") or []]
     rows.sort(key=lambda x: -x[1])
     out, seen = [], set()
     for r, _v, why, src in rows:
@@ -1170,9 +1228,9 @@ def update(uid, source, now=None, fetch=None, key=None):
     s["read_at"] = _read_at(uid, source, s)
     own_key = source == "lastfm" and key is None            # the server's key, not one a caller brought
     try:
-        fetch = fetch or {"mal": fetch_mal, "listenbrainz": lambda *a: fetch_listenbrainz(*a, have=_have(uid))}.get(source, fetch_lastfm)
+        fetch = fetch or {"mal": fetch_mal, "anilist": fetch_anilist, "listenbrainz": lambda *a: fetch_listenbrainz(*a, have=_have(uid))}.get(source, fetch_lastfm)
         if key is None:
-            key = {"mal": _mal_key, "listenbrainz": lambda: ""}.get(source, _lfm_key)()
+            key = {"mal": _mal_key, "anilist": lambda: "", "listenbrainz": lambda: ""}.get(source, _lfm_key)()
         data = fetch(s["user"], now, key)
         still = load(uid)["sources"].get(source) or {}      # a read takes a while: removed or renamed meanwhile, nothing of it is kept
         if still.get("user") != s["user"]:
@@ -1182,7 +1240,7 @@ def update(uid, source, now=None, fetch=None, key=None):
             s["more"] = data.pop("back", None) is not None
             data.pop("recent", None)
         _write(data_path(uid, source), data)
-        n = len(data.get("themes", [])) if source == "mal" else \
+        n = len(data.get("themes", [])) if source in ANIME else \
             len(data.get("top", [])) + len(data.get("loved", [])) + len(_recent(uid, source, data, now)) + len(data.get("picks", []))
         s.update(updated_at=now, read_at=now, error="", matched=n, fails=0, retry_at=None)
         if own_key:

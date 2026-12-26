@@ -23,6 +23,7 @@ const LABEL = {
   password_tries_per_10min: 'Wrong current passwords allowed per 10 min (1-20)', wallpaper_account: 'Keep their look on their account', wallpaper_mb: 'Wallpaper space per account (MB, 1-20)',
   taste_lastfm: 'Connect their Last.fm', taste_listenbrainz: 'Connect their ListenBrainz (loves, listens and weekly playlists)', taste_youtube: 'Upload their YouTube history (Google Takeout)',
   taste_spotify: 'Upload their Spotify listening history (Spotify data download)', taste_mal: 'Connect their MyAnimeList (anime openings and endings)',
+  taste_anilist: 'Connect their AniList (anime openings and endings)',
 };
 const CHOICES = { who: [['off', 'Admins only'], ['approval', 'Everyone, admin approves'], ['trusted', 'Trusted skip approval']], pool: [['shared', 'Whole server'], ['own', 'Their own library']] };
 // one card per part, in the order people reach for them

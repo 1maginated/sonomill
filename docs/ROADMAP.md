@@ -1080,7 +1080,8 @@ with any check still to run on the server named.
     address has to be opened. To check with a real browser and Web Scrobbler **[PC]**. (Must)
 80. Three integrations as ideas (owner, 23 Dec 2026: yes to the roadmap; after 0.4.0). None is researched yet.
     a) iPhone Shortcuts start a mix, for instance on arriving at the gym; works best with a player.
-    b) AniList as a taste source beside MyAnimeList (42c).
+    b) AniList as a taste source beside MyAnimeList (42c). **Built** 26 Dec: the public list by user name, and no key needed.
+       To check with a real AniList name on the server **[PC]**.
     c) A Discord status that shows what you're playing. (Could)
 82. Release Radar (owner, 23 Dec 2026: "a playlist called like Release Radar that maybe encapsulates all the new songs by
     artists that you listen to"; after 0.4.0). A playlist for each listener with new releases by the artists they play,

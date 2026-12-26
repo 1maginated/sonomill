@@ -39,8 +39,9 @@ when you set none ([KEYS.md](KEYS.md)).
 | Last.fm (your API key, from an account with Last.fm Pro) | Names of artists Deezer doesn't know, to find similar artists for discovery |
 | Last.fm, for a listener who connects it (since 15 Dec 2026) | The public Last.fm user name that listener typed, read with your API key about once a week. Nothing is posted to Last.fm. |
 | MyAnimeList, for a listener who connects it (since 15 Dec 2026) | The public MyAnimeList user name that listener typed, with your MyAnimeList Client ID, about once a week. Nothing is posted to MyAnimeList. |
+| AniList, for a listener who connects it (since 26 Dec 2026) | The public AniList user name that listener typed, about once a week, with no key. Nothing is posted to AniList. |
 | ListenBrainz, for a listener who connects it (since 19 Dec 2026) | The public ListenBrainz user name that listener typed, about once a week, with no key or token. Nothing is posted to ListenBrainz. |
-| AnimeThemes, for a listener who connects MyAnimeList | The MyAnimeList numbers of the shows that listener is watching or scored 8 or more, to look up their openings and endings. No key and no user name are sent. |
+| AnimeThemes, for a listener who connects MyAnimeList or AniList | The MyAnimeList numbers of the shows that listener is watching or scored 8 or more, to look up their openings and endings. No key and no user name are sent. |
 | AcoustID (your keys, since 18 Dec 2026) | When you run the sound check on songs whose tags are missing, or on the unnamed parts of your long mixes: the audio fingerprint and length of each song or part. No file name, tag or path. |
 | Your backup storage (restic: a folder, rclone, SFTP, S3, B2) | Your library and settings, encrypted with a password made on your server ([BACKUPS.md](BACKUPS.md)) |
 | ntfy, a Discord or Slack webhook, healthchecks.io or Uptime Kuma | The text of an alert (which job or check failed) or a bare check-in ping |
@@ -88,7 +89,7 @@ Navidrome keeps the ListenBrainz token or the Last.fm permission until they pres
 A listener can add what they play outside Sonomill under You > Music you play elsewhere. Sonomill leans their mixes toward it, and
 since 25 Dec 2026 plays with a date also count in their week on Home and in their look back, unless they switch that off. Each is off until that listener connects it, and the owner can switch each off for everyone in the Admin tab under
 Settings > People > What people can do (`listener_dashboard.taste_lastfm`, `listener_dashboard.taste_youtube`, `listener_dashboard.taste_mal`,
-`listener_dashboard.taste_spotify`, `listener_dashboard.taste_listenbrainz`).
+`listener_dashboard.taste_anilist`, `listener_dashboard.taste_spotify`, `listener_dashboard.taste_listenbrainz`).
 
 - **Last.fm**: only public data is read, by the user name the listener typed: their top songs of the last six months,
   their loved songs and the last 90 days of scrobbles. No Last.fm password or sign-in is asked for or kept.
@@ -108,8 +109,8 @@ Settings > People > What people can do (`listener_dashboard.taste_lastfm`, `list
   history"): the listener chooses the .zip or the StreamingHistory files on the listener page. Their browser reads them and sends only artist,
   song title, when each play of 30 seconds or more began and how long it played. IP addresses, devices, countries, podcasts, audiobooks and
   private sessions stay on their device. The server checks those lines again. Nothing is sent to Spotify.
-- **MyAnimeList**: only the public anime list is read, by the user name the listener typed (no MyAnimeList password or
-  sign-in). Shows they are watching or scored 8 or more are looked up on AnimeThemes; Sonomill keeps only those shows'
+- **MyAnimeList** and **AniList**: only the public anime list is read, by the user name the listener typed (no password or
+  sign-in on either). Shows they are watching or scored 8 or more are looked up on AnimeThemes; Sonomill keeps only those shows'
   openings and endings (artist, title, show name, opening or ending, watching or the score). The rest of the list is not kept.
 - What is kept is reduced to artist, title, length, counts and dates (this year and the two before it), in that listener's own state folder
   (`digest/users/<uid>/taste/`, the owner's in `digest/taste/`). It is never shown to another listener or on the admin's pages. The

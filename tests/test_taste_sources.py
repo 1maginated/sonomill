@@ -924,6 +924,91 @@ class MyAnimeList(Base):
         self.assertIn("taste_sources.py", sonokeys.SERVICES["mal_client_id"]["used_by"])
 
 
+def anilist_get(calls=None, chunks=1, answer=None):
+    """A fake AniList in front of mal_get's AnimeThemes: the same four shows, one of them again in a list of the listener's own."""
+    themes = mal_get(calls)
+
+    def get(url, headers, post=None):
+        if url != TS.ANILIST_API:
+            return themes(url, headers)
+        if calls is not None:
+            calls.append((url, dict(headers), post))
+        if answer:
+            return answer
+        entry = lambda mal, name, status, score=0: {"status": status, "score": score, "media": {"idMal": mal, "title": {"romaji": name}}}
+        n = post["variables"]["chunk"]
+        lists = [{"entries": [entry(1, "Sky Run", "CURRENT")]},
+                 {"entries": [entry(2, "Iron Bloom", "COMPLETED", 9), entry(3, "Meh", "COMPLETED", 6), entry(None, "Nowhere Else", "COMPLETED", 10)]},
+                 {"entries": [entry(4, "Gone", "DROPPED"), entry(2, "Iron Bloom", "COMPLETED", 9)]}] if n == 1 else []
+        return 200, {"data": {"MediaListCollection": {"hasNextChunk": n < chunks, "lists": lists}}}
+    return get
+
+
+class AniList(Base):
+    def test_the_same_songs_as_from_myanimelist_and_no_key(self):
+        calls = []
+        d = TS.fetch_anilist("ana", NOW, get=anilist_get(calls))
+        self.assertEqual((d["shows"], d["themes"]), (2, TS.fetch_mal("ana", NOW, "cid", get=mal_get())["themes"]))
+        asked = [c for c in calls if c[0] == TS.ANILIST_API]
+        self.assertEqual((len(asked), asked[0][1], asked[0][2]["variables"]), (1, {}, {"name": "ana", "chunk": 1, "size": 500}))
+        self.assertNotIn("ana", json.dumps([c for c in calls if c[0] != TS.ANILIST_API]))      # AnimeThemes never gets the name
+        self.assertNotIn("Meh", json.dumps(d))
+
+    def test_long_lists_come_in_parts_with_an_end(self):
+        for chunks, reads in ((3, 3), (99, TS.ANILIST_CHUNKS)):
+            calls = []
+            TS.fetch_anilist("ana", NOW, get=anilist_get(calls, chunks=chunks))
+            self.assertEqual([c[2]["variables"]["chunk"] for c in calls if c[0] == TS.ANILIST_API], list(range(1, reads + 1)))
+
+    def test_plain_errors(self):
+        for answer, code, words in (((404, None), 404, "profile isn't private"), ((403, None), 502, "HTTP 403"), ((429, None), 502, "HTTP 429"),
+                                    ((200, {"data": None, "errors": [{"message": "x"}]}), 502, "didn't answer properly"), ((200, []), 502, "properly")):
+            with self.assertRaises(TS.TasteError) as e:
+                TS.fetch_anilist("ghost", NOW, get=anilist_get(answer=answer))
+            self.assertEqual(e.exception.code, code)
+            self.assertIn(words, e.exception.msg)
+
+    def test_the_question_is_sent_as_json(self):
+        sent = []
+
+        class Answer:
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+            def read(self): return b'{"data": null}'
+
+        def opener(req, timeout=None):
+            sent.append((req.get_method(), req.get_header("Content-type"), json.loads(req.data)))
+            return Answer()
+        self.assertEqual(TS._get_json(TS.ANILIST_API, {}, opener=opener, post={"query": "q"}), (200, {"data": None}))
+        self.assertEqual(sent, [("POST", "application/json", {"query": "q"})])
+
+    def test_update_feeds_ranking_and_discovery_with_reasons(self):
+        self.assertRaises(TS.TasteError, TS.connect, "u2", "anilist", "a b", NOW)
+        TS.connect("u2", "anilist", "ana", now=NOW - 10)
+        with mock.patch.object(TS, "fetch_anilist", lambda n, now, key: self.assertEqual(key, "") or REAL_ANILIST(n, now, key, get=anilist_get())):
+            TS.update("u2", "anilist", now=NOW)
+        e = TS.load("u2")["sources"]["anilist"]
+        self.assertEqual((e["error"], e["matched"], TS.song_count("u2", "anilist")), ("", 2, 2))
+        self.assertEqual(TS.signals("u2", SONGS, [])["a"][1], "the opening of Sky Run, which you're watching on AniList")
+        self.assertIn(("Stranger", "Rust", "the ending of Iron Bloom, which you scored 9 on AniList", "anilist"),
+                      TS.discovery_picks("u2", lambda a, t: False, 5))
+        self.assertEqual([TS.due(e, NOW + s, "anilist") for s in (86400, TS.WEEK_S)], [False, True])
+        TS.disconnect("u2", "anilist")
+        self.assertFalse(TS.data_path("u2", "anilist").exists())
+
+    def test_switch_and_page(self):
+        from sonoweb import settings as S
+        root = Path(__file__).resolve().parents[1]
+        self.assertTrue(S.DASH_DEFAULTS["taste_anilist"])
+        self.assertIn("taste_anilist", S.EDITABLE["listener_dashboard"])
+        self.assertIn("    anilist:", (root / "sonoweb" / "static" / "taste.js").read_text(encoding="utf-8"))
+        self.assertIn("taste_anilist", (root / "dashboard" / "static" / "app" / "js" / "pages" / "peoplesettings.js").read_text(encoding="utf-8"))
+
+
+REAL_ANILIST = TS.fetch_anilist
+
+
 class Wiring(unittest.TestCase):
     ROOT = Path(__file__).resolve().parents[1]
 
