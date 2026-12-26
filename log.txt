@@ -1,0 +1,212 @@
+
+$ python -m pip install -q pipx -> 0 5s
+
+restic on this computer: None
+
+$ python -m pipx install git+https://github.com/1maginated/sonomill@v0.4.0 -> 0 63s
+creating virtual environment...
+determining package name from 'git+https://github.com/1maginated/sonomill@v0.4.0'...
+creating virtual environment...
+installing sonomill from spec 'git+https://github.com/1maginated/sonomill@v0.4.0'...
+  installed package sonomill 0.4.0, installed using Python 3.13.17
+  These apps are now available
+    - sonomill.exe
+done! ✨ 🌟 ✨
+
+$ sonomill setup -> 1 1s
+Sonomill 0.4.0 in C:\Users\runneradmin\Sonomill: 492 added, 0 updated, 0 removed, 0 unchanged
+created C:\Users\runneradmin\Sonomill\dashboard\config.json from its example; edit it to set up your install
+created C:\Users\runneradmin\Sonomill\users.json from its example; edit it to set up your install
+created C:\Users\runneradmin\Sonomill\users.secrets.json from its example; edit it to set up your install
+
+Next steps:
+  1. Install and start Navidrome, the music server Sonomill works with:
+       https://github.com/navidrome/navidrome/releases  (Windows: the windows_amd64 installer or zip)
+     For a new Navidrome, use these two folders, and Sonomill finds everything by itself:
+       music folder  C:\Users\runneradmin\Sonomill\music\library
+       data folder   C:\Users\runneradmin\Sonomill\navidrome-data
+     If Navidrome already uses your library, keep that folder and set the same path in Settings > Server config.
+  2. While Navidrome runs, open http://127.0.0.1:4533 and create its first account.
+  3. Run  sonomill run,  leave it open, and open http://127.0.0.1:4540 on this computer.
+     Settings > Get started opens there by itself: your account, your playlist, the first sync, backups.
+     The page for listening, with your mixes and search, is http://127.0.0.1:4541/sonomill/
+  4. Settings > Startup starts Sonomill with this computer from then on, without a window.
+     For an icon on the desktop and in the Start menu:  sonomill shortcuts install
+  5. Optional AI: run  sonomill script model_presets.py  to see whether the light models suit this computer.
+  Full guide: INSTALL.md (pipx section).
+Sonomill 0.4.0, home C:\Users\runneradmin\Sonomill
+  ffmpeg   MISSING
+  ffprobe  MISSING
+  yt-dlp   C:\Program Files (x86)\pipx\venvs\sonomill\Scripts\yt-dlp.EXE
+  deno     C:\Program Files (x86)\pipx\venvs\sonomill\Scripts\deno.EXE
+  restic   MISSING
+  rclone   optional (backup repository does not use rclone)
+  apscheduler ok
+  mutagen  ok
+  numpy    ok
+  requests ok
+  PIL      ok
+Install missing tools. Windows: winget install Gyan.FFmpeg restic.restic; install rclone.rclone for rclone backups.
+
+$ sonomill start -> 0 5s
+Sonomill is running. Open http://127.0.0.1:4540  (`sonomill stop` stops it.)
+UP: dashboard and listener page after 0s
+info {"local": true, "global": [{"label": "Project (C:\\navidrome)", "path": "C:\\Users\\runneradmin\\Sonomill", "exists": true}, {"label": "Covers", "path": "C:\\Users\\runneradmin\\Sonomill\\music\\covers", "exists": false}, {"label": "Library", "path": "C:\\Users\\runneradmin\\Sonomill\\music\\library
+
+$ sonomill stop -> 0 3s
+Sonomill has stopped. `sonomill start` starts it again.
+
+$ python -m pipx install --force git+https://github.com/1maginated/sonomill@2c88ec91605fa3b4be7ce7927f0464570d58ad32 -> 0 73s
+creating virtual environment...
+determining package name from 'git+https://github.com/1maginated/sonomill@2c88ec91605fa3b4be7ce7927f0464570d58ad32'...
+creating virtual environment...
+installing sonomill from spec 'git+https://github.com/1maginated/sonomill@2c88ec91605fa3b4be7ce7927f0464570d58ad32'...
+Installing to existing venv 'sonomill'
+  installed package sonomill 0.4.1b25, installed using Python 3.13.17
+  These apps are now available
+    - sonomill.exe
+done! ✨ 🌟 ✨
+
+$ sonomill upgrade -> 0 1s
+Sonomill 0.4.1-beta.25 in C:\Users\runneradmin\Sonomill: 135 added, 137 updated, 44 removed, 311 unchanged
+
+$ sonomill start -> 0 5s
+Sonomill is running. Open http://127.0.0.1:4540  (`sonomill stop` stops it.)
+UP: dashboard and listener page after 0s
+info {"local": true, "global": [{"label": "Project (C:\\navidrome)", "path": "C:\\Users\\runneradmin\\Sonomill", "exists": true}, {"label": "Covers", "path": "C:\\Users\\runneradmin\\Sonomill\\music\\covers", "exists": false}, {"label": "Library", "path": "C:\\Users\\runneradmin\\Sonomill\\music\\library
+settings kept: kept {'_note': 'Song requests (sonoweb/reqqueue.py). who: off | approval | trusted. Admins = Navidrome admins and the owner, no quota.', 'enabled': True, 'who': 'approval', 'per_day': 25, 'per_week': 150, 'bulk_per_day': 1, 'per_hour_server': 60, 'storage_cap_gb': 50.0, 'max_minutes': 15, 'youtube_music': True, 'soundcloud': True, 'grow_enabled': True, 'grow_per_night': 5, 'trusted': [], 'banned': [], 'blocked_terms': [], 'per_day_user': 7} | users.json same: True
+left-over .new files: []
+ACT storage_settings get_restic 409 {"needs_confirm": "Download restic 0.20.0 from the restic project on GitHub? It's a 14 MB download and takes 40 MB on disk. restic is the separate free program that makes the backups. Sonomill checks that it's exactly the file it expects and keeps it in its own helpers folder."}
+asked: {'needs_confirm': "Download restic 0.20.0 from the restic project on GitHub? It's a 14 MB download and takes 40 MB on disk. restic is the separate free program that makes the backups. Sonomill checks that it's exactly the file it expects and keeps it in its own helpers folder."}
+ACT storage_settings get_restic 409 {"needs_confirm": "Download restic 0.20.0 from the restic project on GitHub? It's a 14 MB download and takes 40 MB on disk. restic is the separate free program that makes the backups. Sonomill checks that it's exactly the file it expects and keeps it in its own helpers folder."}
+restic.exe: no helpers folder
+
+$ sonomill doctor -> 1 0s
+Sonomill 0.4.1-beta.25, home C:\Users\runneradmin\Sonomill
+  ffmpeg   MISSING
+  ffprobe  MISSING
+  yt-dlp   C:\Program Files (x86)\pipx\venvs\sonomill\Scripts\yt-dlp.EXE
+  deno     C:\Program Files (x86)\pipx\venvs\sonomill\Scripts\deno.EXE
+  restic   MISSING (needed for backups: press Get it on Settings > Get started once Sonomill runs)
+  rclone   optional (backup repository does not use rclone)
+  apscheduler ok
+  mutagen  ok
+  numpy    ok
+  requests ok
+  PIL      ok
+Install missing tools. Windows: winget install Gyan.FFmpeg restic.restic; install rclone.rclone for rclone backups.
+
+$ sonomill script backup.py run -> 1 0s
+backup FAILED: restic is not installed. Press Get it on System > Backups, or install it yourself (Windows: winget install restic.restic; Debian/Ubuntu: apt install restic).
+
+$ sonomill script backup.py status -> 0 0s
+where:     this computer: C:\Users\runneradmin\sonomill-backups
+restic:    NOT installed
+password:  made on the first run
+last run:  Last backup FAILED: restic is not installed. Press Get it on System > Backups, or install it yourself (Windows: winget install restic.restic; Debian/Ubuntu: apt install restic).
+
+$ ['sonomill', 'script', 'backup.py', 'restore', 'latest', '--target', 'C:\\Users\\runneradmin\\restored'] -> 1 0s
+restic is not installed. Press Get it on System > Backups, or install it yourself (Windows: winget install restic.restic; Debian/Ubuntu: apt install restic).
+restored: 0 files
+
+$ sonomill service install -> 0 0s
+schtasks /Create /F /TN Sonomill /XML C:\Users\RUNNER~1\AppData\Local\Temp\sonomill-task-7i0qm_l0.xml
+SUCCESS: The scheduled task "Sonomill" has successfully been created.
+
+$ schtasks /Query /TN Sonomill /V /FO LIST | findstr /C:"Task To Run" /C:"Status" -> 0 0s
+Status:                               Ready
+Task To Run:                          C:\Program Files (x86)\pipx\venvs\sonomill\Scripts\pythonw.exe -m sonomill run --background --home C:\Users\runneradmin\Sonomill
+
+$ sonomill shortcuts install -> 0 1s
+Sonomill is on the desktop and in the Start menu. It opens the dashboard, and starts Sonomill first if it's off.
+
+$ sonomill stop -> 0 3s
+Sonomill has stopped. `sonomill start` starts it again.
+still answering after stop: 0
+
+===== the way back to 0.4.0
+
+$ python -m pipx install --force git+https://github.com/1maginated/sonomill@v0.4.0 -> 0 74s
+creating virtual environment...
+determining package name from 'git+https://github.com/1maginated/sonomill@v0.4.0'...
+creating virtual environment...
+installing sonomill from spec 'git+https://github.com/1maginated/sonomill@v0.4.0'...
+Installing to existing venv 'sonomill'
+  installed package sonomill 0.4.0, installed using Python 3.13.17
+  These apps are now available
+    - sonomill.exe
+done! ✨ 🌟 ✨
+
+$ sonomill upgrade -> 0 1s
+Sonomill 0.4.0 in C:\Users\runneradmin\Sonomill: 44 added, 137 updated, 135 removed, 311 unchanged
+
+$ sonomill start -> 0 5s
+Sonomill is running. Open http://127.0.0.1:4540  (`sonomill stop` stops it.)
+UP: dashboard and listener page after 0s
+info {"local": true, "global": [{"label": "Project (C:\\navidrome)", "path": "C:\\Users\\runneradmin\\Sonomill", "exists": true}, {"label": "Covers", "path": "C:\\Users\\runneradmin\\Sonomill\\music\\covers", "exists": false}, {"label": "Library", "path": "C:\\Users\\runneradmin\\Sonomill\\music\\library
+
+$ sonomill stop -> 0 3s
+Sonomill has stopped. `sonomill start` starts it again.
+== tail dashboard.log 2026-12-26 04:50:21 === dashboard start
+2026-12-26 04:50:24 === dashboard exited 130: stopped (scheduler shutting down)
+2026-12-26 04:51:43 === dashboard start
+2026-12-26 04:53:49 === dashboard exited 130: stopped (scheduler shutting down)
+2026-12-26 04:55:14 === dashboard start
+2026-12-26 04:55:17 === dashboard exited 130: stopped (scheduler shutting down)
+
+== tail listen-receiver.log isten_receiver: listening on 127.0.0.1:8766, data C:\Users\runneradmin\Sonomill\digest\youtube-listens.jsonl, token in C:\Users\runneradmin\Sonomill\listen-receiver.token (not shown)
+2026-12-26 04:50:24 === listen-receiver exited 130: stopped (scheduler shutting down): listen_receiver: listening on 127.0.0.1:8766, data C:\Users\runneradmin\Sonomill\digest\youtube-listens.jsonl, token in C:\Users\runneradmin\Sonomill\listen-receiver.token (not shown)
+2026-12-26 04:51:43 === listen-receiver start
+2026-12-26 04:51:43   listen_receiver: listening on 127.0.0.1:8766, data C:\Users\runneradmin\Sonomill\digest\youtube-listens.jsonl, token in C:\Users\runneradmin\Sonomill\listen-receiver.token (not shown)
+2026-12-26 04:53:49 === listen-receiver exited 130: stopped (scheduler shutting down): listen_receiver: listening on 127.0.0.1:8766, data C:\Users\runneradmin\Sonomill\digest\youtube-listens.jsonl, token in C:\Users\runneradmin\Sonomill\listen-receiver.token (not shown)
+2026-12-26 04:55:14 === listen-receiver start
+2026-12-26 04:55:14   listen_receiver: listening on 127.0.0.1:8766, data C:\Users\runneradmin\Sonomill\digest\youtube-listens.jsonl, token in C:\Users\runneradmin\Sonomill\listen-receiver.token (not shown)
+2026-12-26 04:55:17 === listen-receiver exited 130: stopped (scheduler shutting down): listen_receiver: listening on 127.0.0.1:8766, data C:\Users\runneradmin\Sonomill\digest\youtube-listens.jsonl, token in C:\Users\runneradmin\Sonomill\listen-receiver.token (not shown)
+
+== tail listener-page.log 2026-12-26 04:50:21 === listener-page start
+2026-12-26 04:50:21   Sonomill listener page on http://127.0.0.1:4541/
+2026-12-26 04:50:24 === listener-page exited 130: stopped (scheduler shutting down): Sonomill listener page on http://127.0.0.1:4541/
+2026-12-26 04:51:43 === listener-page start
+2026-12-26 04:51:43   Sonomill listener page on http://127.0.0.1:4541/
+2026-12-26 04:53:49 === listener-page exited 130: stopped (scheduler shutting down): Sonomill listener page on http://127.0.0.1:4541/
+2026-12-26 04:55:14 === listener-page start
+2026-12-26 04:55:14   Sonomill listener page on http://127.0.0.1:4541/
+2026-12-26 04:55:17 === listener-page exited 130: stopped (scheduler shutting down): Sonomill listener page on http://127.0.0.1:4541/
+
+== tail models.log 2026-12-26 04:52:43 === models start (at start 1m)
+2026-12-26 04:52:43   models> no extras switched on; nothing to download
+2026-12-26 04:52:43 models: exit 0 in 0s: no extras switched on; nothing to download
+2026-12-26 04:52:43 === models end: exit 0
+
+== tail nowplaying-poll.log 2026-12-26 04:50:21 === nowplaying-poll start
+2026-12-26 04:50:21   poll failed (1 in a row): Navidrome login is not configured; run python -m sonomill.accounts.set_login first
+2026-12-26 04:50:24 === nowplaying-poll exited 130: stopped (scheduler shutting down): poll failed (1 in a row): Navidrome login is not configured; run python -m sonomill.accounts.set_login first
+2026-12-26 04:51:43 === nowplaying-poll start
+2026-12-26 04:51:43   poll failed (1 in a row): Navidrome login is not configured; run python -m sonomill.accounts.set_login first
+2026-12-26 04:53:49 === nowplaying-poll exited 130: stopped (scheduler shutting down): poll failed (1 in a row): Navidrome login is not configured; run python -m sonomill.accounts.set_login first
+2026-12-26 04:55:14 === nowplaying-poll start
+2026-12-26 04:55:14   poll failed (1 in a row): Navidrome login is not configured; run python -m sonomill.accounts.set_login first
+2026-12-26 04:55:17 === nowplaying-poll exited 130: stopped (scheduler shutting down): poll failed (1 in a row): Navidrome login is not configured; run python -m sonomill.accounts.set_login first
+
+== tail sonomill.log , cover-ai, dashboard, discovery-weekly, health-alerts, library-sync, listen-receiver, listener-page, models, morning-check, nightly-digest, nowplaying-poll, tempo-tiers)
+Starting Sonomill. The first time can take a minute or two ...
+scheduler: stopping, asked for from the dashboard or the command line
+
+Sonomill is running. Open http://127.0.0.1:4540 on this computer.
+Your listener page, for you and anyone you invite: http://127.0.0.1:4541/sonomill/
+scheduler: stopping
+scheduler: 14 jobs loaded (backup, cover-ai, dashboard, discovery-weekly, health-alerts, library-sync, listen-receiver, listener-page, models, morning-check, nightly-digest, nowplaying-poll, sound-data, tempo-tiers)
+Starting Sonomill. The first time can take a minute or two ...
+
+Sonomill is running. Open http://127.0.0.1:4540 on this computer.
+Your listener page, for you and anyone you invite: http://127.0.0.1:4541/sonomill/
+scheduler: stopping, asked for from the dashboard or the command line
+scheduler: stopping
+scheduler: 13 jobs loaded (backup, cover-ai, dashboard, discovery-weekly, health-alerts, library-sync, listen-receiver, listener-page, models, morning-check, nightly-digest, nowplaying-poll, tempo-tiers)
+Starting Sonomill. The first time can take a minute or two ...
+scheduler: stopping, asked for from the dashboard or the command line
+
+Sonomill is running. Open http://127.0.0.1:4540 on this computer.
+Your listener page, for you and anyone you invite: http://127.0.0.1:4541/sonomill/
+scheduler: stopping
+
