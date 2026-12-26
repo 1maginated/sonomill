@@ -40,5 +40,13 @@ class TheEnd(unittest.TestCase):
         self.assertIn("1 of them waits for an admin's OK.", self.finish(["ready", "queued", "waiting"])["message"])
 
 
+class Find(unittest.TestCase):
+    def test_a_song_without_an_album_shows_none(self):
+        from sonoweb import songsearch
+        sub = mock.Mock()
+        sub.search.return_value = {"song": [{"id": "1", "title": "A", "artist": "B", "album": "[Unknown Album]"}, {"id": "2", "title": "C", "artist": "D", "album": "E"}]}
+        self.assertEqual([r["album"] for r in songsearch.server_songs(sub, "x")], ["", "E"])
+
+
 if __name__ == "__main__":
     unittest.main()
