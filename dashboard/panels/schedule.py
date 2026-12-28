@@ -3,6 +3,8 @@ it runs next.
 
 Data and rules live in sonomill/settings/schedule.py, which writes your changes to schedule.json; the scheduler picks them up within
 a minute. Saving asks for confirmation first. Heavy jobs may not start within 20 minutes of each other.
+28 Dec 2026: where Windows scheduled tasks start the jobs, these times mean nothing. Then `list` says when each task runs
+("windows", sonomill/settings/wintasks.py) and the page shows that, with nothing to change.
 Actions: list; save {changes: {job: {"enabled": bool, "every"|"daily"|"weekly": value}}}; reset {job}: back to the shipped time.
 """
 import sys as _sys
@@ -30,6 +32,19 @@ def _how(kind, value, enabled):
     return "%s %s" % (kind, value)
 
 
+def _by_windows(running):
+    """Windows scheduled tasks start the jobs here, not Sonomill's own scheduler."""
+    import sonopaths
+    return sonopaths.SCHEDULER == "windows" and not running
+
+
+def _windows():
+    """{job: [its Windows tasks]}, or None when they can't be read. PowerShell takes some seconds, so an answer is kept a minute."""
+    import feedkit as fk
+    from sonomill.settings import wintasks
+    return fk.bg("schedule.windows", wintasks.read, 60, wait=20)
+
+
 def get():
     from sonomill.settings import schedule as S
     try:
@@ -40,18 +55,21 @@ def get():
                 "alerts": [{"key": "schedule-broken", "level": "warn", "text": "The job times can't be read: %s" % str(e)[:120],
                             "link": "#/settings/schedule"}]}
     alerts = []
-    if any(r["enabled"] for r in rows) and not running:
+    by_windows = _by_windows(running)
+    if any(r["enabled"] for r in rows) and not running and not by_windows:
         alerts.append({"key": "scheduler-not-running", "level": "info", "link": "#/settings/schedule",
-                       "text": "Sonomill's scheduler isn't running here, so these times only apply once it runs. Windows "
-                               "scheduled tasks keep their own times."})
-    return {"data": {"jobs": rows, "running": running, "gap": S.GAP_MIN, "days": list(S.DAYS)},
+                       "text": "Sonomill's scheduler isn't running, so none of these jobs start by themselves."})
+    return {"data": {"jobs": rows, "running": running, "by_windows": by_windows, "gap": S.GAP_MIN, "days": list(S.DAYS)},
             "status": "ok", "alerts": alerts}
 
 
 def act(action, body, ctx):
     from sonomill.settings import schedule as S
     if action == "list":
-        return 200, get()["data"]
+        data = get()["data"]
+        if data.get("by_windows"):
+            data["windows"] = _windows()
+        return 200, data
     if action == "save":
         changes = body.get("changes")
         if not isinstance(changes, dict) or not changes:

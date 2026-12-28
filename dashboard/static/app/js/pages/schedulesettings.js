@@ -61,6 +61,18 @@ function row(j, days) {
   </li>`;
 }
 
+// 28 Dec 2026: a server whose jobs are started by Windows scheduled tasks. Each job says when its task runs; the time is changed in
+// Task Scheduler, so there is nothing to fill in here. tasks: this job's own, or null when Windows didn't answer.
+function windowsRow(j, tasks) {
+  const at = t => { const w = t.times.map(x => (x.kind === 'other' ? x.value : usual({ enabled: true, ...x }))).filter(Boolean); return w.length ? w.join(' and ') : 'at times only Task Scheduler shows'; };
+  const line = t => `Windows task “${esc(t.name)}”${t.on ? '' : ' (switched off)'}: ${esc(at(t))}.${t.next ? ' Next run ' + esc(when(t.next)) + '.' : ''}`;
+  const off = tasks && tasks.length && !tasks.some(t => t.on);
+  return `<li class="sc-row sc-win" data-job="${esc(j.name)}">
+    <div class="sc-head"><b>${esc(j.title)}</b>${off ? statusPill('idle', 'Off') : ''}</div>
+    ${!tasks ? '' : tasks.length ? tasks.map(t => `<p class="sx-foot">${line(t)}</p>`).join('') : '<p class="sx-foot">No Windows task found for this job.</p>'}
+  </li>`;
+}
+
 function read(li) {
   const out = { enabled: li.querySelector('[data-f=enabled]').checked };
   const k = li.querySelector('[data-f=kind]');
@@ -82,8 +94,13 @@ export function mount(root) {
   const body = root.querySelector('#sc-body');
 
   function draw(d) {
-    const warn = d.running ? '' : `<p class="calm sc-warn">Sonomill’s scheduler isn’t running on this server, so these times apply once it runs.
-      Jobs started by Windows scheduled tasks keep the times set in those tasks.</p>`;
+    if (d.by_windows) {
+      body.innerHTML = `<p class="calm sc-warn">${d.windows ? 'Windows starts these jobs on this server. To change a time, open Task Scheduler in Windows.'
+        : 'Windows starts these jobs on this server, but it didn’t say when. Look in Task Scheduler in Windows, or open this page again.'}</p>
+        <ul class="sc-list">${d.jobs.map(j => windowsRow(j, d.windows && (d.windows[j.name] || []))).join('')}</ul>`;
+      return;
+    }
+    const warn = d.running ? '' : '<p class="calm sc-warn">Sonomill’s scheduler isn’t running, so none of these jobs start by themselves. These times apply once it runs.</p>';
     body.innerHTML = `${warn}<ul class="sc-list">${d.jobs.map(j => row(j, d.days)).join('')}</ul>
       <p class="sx-foot">Heavy jobs fill the library or the data drive, so they start at least ${esc(d.gap)} minutes apart. Changes are saved in
       <code>schedule.json</code> and used within a minute.</p>`;
