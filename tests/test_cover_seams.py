@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 
 from sonomill.covers import ai as A  # noqa: E402
 from sonomill.covers import cloud as C  # noqa: E402
+from sonomill.covers import common  # noqa: E402
 from sonomill.covers import panel as P  # noqa: E402
 from sonomill.covers import router as R  # noqa: E402
 from sonomill.covers import seams as Z  # noqa: E402
@@ -520,6 +521,87 @@ def lettering(img, box, colour, stroke=5):
         y = (t, (t + b) // 2, b - stroke)[n % 3]
         d.rectangle((x, y, x + step - 7, y + stroke), fill=colour)
     return img
+
+
+def video(bar=93, logo=None, colour=(235, 235, 235), dark=1.0, side=False, logo_bar=(0, 0, 0)):
+    """A 1280x720 thumbnail as YouTube sends it (a JPEG): a wide film with a black bar above and below, or beside it.
+    logo: where lettering goes, over everything."""
+    size = (1280 - 2 * bar, 720) if side else (1280, 720 - 2 * bar)
+    im = Image.new("RGB", (1280, 720), logo_bar)
+    im.paste(scene(*size).point(lambda v: int(v * dark)), (bar, 0) if side else (0, bar))
+    if logo:
+        lettering(im, logo, colour, 4)
+    b = io.BytesIO()
+    im.save(b, "JPEG", quality=85)
+    return Image.open(b).convert("RGB")
+
+
+class LogoBarTest(Base):
+    """A channel's logo in the lower black bar kept that whole bar in the cover (28 Dec 2026)."""
+    LOGO = (40, 660, 150, 695)
+
+    def cut(self, im):
+        box, _ = common.trim_bars(im)
+        return box, common.trim_logo_bars(im, box)
+
+    def near(self, a, b, off=6):
+        self.assertTrue(all(abs(x - y) <= off for x, y in zip(a, b)), (a, b))
+
+    def test_a_bar_with_a_logo_goes(self):
+        for bar in (60, 93, 120):
+            for dark in (1.0, 0.4):
+                y = 720 - bar + bar // 4
+                old, new = self.cut(video(bar, (40, y, 150, y + bar // 2), dark=dark))
+                self.assertGreater(old[3], 720 - bar + 10, "nothing to fix in this picture")
+                self.near(new, (0, bar, 1280, 720 - bar))
+
+    def test_it_goes_wherever_the_logo_is(self):
+        self.near(self.cut(video(logo=(1130, 660, 1240, 695)))[1], (0, 93, 1280, 627))      # right corner
+        self.near(self.cut(video(logo=(40, 25, 150, 60)))[1], (0, 93, 1280, 627))           # upper bar
+        self.near(self.cut(video(200, (30, 30, 120, 65), side=True))[1], (200, 0, 1080, 720))
+
+    def test_lettering_that_is_more_than_a_logo_stays(self):
+        for name, box in (("a caption", (300, 655, 980, 695)), ("a short word in the middle", (590, 660, 690, 695)),
+                          ("a line from the corner on", (40, 660, 700, 695)), ("a title that starts in the bar", (40, 560, 150, 690))):
+            old, new = self.cut(video(logo=box))
+            self.assertEqual(new, old, name)
+            self.assertGreaterEqual(new[3], box[3] - common.MARGIN, name)
+
+    def test_a_title_in_the_picture_near_its_edge_stays(self):
+        box = (60, 560, 600, 615)
+        old, new = self.cut(video(logo=box))
+        self.assertEqual(new, old)
+        self.assertGreater(new[3], box[3])
+
+    def test_pictures_without_such_bars_stay_as_they_are(self):
+        night = Image.new("RGB", (1280, 720), (4, 4, 4))                    # one dark scene, no edge under the logo
+        night.paste(scene(1280, 300), (0, 93))
+        lettering(night, self.LOGO, (235, 235, 235), 4)
+        for im in (scene(1280, 720), video(), night, Image.new("RGB", (1280, 720))):
+            old, new = self.cut(im)
+            self.assertEqual(new, old)
+
+    def test_neither_way_of_painting_shows_the_model_the_bar(self):
+        b = io.BytesIO()
+        video(logo=self.LOGO).save(b, "JPEG", quality=95)
+        R.save_original("bar", b.getvalue(), covers=self.cov)
+        high = 1024 * 534 / 1280                                           # the film alone, as wide as the cover
+        for method in ("ai_outpaint", "smart_outpaint"):
+            comfy, note = FakeComfy(self.good), {}
+            A.paint("bar", dict(ROW, method=method), S.load(True), comfy, self.cov, note)
+            l, t, r, low = note["box"]
+            self.assertLess(abs((low - t) - high), 12, method)
+            self.assertLess(abs((t + low) / 2 - 512), 3, method)
+            self.assertTrue(note["bars"])
+            self.assertEqual(A.look("bar", dict(ROW, method=method), self.cov, self.whole, note)[2], tuple(note["box"]))
+
+    def test_covers_painted_before_are_checked_where_their_picture_is(self):
+        b = io.BytesIO()
+        video(logo=self.LOGO).save(b, "JPEG", quality=95)
+        R.save_original("bar", b.getvalue(), covers=self.cov)
+        before = A.look("bar", ROW, self.cov, self.whole, {"box": [0, 273, 1024, 751]})[2]
+        now = A.look("bar", ROW, self.cov, self.whole, {"box": [0, 0, 0, 0], "bars": True})[2]
+        self.assertGreater(before[3] - before[1], now[3] - now[1] + 30)
 
 
 class GutterTest(Base):

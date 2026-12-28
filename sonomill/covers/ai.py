@@ -38,6 +38,7 @@ from PIL import Image, ImageFilter, ImageStat
 import sonomill.covers  # noqa: E402  (puts the app folder on the import path)
 HERE = sonomill.covers.app_folder()   # the app folder (was this file's folder before the move)
 from sonomill.covers import changes  # noqa: E402
+from sonomill.covers import common  # noqa: E402
 from sonomill.covers import panel  # noqa: E402
 from sonomill.covers import router as R  # noqa: E402
 from sonomill.covers import seams as Z  # noqa: E402
@@ -346,14 +347,16 @@ def grey_start(pic, side, x, y):
     return base
 
 
-def place(img, method, info, side=SIDE, panels=True):
+def place(img, method, info, side=SIDE, panels=True, bars=True):
     """The picture or panel scaled to fit the square, and its corner there. -> (picture, x, y)
     A sharp panel on a blurred copy of itself is cut out first (panel.py), whatever the method: with some of the uploader's
     blur still beside it, the model would carry on the blur. A panel that is almost square is cropped to the square.
     The router's own inset box goes by sharpness alone and can be half of a dark scene, so its edges have to show too.
-    panels=False: where covers painted before 24 Dec 2026 have their picture."""
+    A black bar with a channel's logo in it goes too (common.trim_logo_bars).
+    panels=False: where covers painted before 24 Dec 2026 have their picture; bars=False: those before 28 Dec 2026."""
     im = R._rgb(img)
-    whole = im.crop(info["content"])
+    content = common.trim_logo_bars(im, info["content"]) if bars else info["content"]
+    whole = im.crop(content)
     found = panel.find(whole) if panels else None
     if found:
         pic = whole.crop(found)
@@ -363,7 +366,9 @@ def place(img, method, info, side=SIDE, panels=True):
             pic = pic.crop(((w - m) // 2, (h - m) // 2, (w - m) // 2 + m, (h - m) // 2 + m))
     else:
         inset = info.get("inset") if method == "smart_outpaint" else None
-        l, t = info["content"][:2]
+        l, t = content[:2]
+        if inset and content != info["content"]:            # the inset was looked for with the bar still there
+            inset = (max(inset[0], l), max(inset[1], t), min(inset[2], content[2]), min(inset[3], content[3]))
         if inset and panels and not panel.holds(whole, (inset[0] - l, inset[1] - t, inset[2] - l, inset[3] - t)):
             inset = None
         pic = im.crop(inset) if inset else whole
@@ -424,10 +429,10 @@ def put_letters(out, pic, x, y):
     return Image.fromarray(a)
 
 
-def canvas(img, method, info, side=SIDE, panels=True):
+def canvas(img, method, info, side=SIDE, panels=True, bars=True):
     """(canvas RGB, mask L) for one picture: the picture or panel scaled to fit, centred, the rest pre-filled with a blur
     fill and white in the mask (white = paint here)."""
-    pic, x, y = place(img, method, info, side, panels)
+    pic, x, y = place(img, method, info, side, panels, bars)
     pw, ph = pic.size
     if method == "smart_outpaint":      # panels: start from the panel's own edge colours, not its paper margin
         base = edge_prefill(pic, side, x, y)
@@ -567,10 +572,12 @@ def _source(vid, row, covers):
 
 
 def _old_place(vid, row, covers, state):
-    """(canvas picture, x, y, mask) for a cover painted earlier. Its state has "box" when it was painted with panels cut out."""
+    """(canvas picture, x, y, mask) for a cover painted earlier. Its state has "box" when it was painted with panels cut out, and
+    "bars" when bars with a logo in them were cut off as well."""
     _, info, im = _source(vid, row or {}, covers)
-    method, panels = (row or {}).get("method") or "ai_outpaint", bool((state or {}).get("box"))
-    return place(im, method, info, panels=panels) + (canvas(im, method, info, panels=panels)[1],)
+    method, state = (row or {}).get("method") or "ai_outpaint", state or {}
+    how_cut = {"panels": bool(state.get("box")), "bars": bool(state.get("bars"))}
+    return place(im, method, info, **how_cut) + (canvas(im, method, info, **how_cut)[1],)
 
 
 def look(vid, row, covers, img, state=None, slack=0):
@@ -610,7 +617,7 @@ def _best(tries, box):
     box: where the kept picture sits
     -> (picture, what to note). A cover that still shows one is kept too, and flagged: it waits for a look."""
     start, out, m = min(tries, key=lambda t: t[2]["score"])
-    return out, {"start": start, "tries": len(tries), "seam": m, "box": list(box)}
+    return out, {"start": start, "tries": len(tries), "seam": m, "box": list(box), "bars": True}
 
 
 def paint_cloud(vid, row, cfg, service, covers, note=None):
