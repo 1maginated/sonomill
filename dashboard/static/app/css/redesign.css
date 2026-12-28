@@ -310,7 +310,7 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 .sc-day { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--fs-small); }
 .sc-act { display: flex; flex-wrap: wrap; gap: var(--s2); }
 /* 28 Dec 2026: a job that a Windows task starts has words only, so they get the whole line */
-.sc-row.sc-win { display: flex; gap: var(--s1); align-items: stretch; }
+.sc-row.sc-win { display: block; }
 .sc-warn { margin: var(--s3) 0 0; }
 @media (pointer: coarse), (max-width: 767px) { .sc-how .inp, .sc-act .btn, .sc-on, .sc-day { min-height: 44px; } }
 
