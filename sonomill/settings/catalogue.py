@@ -605,7 +605,9 @@ def _jobs():
     try:
         from sonomill.settings import schedule
         jobs = schedule.rows()
+        import sonopaths
+        windows = sonopaths.SCHEDULER == "windows" and not schedule.scheduler_running()      # its tasks have times of their own
     except Exception:
         return []
     return [{"key": "", "name": "When it runs: " + j["title"], "page": "settings", "tab": "schedule",
-             "find": ['[data-job="%s"]' % j["name"], "Job times"], "words": "schedule time job night task cron switch off", "value": _when(j)} for j in jobs]
+             "find": ['[data-job="%s"]' % j["name"], "Job times"], "words": "schedule time job night task cron switch off", "value": "Set in Windows" if windows else _when(j)} for j in jobs]

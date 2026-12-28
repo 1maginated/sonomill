@@ -3,16 +3,20 @@ without APScheduler, saved back to schedule.json's "jobs" overrides, and shown b
 import datetime as dt
 import importlib.util
 import json
+import os
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+import sonopaths  # noqa: E402
 from sonomill.settings import schedule as S  # noqa: E402
+from sonomill.settings import wintasks as W  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("panel_schedule_test", ROOT / "dashboard" / "panels" / "schedule.py")
 P = importlib.util.module_from_spec(_spec)
@@ -201,7 +205,6 @@ class Save(Base):
 
     def test_saved_file_loads_in_the_scheduler(self):
         from sonomill.ops import scheduler
-        from unittest import mock
         S.save({"backup": {"weekly": "tue,fri 05:40"}, "library-sync": {"every": "20m"}, "cover-ai": {"enabled": False}})
         if importlib.util.find_spec("apscheduler"):
             jobs = scheduler.load_jobs(self.default, self.user)
@@ -217,6 +220,12 @@ class Save(Base):
 
 
 class Panel(Base):
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(sonopaths, "SCHEDULER", "builtin")
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_get_lists_jobs_and_warns_when_scheduler_is_off(self):
         out = P.get()
         self.assertEqual(out["status"], "ok")
@@ -265,6 +274,96 @@ class Panel(Base):
         self.assertEqual(code, 200)
         self.assertIn("gap", data)
         self.assertEqual(P.act("nope", {}, Ctx())[0], 400)
+
+
+def task(name, cmd="x.exe", state="Ready", nxt=None, *triggers):
+    return {"name": name, "cmd": cmd, "state": state, "next": nxt, "triggers": list(triggers)}
+
+
+DAILY = {"kind": "MSFT_TaskDailyTrigger", "start": "2026-12-18T02:30:00", "days": 0, "step": 1, "rep": ""}
+
+
+class WindowsTasks(Base):
+    """28 Dec 2026: on a server whose jobs Windows starts, the page said 05:15 for a backup that runs at 02:30, and Home said that
+    Sonomill's scheduler wasn't running, which is how it should be there."""
+
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(sonopaths, "SCHEDULER", "windows")
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_home_hears_nothing_and_never_asks_windows(self):
+        with mock.patch.object(P, "_windows", side_effect=AssertionError("the panel's feed must stay quick")):
+            out = P.get()
+        self.assertEqual(out["alerts"], [])
+        self.assertTrue(out["data"]["by_windows"])
+
+    def test_the_page_gets_the_tasks_times(self):
+        found = W.parse(json.dumps([task("Sonomill Backup", "pythonw.exe -m sonomill.ops.backup run", "Ready", "2026-12-29T02:30:00", DAILY)]))
+        with mock.patch.object(P, "_windows", lambda: found):
+            code, data = P.act("list", {}, Ctx())
+        self.assertEqual(data["windows"]["backup"], [{"name": "Sonomill Backup", "on": True, "next": "2026-12-29T02:30:00",
+                                                      "times": [{"kind": "daily", "value": "02:30"}]}])
+
+    def test_with_its_own_scheduler_running_the_page_is_as_before(self):
+        self.status = {"jobs": {"_scheduler": {"heartbeat": dt.datetime.now().replace(microsecond=0).isoformat()}}}
+        with mock.patch.object(P, "_windows", side_effect=AssertionError):
+            code, data = P.act("list", {}, Ctx())
+        self.assertFalse(data["by_windows"])
+        self.assertNotIn("windows", data)
+
+    def test_every_kind_of_time(self):
+        for want, t in (({"kind": "daily", "value": "02:30"}, DAILY),
+                        ({"kind": "weekly", "value": "mon 03:05"}, dict(DAILY, kind="MSFT_TaskWeeklyTrigger", start="2026-01-01T03:05:00", days=2)),
+                        ({"kind": "weekly", "value": "wed,sat,sun 03:05"}, dict(DAILY, kind="MSFT_TaskWeeklyTrigger", start="2026-01-01T03:05:00", days=1 + 8 + 64)),
+                        ({"kind": "every", "value": "8m"}, dict(DAILY, kind="MSFT_TaskTimeTrigger", rep="PT8M")),
+                        ({"kind": "every", "value": "2h"}, dict(DAILY, kind="MSFT_TaskTimeTrigger", rep="PT2H")),
+                        ({"kind": "every", "value": "24h"}, dict(DAILY, kind="MSFT_TaskTimeTrigger", rep="P1D")),
+                        ({"kind": "other", "value": "when Windows starts"}, dict(DAILY, kind="MSFT_TaskBootTrigger", start="")),
+                        ({"kind": "other", "value": ""}, dict(DAILY, step=2)),                       # every second day
+                        ({"kind": "other", "value": ""}, dict(DAILY, start="?"))):
+            self.assertEqual(W._trigger(t), want, t)
+
+    def test_the_task_is_known_by_its_name_or_its_script(self):
+        for job, name, cmd in (("library-sync", "YT Playlist Sync", "wscript.exe run-hidden.vbs"), ("library-sync", "Music", "powershell -File X:/m/task-wrapper.ps1"),
+                               ("nightly-digest", "d", "powershell.exe -File C:/n/run-digest.ps1"), ("cover-ai", "Cover AI Night", "python x.py"),
+                               ("cover-ai", "c", "pythonw.exe cover_ai.py run"), ("discovery-weekly", "d", "powershell -File C:/n/run-discovery.ps1"),
+                               ("tempo-tiers", "t", "pythonw speed-tiers.py --budget 1200 ; pythonw songid.py"),
+                               ("morning-check", "m", "wscript.exe //B run-hidden.vbs py -m sonomill.ops.morning_check"),
+                               ("backup", "b", "pythonw.exe -m sonomill.ops.backup run"), ("health-alerts", "h", "pythonw.exe -m sonomill.ops.health_alerts"),
+                               (None, "Family photos backup", "robocopy.exe C:/a E:/a"), (None, "Boot Check", "powershell boot-check.ps1")):
+            self.assertEqual(W.job_of({"name": name, "cmd": cmd}), job, (name, cmd))
+
+    def test_a_task_that_is_off_and_answers_that_are_none(self):
+        out = W.parse(json.dumps(task("Sonomill Backup", "", "Disabled", "2026-12-29T02:30:00", DAILY)))      # one task, not a list
+        self.assertEqual((out["backup"][0]["on"], out["backup"][0]["next"]), (False, None))
+        self.assertEqual(W.parse("[null]"), {})
+        with self.assertRaises(ValueError):
+            W.parse("")
+
+    def test_the_settings_search_does_not_say_a_wrong_time(self):
+        from sonomill.settings import catalogue
+        self.assertEqual({j["value"] for j in catalogue._jobs()}, {"Set in Windows"})
+        with mock.patch.object(sonopaths, "SCHEDULER", "builtin"):
+            self.assertIn("Daily at 05:15", {j["value"] for j in catalogue._jobs()})
+
+    @unittest.skipUnless(os.name == "nt" and os.environ.get("GITHUB_ACTIONS"), "makes a real scheduled task on GitHub's Windows computer")
+    def test_real_tasks(self):
+        import subprocess
+        name = "Sonomill schedule test"
+
+        def ps(cmd):
+            subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd], check=True, capture_output=True, timeout=120)
+        ps("$a=New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c rem speed-tiers.py'; "
+           "$t=@((New-ScheduledTaskTrigger -Daily -At 2:30AM),(New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Thursday -At 3:05AM),"
+           "(New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 10))); "
+           "Register-ScheduledTask -TaskName '%s' -Action $a -Trigger $t -Force | Out-Null" % name)
+        self.addCleanup(ps, "Unregister-ScheduledTask -TaskName '%s' -Confirm:$false" % name)
+        got = W.read()["tempo-tiers"]
+        self.assertEqual((len(got), got[0]["name"], got[0]["on"]), (1, name, True))
+        self.assertEqual(got[0]["times"], [{"kind": "daily", "value": "02:30"}, {"kind": "weekly", "value": "mon,thu 03:05"}, {"kind": "every", "value": "10m"}])
+        self.assertRegex(got[0]["next"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$")
 
 
 class Wiring(unittest.TestCase):
