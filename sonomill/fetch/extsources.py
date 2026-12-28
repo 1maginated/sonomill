@@ -780,13 +780,30 @@ def _found_nothing(data):
 
 MB_WAITS = (3, 6)          # seconds before the second and third try, for jobs nobody is watching
 MB_WAITS_SOON = (1.5, 2.5)  # the same when a person is waiting; the gate still keeps every call 1.1 s apart
+# 28 Dec 2026: MusicBrainz refused 6 of 8 calls sent well apart from the owner's server ("currently busy", 503, over within half a
+# second, "Retry-After: 1"). It turns calls away at random while it is overloaded, so more tries, not longer waits, get an answer.
+# In all these take no longer than the waits above.
+MB_BUSY = (1, 2, 3, 3)
+MB_BUSY_SOON = (1, 1, 2)
+MB_AFTER_MAX = 10           # seconds: the longest Retry-After that is waited for
+
+
+def _refused(e):
+    """Seconds MusicBrainz asks to wait when it is busy (503) or thinks we ask too much (429); None for anything else."""
+    if getattr(e, "code", None) not in (429, 503):
+        return None
+    try:
+        return max(0, int((getattr(e, "headers", None) or {}).get("Retry-After") or 0))
+    except (TypeError, ValueError):
+        return 0
 
 
 def mb_get(path, params, cfg, retries=3, max_age=None, waits=MB_WAITS):
     """One MusicBrainz call through the machine-wide 1.1 s gate and the cache. -> parsed JSON, or {"_error": why} when
-    MusicBrainz didn't answer: that is never "nothing found", so callers must look for it.
+    MusicBrainz didn't answer: that is never "nothing found", so callers must look for it. "_busy": True with it says that it
+    refused every try at once, so the next call may well work.
     max_age: seconds a cached answer stays good (default 30 days); new-release checks pass a day so they see news.
-    waits: how long to hold off before each new try."""
+    waits: how long to hold off before each new try; a busy MusicBrainz is asked more often than that (MB_BUSY)."""
     url = MB_API + path + "?" + urllib.parse.urlencode(dict(params, fmt="json"))
     keep = MB_CACHE_DAYS * 86400 if max_age is None else max_age
     con = _mb_db()
@@ -797,7 +814,8 @@ def mb_get(path, params, cfg, retries=3, max_age=None, waits=MB_WAITS):
             if not _found_nothing(data) or _clock() - row[0] < min(keep, MB_EMPTY_S):
                 return data
         ua = _user_agent(cfg)
-        for attempt in range(retries):
+        busy, refusals, attempt = MB_BUSY_SOON if waits is MB_WAITS_SOON else MB_BUSY, 0, 0
+        while True:
             con.execute("BEGIN IMMEDIATE")            # one waiter at a time across processes
             try:
                 g = con.execute("SELECT t FROM gate WHERE k='mb'").fetchone()
@@ -812,9 +830,17 @@ def mb_get(path, params, cfg, retries=3, max_age=None, waits=MB_WAITS):
             except Exception as e:                    # 503 = slow down; anything else: try again a little later
                 if getattr(e, "code", None) == 404:   # an id or link MusicBrainz doesn't have: asking again changes nothing
                     return {"_error": type(e).__name__, "_missing": True}
-                if attempt + 1 == retries:
+                after = _refused(e)
+                if after is not None:
+                    if refusals == len(busy) or after > MB_AFTER_MAX:
+                        return {"_error": type(e).__name__, "_busy": True}
+                    _sleep(max(after, busy[refusals]))
+                    refusals += 1
+                    continue
+                attempt += 1
+                if attempt >= retries:
                     return {"_error": type(e).__name__}
-                _sleep(waits[min(attempt, len(waits) - 1)])
+                _sleep(waits[min(attempt - 1, len(waits) - 1)])
                 continue
             con.execute("INSERT OR REPLACE INTO cache VALUES (?, ?, ?)", (url, _clock(), body))
             return json.loads(body)

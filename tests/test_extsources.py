@@ -7,7 +7,7 @@ source tags and MBIDs on an MP3; MusicBrainz matching (confident, doubtful, cach
 the quarantine (preview skipped, short file rejected, no second download); promote (dry run, apply, no overwrite);
 bandcampsync purchases (off by default, arguments, tagging).
 """
-import json, os, shutil, sys, tempfile, time, unittest
+import json, os, shutil, sys, tempfile, time, unittest, urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -269,6 +269,41 @@ class MusicBrainz(Base):
         waits.clear()
         self.es.mb_get("artist", {"query": "b"}, self.cfg())
         self.assertEqual([w for w in waits if w in self.es.MB_WAITS], [3, 6])
+
+    def refusing(self, times, after="1"):
+        """MusicBrainz as it answered the owner's server on 28 Dec 2026: 503 at once, then an answer. -> the waits, seconds"""
+        self.t0 = getattr(self, "t0", 0) + 1000.0                      # each time later than the last, as a real clock
+        waits, now, left = [], [self.t0], [times]
+        self.es._clock = lambda: now[0]
+        self.es._sleep = lambda s: (waits.append(s), now.__setitem__(0, now[0] + s))
+
+        def get(url, ua):
+            if left[0]:
+                left[0] -= 1
+                raise urllib.error.HTTPError(url, 503, "busy", {"Retry-After": after} if after else {}, None)
+            return '{"count": 1, "artists": [{"id": "a"}]}'
+        self.es._http_get = get
+        return waits
+
+    def test_a_busy_musicbrainz_is_asked_more_often(self):
+        self.refusing(4)
+        self.assertEqual(self.es.mb_get("artist", {"query": "a"}, self.cfg())["count"], 1)
+        waits = self.refusing(99)
+        self.assertEqual(self.es.mb_get("artist", {"query": "b"}, self.cfg()), {"_error": "HTTPError", "_busy": True})
+        self.assertLess(sum(waits), 13)
+        waits = self.refusing(99)
+        self.es.mb_get("artist", {"query": "c"}, self.cfg(), waits=self.es.MB_WAITS_SOON)         # somebody waits at the page
+        self.assertLess(sum(waits), 6)
+
+    def test_it_waits_as_long_as_musicbrainz_asks(self):
+        waits = self.refusing(1, after="7")
+        self.es.mb_get("artist", {"query": "a"}, self.cfg())
+        self.assertIn(7, waits)
+        waits = self.refusing(1, after="300")                                                      # not in this run
+        self.assertTrue(self.es.mb_get("artist", {"query": "b"}, self.cfg())["_busy"])
+        self.assertLess(sum(waits), 2)
+        self.refusing(1, after="")
+        self.assertEqual(self.es.mb_get("artist", {"query": "c"}, self.cfg())["count"], 1)
 
     def test_network_error_is_reported_not_raised(self):
         def boom(url, ua):

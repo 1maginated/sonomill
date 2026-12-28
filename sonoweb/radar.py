@@ -8,7 +8,8 @@ listener who didn't switch their own off under You > Preferences:
      song the listener already has. When that gives nothing, an artist with the same name counts only if one of their songs is
      in the listener's library too. An artist nobody can tell apart is left out and named on the page.
   3. Their new songs: releases that came out in the last few weeks, read from the artist's page on YouTube Music. When an
-     artist isn't found there, MusicBrainz is asked, as Library > Following does (sonomill/ops/follow.py, roadmap 53).
+     artist isn't found there, Deezer is asked (deezer.py), then MusicBrainz, as Library > Following does
+     (sonomill/ops/follow.py, roadmap 53). Their songs are then looked up on YouTube.
      From an album only a few songs; live, karaoke and instrumental versions and songs the listener has are left out.
   4. The songs go through the request queue (kind "radar"), so the server's hourly limit, storage cap, blocked words and "is it
      here already" hold. They land in the playlist "Release Radar", newest first. They get no heart and use up none of the
@@ -37,7 +38,7 @@ from pathlib import Path
 
 if __package__ in (None, ""):              # run as a script (run-digest.ps1): python C:\navidrome\sonoweb\radar.py
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from sonoweb import catalog, reqqueue, settings as S, songsearch  # noqa: E402
+from sonoweb import catalog, deezer, reqqueue, settings as S, songsearch  # noqa: E402
 from sonomill.core import durable  # noqa: E402
 
 FILE = "release-radar.json"
@@ -54,7 +55,11 @@ REMOVED_DAYS = 30
 BUDGET_S = 420             # nothing is asked after this; the artists left come first the next night
 DRY_BUDGET_S = 900         # a dry run: somebody waits for it, and it should show real songs
 KNOWN_SHARE = 0.6          # of that time for artists known from before, while there are artists still to be found
-MB_GIVE_UP = 2             # MusicBrainz isn't asked any more tonight after this many calls in a row without an answer
+MB_GIVE_UP = 2             # MusicBrainz isn't asked any more tonight after this many calls in a row without an answer ...
+MB_BUSY = 6                # ... or this many it refused at once because it is busy: those are over in seconds, and the next may work
+DZ_GIVE_UP = 2             # the same for Deezer
+YT_BARE = 5                # YouTube Music isn't asked any more tonight after this many artists in a row whose page shows no releases
+LATE_DAYS = 10             # a release whose songs still aren't on YouTube after this many days isn't looked for any more
 YT_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 NOT_ARTISTS = {"", "various artists", "unknown artist", "unknown", "va"}
 _TAIL = r"(?:[\(\[][^\)\]]*\b(?:%s)\b[^\)\]]*[\)\]]|\s[-\u2013]\s[^-\u2013]*\b(?:%s)\b[^-\u2013]*$)"
@@ -131,7 +136,7 @@ def _weights(uid, songs):
 
 def artists(songs, weights, limit=MAX_ARTISTS):
     """[{"key", "name", "sids", "titles"}], most played first: sids are the songs they played most, titles the base titles of
-    every song by the artist in their library, to tell namesakes apart."""
+    every song by the artist in their library, to tell namesakes apart, heard the names of the songs they played most."""
     by = {}
     for s in songs:
         k = _fold(s["artist"])
@@ -142,32 +147,30 @@ def artists(songs, weights, limit=MAX_ARTISTS):
         w = float(weights.get(s["sid"]) or 0)
         if w > 0:
             a["w"] += w
-            a["heard"].append((w, s["sid"]))
+            a["heard"].append((w, s["sid"], s["title"]))
     out = [a for a in by.values() if len(a["heard"]) >= MIN_SONGS]
     out.sort(key=lambda a: (-a["w"], a["name"]))
     return [{"key": a["key"], "name": a["name"], "titles": a["titles"],
-             "sids": [sid for _w, sid in sorted(a["heard"], reverse=True) if YT_ID.match(sid)][:3]} for a in out[:limit]]
+             "sids": [sid for _w, sid, _t in sorted(a["heard"], reverse=True) if YT_ID.match(sid)][:3],
+             "heard": [t for _w, _sid, t in sorted(a["heard"], reverse=True)][:3]} for a in out[:limit]]
 
 
 # ---------------------------------------------------------------------------------------------------- 2. who they are
-def identify(artist, yt, mb):
-    """"yt:<channel>" or "mb:<id>" for this artist, or None when nobody can say which one it is. Raises only when neither
-    service could be asked, so a bad night isn't remembered as "not found"."""
-    broke = 0
-    try:
-        got = _identify_yt(artist, yt)
-        if got:
-            return got
-    except Exception:                                # noqa: BLE001  YouTube Music's pages change; MusicBrainz is next
-        broke += 1
-    try:
-        got = _identify_mb(artist, mb)
-        if got:
-            return got
-    except Exception:                                # noqa: BLE001
-        broke += 1
+def identify(artist, yt, mb, dz=None):
+    """"yt:<channel>", "dz:<id>" or "mb:<id>" for this artist, or None when nobody can say which one it is. Raises when one of
+    them couldn't be asked and the others don't know, so a bad night isn't remembered as "not found"."""
+    broke = []
+    for ask, service in ((_identify_yt, yt), (_identify_dz, dz), (_identify_mb, mb)):
+        if service is None:
+            continue
+        try:
+            got = ask(artist, service)
+            if got:
+                return got
+        except Exception as e:                       # noqa: BLE001  YouTube Music's pages change; the next one is asked
+            broke.append(type(e).__name__)
     if broke:
-        raise RuntimeError("couldn't be looked up")
+        raise RuntimeError("couldn't be looked up (%s)" % ", ".join(broke))
     return None
 
 
@@ -191,16 +194,39 @@ def _identify_yt(artist, yt):
                         return "yt:" + a["id"]
                 except Exception:                    # noqa: BLE001  an ordinary channel, not an artist's page
                     pass
+    unread, looked = None, 0
     for h in (yt.search(artist["name"], filter="artists", limit=3) or [])[:3]:
         if not h.get("browseId") or _fold(h.get("artist")) != artist["key"]:
             continue
-        page = yt.get_artist(h["browseId"]) or {}
+        try:
+            page = yt.get_artist(h["browseId"]) or {}
+        except LookupError as e:                     # not an artist's page: ytmusicapi misses the parts it looks for
+            unread = e
+            continue
+        if not _has_releases(page):
+            continue
+        looked += 1
         names = [r.get("title") for k in ("songs", "singles", "albums") for r in (page.get(k) or {}).get("results") or []]
-        if _has_releases(page) and any(base(n) in artist["titles"] for n in names if n):
+        if any(base(n) in artist["titles"] for n in names if n):
+            _shown(yt, True)
             return "yt:" + h["browseId"]
+    if looked or unread:
+        _shown(yt, bool(looked))
+    if unread:
+        raise unread
     if tried and failed == tried:
         raise RuntimeError("YouTube Music didn't answer")
     return None
+
+
+def _shown(yt, releases):
+    if isinstance(yt, _Net):
+        yt.shown(releases)
+
+
+def _identify_dz(artist, dz):
+    aid = deezer.find(artist, dz)
+    return "dz:%d" % aid if aid else None
 
 
 def _identify_mb(artist, mb):
@@ -267,8 +293,39 @@ def read_yt(aid, name, known, yt, today, since):
     return out, seen
 
 
-def read_mb(aid, known, mb, search, today, since, per):
-    """The same from MusicBrainz, for an artist YouTube Music doesn't show. Each song is then found on YouTube Music."""
+def _on_youtube(rid, title, day, kind, tracks, per, search, today, name):
+    """(the release with its songs as they are on YouTube or None, is it done with?). The songs of a release from Deezer or
+    MusicBrainz are looked up by name, artist and length, and the artist's whole name has to be there. With none on YouTube yet
+    it is looked up again the next night, for LATE_DAYS after it came out."""
+    from sonomill.ops import playlist_sync, release_get
+    found, theirs = [], set(playlist_sync.words(name)) - {"the", "and"}
+
+    def by_them(q, n):
+        return [c for c in search(q, n) or [] if theirs <= set(playlist_sync.words("%s %s" % (c.get("artist") or "", c.get("title") or "")))]
+    for t in pick(tracks, per):
+        c = release_get.best(t, by_them)
+        if c:
+            found.append({"vid": c["ext_id"], "title": t["title"], "artist": t["artist"], "duration": t["duration"]})
+    if found:
+        return {"id": rid, "title": title, "date": day, "type": kind, "tracks": found}, True
+    return None, day < (date.fromisoformat(today) - timedelta(days=LATE_DAYS)).isoformat()
+
+
+def read_dz(aid, name, known, dz, search, today, since, per):
+    """(new releases, release ids to remember) of an artist on Deezer. known: ids read before."""
+    known, out, seen = set(known or ()), [], set()
+    for r in [r for r in deezer.released(aid, since, today, dz) if str(r["id"]) not in known][:READS_PER_ARTIST]:
+        rel, done = _on_youtube(str(r["id"]), str(r.get("title") or ""), r["release_date"], str(r.get("record_type") or "").title(),
+                                deezer.songs(r["id"], dz), per, search, today, name)
+        if done:
+            seen.add(str(r["id"]))
+        if rel:
+            out.append(rel)
+    return out, seen
+
+
+def read_mb(aid, name, known, mb, search, today, since, per):
+    """The same from MusicBrainz, for an artist neither YouTube Music nor Deezer shows."""
     from sonomill.ops import follow, release_get
     groups = follow.release_groups(aid, mb)
     if groups is None:
@@ -282,14 +339,14 @@ def read_mb(aid, known, mb, search, today, since, per):
         if opened >= READS_PER_ARTIST:
             break
         opened += 1
-        found = []
-        for t in pick(release_get.release_tracks(g["id"], mb) or [], per):
-            c = release_get.best(t, search)
-            if c:
-                found.append({"vid": c["ext_id"], "title": t["title"], "artist": t["artist"], "duration": t["duration"]})
-        if found:                                    # nothing there yet: looked up again the next night
+        tracks = release_get.release_tracks(g["id"], mb)
+        if tracks is None:                           # no answer about this one: the next night
+            continue
+        rel, done = _on_youtube(g["id"], g.get("title") or "", day, g.get("primary-type") or "", tracks, per, search, today, name)
+        if done:
             seen.add(g["id"])
-            out.append({"id": g["id"], "title": g.get("title") or "", "date": day, "type": g.get("primary-type") or "", "tracks": found})
+        if rel:
+            out.append(rel)
     return out, seen
 
 
@@ -314,11 +371,13 @@ class OutOfTime(RuntimeError):
 
 
 class _Net:
-    """YouTube Music and MusicBrainz for one run: nothing is asked once the time is over, an artist's page is fetched once,
-    and a MusicBrainz that doesn't answer stops being asked, since each of its calls waits up to a minute and a half."""
+    """YouTube Music, Deezer and MusicBrainz for one run: nothing is asked once the time is over, an artist's page is fetched
+    once, and a service that doesn't answer stops being asked, since each of its calls can wait up to a minute and a half.
+    A service that can't help tonight reads as None, and identify() leaves it out."""
 
-    def __init__(self, yt, mb, deadline):
-        self._yt, self._mb, self.deadline, self._pages, self._silent = yt, mb, deadline, {}, 0
+    def __init__(self, yt, mb, dz, deadline, log=print):
+        self._yt, self._mb, self._dz, self.deadline, self._pages, self.log = yt, mb, dz, deadline, {}, log
+        self._silent = self._busy = self._dz_silent = self._bare = 0
 
     def _due(self):
         if _clock() > self.deadline:
@@ -342,13 +401,47 @@ class _Net:
             self._pages[cid] = self.__getattr__("get_artist")(cid)
         return self._pages[cid]
 
+    def shown(self, releases):
+        """Did the pages YouTube Music found for an artist show releases? Where it isn't offered they are ordinary channel pages
+        with playlists only (28 Dec 2026, the owner's server), so several artists in a row without any say that asking on is no use."""
+        if self._bare >= YT_BARE:
+            return
+        self._bare = 0 if releases else self._bare + 1
+        if self._bare >= YT_BARE:
+            self.log("radar: YouTube Music shows no artist's releases here (it isn't offered in every country), so it isn't asked "
+                     "any more in this run; Deezer and MusicBrainz are")
+
+    def music(self):
+        return self if self._bare < YT_BARE else None
+
+    def deezer(self):
+        return self.dz if self._dz_silent < DZ_GIVE_UP else None
+
+    def dz(self, path, **q):
+        self._due()
+        if self._dz_silent >= DZ_GIVE_UP:
+            raise deezer.NoAnswer("gave up tonight")
+        try:
+            ans = self._dz(path, **q)
+        except Exception:
+            self._dz_silent += 1
+            if self._dz_silent == DZ_GIVE_UP:
+                self.log("radar: Deezer doesn't answer, so it isn't asked any more in this run")
+            raise
+        self._dz_silent = 0
+        return ans
+
     def mb(self, path, params, **k):
         self._due()
-        if self._silent >= MB_GIVE_UP:
+        if self._silent >= MB_GIVE_UP or self._busy >= MB_BUSY:
             return {"_error": "gave up tonight"}
         ans = self._mb(path, params, **k)
         lost = not isinstance(ans, dict) or (ans.get("_error") and not ans.get("_missing"))
-        self._silent = self._silent + 1 if lost else 0
+        busy = bool(lost and isinstance(ans, dict) and ans.get("_busy"))
+        self._silent = self._silent + 1 if lost and not busy else 0
+        self._busy = self._busy + 1 if busy else 0
+        if self._silent == MB_GIVE_UP or self._busy == MB_BUSY:
+            self.log("radar: MusicBrainz %s, so it isn't asked any more in this run" % ("is too busy" if busy else "doesn't answer"))
         return ans
 
 
@@ -359,13 +452,18 @@ def read(aid, name, shared, net, search, cfg, now):
     rec, (src, plain) = shared["artists"].get(aid), aid.split(":", 1)
     if src == "yt":
         new, seen = read_yt(plain, name, rec and rec.get("seen"), net, today, keep_from)
+    elif src == "dz":
+        new, seen = read_dz(plain, name, rec and rec.get("seen"), net.dz, search, today, keep_from, cfg["radar_per_release"])
     else:
-        new, seen = read_mb(plain, rec and rec.get("seen"), net.mb, search, today, keep_from, cfg["radar_per_release"])
+        new, seen = read_mb(plain, name, rec and rec.get("seen"), net.mb, search, today, keep_from, cfg["radar_per_release"])
     rec = rec or {"seen": [], "releases": []}
     rec.update(name=name, at=now, seen=(rec["seen"] + sorted(seen))[-600:],
                releases=[r for r in rec["releases"] if r["date"] >= keep_from] + new)
     shared["artists"][aid] = rec
     return len(new)
+
+
+FOUND = {"yt": "YouTube Music", "dz": "Deezer", "mb": "MusicBrainz"}
 
 
 def look_up(wanted, new, shared, states, ids, net, search, cfg, now, log, dry=False):
@@ -399,10 +497,12 @@ def look_up(wanted, new, shared, states, ids, net, search, cfg, now, log, dry=Fa
         (uid, a), t = new[0], _clock()
         who, tried = states[uid]["who"], states[uid].setdefault("tried", {})
         try:
-            aid = identify(a, net, net.mb)
-        except Exception:                            # noqa: BLE001  neither answered: asked again, behind the others
+            aid = identify(a, net.music(), net.mb, net.deezer())
+        except Exception as e:                       # noqa: BLE001  no answer: asked again, behind the others
             if _clock() > net.deadline:
                 break
+            if dry:
+                log("  %s: %s (%.0f s)" % (a["name"], e, _clock() - t))
             new.pop(0)
             tried[a["key"]], lost = now, lost + 1
             continue
@@ -410,7 +510,7 @@ def look_up(wanted, new, shared, states, ids, net, search, cfg, now, log, dry=Fa
         tried.pop(a["key"], None)
         who[a["key"]] = {"id": aid, "at": now}
         if dry:
-            log("  %s: %s (%.0f s)" % (a["name"], "found" if aid else "can't tell which artist this is", _clock() - t))
+            log("  %s: %s (%.0f s)" % (a["name"], "found on " + FOUND[aid[:2]] if aid else "can't tell which artist this is", _clock() - t))
         if aid:
             ids[uid][a["key"]] = aid
             if aid not in wanted:
@@ -661,7 +761,7 @@ def _people(only=None):
             yield {"id": nd, "username": name, "uid": u["uid"], "is_admin": u["uid"] == users.OWNER_UID}
 
 
-def run(dry=False, only=None, log=print, now=None, yt=None, mb=None, search=None, people=None, budget=None):
+def run(dry=False, only=None, log=print, now=None, yt=None, mb=None, dz=None, search=None, people=None, budget=None):
     cfg = S.requests()
     if not (cfg["enabled"] and cfg["youtube_music"]):
         log("radar: song requests or YouTube Music are switched off, so nothing new is fetched")
@@ -669,7 +769,7 @@ def run(dry=False, only=None, log=print, now=None, yt=None, mb=None, search=None
     from sonoweb import mydash
     from sonomill.ops import follow, playlist_sync
     now, search = now or time.time(), search or playlist_sync._ytm_search
-    net = _Net(yt, mb or follow._mb_default, _clock() + (budget or (DRY_BUDGET_S if dry else BUDGET_S)))
+    net = _Net(yt, mb or follow._mb_default, dz or deezer.ask, _clock() + (budget or (DRY_BUDGET_S if dry else BUDGET_S)), log)
     people = list(_people(only)) if people is None else people
     shared, states, on = _read(shared_file()), {}, {}
     today = date.fromtimestamp(now).isoformat()
