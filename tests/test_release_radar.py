@@ -24,7 +24,7 @@ from sonomill.core import ndread, users  # noqa: E402
 from sonomill.fetch import sources  # noqa: E402
 from sonomill.listening import taste  # noqa: E402
 from sonomill.settings import admin_setup, mixes  # noqa: E402
-from sonoweb import catalog, mydash, radar, reqqueue, settings as S  # noqa: E402
+from sonoweb import catalog, deezer, mydash, radar, reqqueue, settings as S  # noqa: E402
 from tests.test_sonoweb import USER, Temp  # noqa: E402
 
 DAY = 86400
@@ -86,6 +86,10 @@ def nobody_mb(path, params, max_age=None):
     return {"artists": [], "release-groups": [], "release-group-count": 0}
 
 
+def nobody_dz(path, **q):
+    return {"data": []}
+
+
 class RadarTemp(Temp):
     def setUp(self):
         super().setUp()
@@ -111,7 +115,8 @@ class RadarTemp(Temp):
         self.set_cfg(requests={"radar_enabled": True})
 
     def run_radar(self, now=None, people=(USER,), log=QUIET, **kw):
-        return radar.run(now=now or self.now, yt=self.yt, mb=nobody_mb, search=lambda q, n: [], people=list(people), log=log, **kw)
+        kw = dict({"mb": nobody_mb, "dz": nobody_dz, "search": lambda q, n: []}, **kw)
+        return radar.run(now=now or self.now, yt=self.yt, people=list(people), log=log, **kw)
 
     def rows(self):
         con = reqqueue.connect()
@@ -422,6 +427,202 @@ class SlowTest(RadarTemp):
         self.assertRegex(" ".join(out), r"\d+ artist\(s\) couldn't be looked up")
         self.assertGreater(len(self.rows()), 5)
         self.assertEqual(radar.view("u7")["unknown"], [])       # no answer isn't "can't tell"
+
+
+class NotOffered(FakeYT):
+    """YouTube Music as it answered the owner's server on 28 Dec 2026, in a country where it isn't offered: the artist is
+    found, but the page is an ordinary channel page (ytmusicapi raises on it), and no song, album or single is ever shown."""
+
+    def get_artist(self, cid):
+        self.calls.append(("artist", cid))
+        raise KeyError("musicImmersiveHeaderRenderer")
+
+    def search(self, q, filter, limit):
+        self.calls.append(("search", q))
+        return [{"browseId": "UC" + q, "artist": q}]
+
+
+class FakeDeezer:
+    """Deezer's public catalogue: two artists called Nova, and the listener has songs by the second."""
+
+    def __init__(self):
+        self.calls, self.albums, self.tracks = [], {}, {}
+        self.artists = {1: ("Nova", ["Other Hit"]), 2: ("Nova", ["Second Light (Live)", "First Light"])}
+
+    def release(self, aid, rid, title, days_ago, names, kind="single"):
+        self.albums.setdefault(aid, []).append({"id": rid, "title": title, "release_date": ago(days_ago), "record_type": kind})
+        self.tracks[rid] = [{"id": rid * 10 + n, "title": t, "duration": 200, "artist": {"id": aid, "name": self.artists[aid][0]}}
+                            for n, t in enumerate(names)]
+
+    def __call__(self, path, **q):
+        self.calls.append((path, q.get("q")))
+        bits = path.split("/")
+        if path == "search/artist":
+            return {"data": [{"id": i, "name": n} for i, (n, _t) in self.artists.items() if n.lower() == q["q"].lower()]}
+        if path == "search/track":
+            return {"data": [{"id": 1, "title": t, "artist": {"id": i, "name": n}} for i, (n, ts) in self.artists.items() for t in ts
+                             if q["q"] == 'artist:"%s" track:"%s"' % (n, t)]}
+        if bits[0] == "artist" and bits[2] == "top":
+            return {"data": [{"id": 1, "title": t} for t in self.artists[int(bits[1])][1]]}
+        if bits[0] == "artist":
+            return {"data": self.albums.get(int(bits[1]), [])}
+        return {"data": self.tracks[int(bits[1])]}
+
+
+def on_youtube(*names, artist="Nova", secs=201):
+    """A YouTube search that has these songs."""
+    rows = [{"source": "yt", "ext_id": vid("yt" + "".join(n.split()).lower()), "title": n, "artist": artist, "duration": secs} for n in names]
+    return lambda q, n: [r for r in rows if r["title"].lower() in q.lower()]
+
+
+class DeezerTest(RadarTemp):
+    """28 Dec 2026, the owner's server: two dry runs, 66 artists nobody could look up, no songs."""
+
+    def setUp(self):
+        super().setUp()
+        self.yt, self.dz = NotOffered(), FakeDeezer()
+        self.dz.release(2, 20, "Brighter", 3, ["Brighter"])
+        self.dz.release(2, 21, "Dim", 60, ["Dim"])
+        self.dz.release(2, 22, "Best Of", 2, ["First Light"], kind="compile")
+        self.dz.release(2, 23, "Tomorrow", -3, ["Tomorrow"])
+
+    def night(self, *names, **kw):
+        return self.run_radar(dz=self.dz, search=on_youtube(*names), **kw)
+
+    def test_songs_come_without_youtube_music(self):
+        self.night("Brighter", "Dim", "Tomorrow", "First Light")
+        self.assertEqual(list(self.rows()), ["yt:" + vid("ytbrighter")])
+        self.download_all()
+        self.assertEqual(self.playlist(), [vid("ytbrighter")])
+        v = radar.view("u7")
+        self.assertEqual((v["songs"][0]["title"], v["artists"], v["unknown"]), ("Brighter", 1, []))
+        n = len(self.dz.calls)
+        self.night("Brighter", now=self.now + DAY)                              # the next night: only what is new
+        self.assertEqual(self.dz.calls[n:], [("artist/2/albums", None)])
+
+    def test_a_namesake_is_never_followed(self):
+        a = radar.artists(self.library, self.weights)[0]
+        self.assertEqual(radar.identify(a, None, nobody_mb, self.dz), "dz:2")
+        a["heard"] = []                                                         # no song search found theirs
+        self.assertEqual(radar.identify(a, None, nobody_mb, self.dz), "dz:2")
+        self.dz.artists[2] = ("Nova", ["Not Theirs"])
+        self.assertIsNone(radar.identify(a, None, nobody_mb, self.dz))
+
+    def test_names_with_brackets_and_quotes(self):
+        self.dz.artists[2] = ("Nova", ['Second Light'])
+        a = dict(radar.artists(self.library, self.weights)[0], heard=['Second "Light" (Official Audio)'])
+        self.assertEqual(radar.identify(a, None, nobody_mb, self.dz), "dz:2")
+
+    def test_a_song_not_on_youtube_yet_is_looked_for_again(self):
+        self.night()
+        self.assertEqual(self.rows(), {})
+        self.night("Brighter", now=self.now + DAY)
+        self.assertEqual(list(self.rows()), ["yt:" + vid("ytbrighter")])
+
+    def test_a_song_of_that_name_by_somebody_else_is_not_theirs(self):
+        self.dz.artists[2] = ("Nova Kings", ["First Light"])
+        self.library = [dict(s, artist="Nova Kings") for s in self.library]
+        self.run_radar(dz=self.dz, search=on_youtube("Brighter", artist="Nova Twins"))
+        self.assertEqual(self.rows(), {})
+        self.run_radar(dz=self.dz, search=on_youtube("Brighter", artist="Nova Kings - Topic"), now=self.now + DAY)
+        self.assertEqual(len(self.rows()), 1)
+
+    def test_but_not_for_ever(self):
+        for n in range(9):
+            self.night(now=self.now + n * DAY)
+        asked = sum(p == "album/20/tracks" for p, _q in self.dz.calls)
+        self.night(now=self.now + 10 * DAY)
+        self.assertEqual(sum(p == "album/20/tracks" for p, _q in self.dz.calls), asked)
+
+    def test_youtube_music_is_left_alone_after_a_few_artists(self):
+        for i in range(12):
+            self.library += [song(vid("a%02dx" % i), "Artist %d" % i, "One"), song(vid("a%02dy" % i), "Artist %d" % i, "Two")]
+            self.dz.artists[100 + i] = ("Artist %d" % i, ["One"])
+            self.dz.release(100 + i, 1000 + i, "New %d" % i, 1, ["New Song %d" % i])
+        self.weights = {s["sid"]: 1.0 for s in self.library}
+        out = []
+        self.night(log=out.append)
+        self.assertEqual(sum(c[0] == "search" for c in self.yt.calls), radar.YT_BARE)
+        self.assertEqual(sum("isn't offered in every country" in x for x in out), 1)
+        self.assertEqual(json.loads(radar.state_file("u7").read_text(encoding="utf-8"))["artists"], 13)
+
+    def test_where_it_is_offered_youtube_music_comes_first(self):
+        self.yt = FakeYT()
+        self.yt.made[vid("nova1")] = [{"name": "Nova", "id": "UCnova"}]
+        self.yt.release("UCnova", "MPRE_new", "Bright", 3, [track(vid("bright"), "Bright")])
+        self.night("Brighter")
+        self.assertEqual((list(self.rows()), self.dz.calls), (["yt:" + vid("bright")], []))
+
+    def test_a_deezer_that_is_down_is_asked_twice_and_musicbrainz_goes_on(self):
+        asked = []
+
+        def down(path, **q):
+            asked.append(path)
+            raise deezer.NoAnswer("down")
+        mbid = "00000001-0000-4000-8000-000000000000"
+
+        def mb(path, params, max_age=None):
+            if path == "artist":
+                return {"artists": [{"id": mbid, "name": "Nova", "score": 100}] if "Nova" in params["query"] else []}
+            if path == "release-group":
+                return {"release-group-count": 2, "release-groups": [
+                    {"id": "g1", "title": "Second Light", "primary-type": "Single", "first-release-date": "2020-01-01"},
+                    {"id": "g2", "title": "Brighter", "primary-type": "Single", "first-release-date": ago(2)}]}
+            return {"releases": [{"status": "Official", "media": [{"tracks": [{"title": "Brighter", "length": 200000, "recording": {"id": "r"}}]}],
+                                  "artist-credit": [{"name": "Nova"}]}]}
+        for i in range(3):
+            self.library += [song(vid("b%dx" % i), "Band %d" % i, "One"), song(vid("b%dy" % i), "Band %d" % i, "Two")]
+        self.weights = {s["sid"]: 1.0 for s in self.library}
+        out = []
+        self.run_radar(dz=down, mb=mb, search=on_youtube("Brighter"), log=out.append)
+        self.assertEqual(list(self.rows()), ["yt:" + vid("ytbrighter")])
+        self.assertEqual(len(asked), radar.DZ_GIVE_UP)
+        self.assertEqual(sum("Deezer doesn't answer" in x for x in out), 1)
+
+    def test_a_busy_musicbrainz_gets_more_chances_than_a_dead_one(self):
+        net = lambda ans, asked: radar._Net(None, lambda *a, **k: asked.append(1) or dict(ans), None, time.time() + 60, QUIET)   # noqa: E731
+        for ans, most in (({"_error": "HTTPError", "_busy": True}, radar.MB_BUSY), ({"_error": "TimeoutError"}, radar.MB_GIVE_UP)):
+            asked = []
+            n = net(ans, asked)
+            for _ in range(20):
+                self.assertTrue(n.mb("artist", {})["_error"])
+            self.assertEqual(len(asked), most)
+
+    def test_a_dry_run_says_where_an_artist_was_found(self):
+        out = []
+        self.night("Brighter", dry=True, log=out.append)
+        text = "\n".join(out)
+        self.assertIn("Nova: found on Deezer", text)
+        self.assertIn("would add Nova - Brighter", text)
+        self.assertEqual(self.rows(), {})
+
+
+class DeezerAskTest(unittest.TestCase):
+    def ask(self, *answers):
+        left, self.urls = list(answers), []
+
+        def get(url):
+            self.urls.append(url)
+            a = left.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return a
+        with mock.patch.object(deezer, "_get", get), mock.patch.object(deezer, "_sleep", lambda s: None):
+            return deezer.ask("search/track", q='artist:"A&B"', limit=3)
+
+    def test_the_question_and_the_answer(self):
+        self.assertEqual(self.ask({"data": [1]}), {"data": [1]})
+        self.assertEqual(self.urls, ["https://api.deezer.com/search/track?q=artist%3A%22A%26B%22&limit=3"])
+
+    def test_no_data_is_an_answer(self):
+        self.assertEqual(self.ask({"error": {"type": "DataException", "message": "no data", "code": 800}}), {})
+
+    def test_too_many_requests_or_a_bad_line_is_asked_again(self):
+        quota = {"error": {"type": "Exception", "message": "Quota limit exceeded", "code": 4}}
+        self.assertEqual(self.ask(quota, OSError("cut off"), {"data": []}), {"data": []})
+        for bad in (quota, None, OSError("down")):
+            with self.assertRaises(deezer.NoAnswer):
+                self.ask(bad, bad, bad)
 
 
 class LeavingTest(RadarTemp):
