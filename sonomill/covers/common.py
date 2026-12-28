@@ -40,6 +40,55 @@ def trim_bars(im):
     return (l, t, w - r, h - b), {"top": t, "bottom": b, "left": l, "right": r}
 
 
+# --- a bar with a logo in it (28 Dec 2026) --------------------------------------------------------------------
+# A film-wide video has a black bar above and below, and some channels put their logo in the lower one. trim_bars() stops at the
+# logo's first row, so the rest of that bar stayed and an AI cover grew the picture from it: a hard black edge across the cover.
+LOGO_MARK = 24     # grey levels above the bar's own tone that make a pixel part of a mark
+LOGO_WIDE = 0.15   # a logo takes at most this share of the bar's length ...
+LOGO_SIDE = 0.35   # ... and lies within this share of one end. A title or a caption is longer or sits in the middle: it stays
+LOGO_SLACK = 4     # px: the two bars of a video are this equal
+LOGO_BAR = 8       # px: the thinnest bar this looks at
+
+
+def _logo_side(g, bar):
+    """g: grey lines from an outer edge inwards, bar: how thick the plain bar on the opposite edge is. True when this edge has
+    the same bar with nothing but a small logo in it, and a picture along most of the bar behind it."""
+    h, w = g.shape
+    strip, deep = g[:bar - LOGO_SLACK], max(6, h * 3 // 100)
+    tone = np.median(strip, axis=1)
+    if (tone >= BAR_MEAN).any():
+        return False
+    mark = strip > tone.max() + LOGO_MARK
+    cols = np.flatnonzero(mark.any(0))
+    if not len(cols) or cols[-1] - cols[0] + 1 > LOGO_WIDE * w:
+        return False
+    if cols[-1] >= LOGO_SIDE * w and cols[0] < (1 - LOGO_SIDE) * w:
+        return False
+    if mark[-3:].any():                                    # it reaches into the picture: a cut would leave half of it
+        return False
+    behind = g[bar:bar + deep] > tone.max() + 16
+    return bool(behind.any(0).mean() >= 0.5)
+
+
+def trim_logo_bars(im, box):
+    """box as trim_bars() found it, without a bar it left because a logo lies in it. Only where the opposite edge has the same
+    bar, plain; every doubt keeps the picture as it is."""
+    g = np.asarray(im.convert("L")).astype(np.float32)
+    l, t, r, b = box
+    h, w = g.shape
+
+    def pair(a, first, last):
+        """a: the lines across this pair of bars; first, last: px trimmed at either end so far -> px to trim"""
+        for bar, other, side in ((first, last, a[::-1]), (last, first, a)):
+            if bar - MARGIN >= LOGO_BAR and other < bar - LOGO_SLACK and a.shape[0] - 2 * bar >= MIN_KEEP * a.shape[0] \
+                    and _logo_side(side, bar):
+                return bar, bar
+        return first, last
+    t, below = pair(g[:, l:r], t, h - b)
+    l, right = pair(g[t:h - below].T, l, w - r)
+    return l, t, w - right, h - below
+
+
 def shape_class(w, h):
     ar = w / h
     if 0.9 <= ar <= 1.1:
