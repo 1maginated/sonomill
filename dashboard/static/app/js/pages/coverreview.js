@@ -45,7 +45,7 @@ const img = (id, v, s = 512) => `/api/cover-review/img?id=${encodeURIComponent(i
 const num = n => Number(n || 0).toLocaleString();
 
 export function mount(root) {
-  const S = { status: 'review', how: '', q: '', older: null, looking: '', kind: '', flag: '', vision: '', order: 'new', items: [], total: 0, allIds: [], counts: null,
+  const S = { status: 'review', how: '', q: '', older: null, hidden: {}, looking: '', kind: '', flag: '', vision: '', order: 'new', items: [], total: 0, allIds: [], counts: null,
     sel: new Set(), cur: 0, labels: { kind: {}, issue: {} }, info: null, busy: false, last: null, gone: false };
   root.innerHTML = `<div class="crv">
     <section class="card full crv-head" aria-labelledby="crv-t">
@@ -99,7 +99,8 @@ export function mount(root) {
       return `<button type="button" role="tab" data-st="${k}" aria-selected="${S.status === k}" tabindex="${S.status === k ? 0 : -1}"><b class="fig">${num(n)}</b><span>${t}</span>${extra}</button>`;
     }).join('');
     showState();
-    $('crv-sub').textContent = STATE_SUB[S.status] || '';
+    const gone = S.hidden[S.status] || 0;                    // 28 Dec 2026: left out, never deleted
+    $('crv-sub').textContent = (STATE_SUB[S.status] || '') + (gone ? ` ${num(gone)} more ${gone === 1 ? 'is' : 'are'} hidden, because ${gone === 1 ? 'its song isn’t' : 'their songs aren’t'} in your library any more.` : '');
     const songs = S.status === 'applied';
     $('crv-songs').hidden = !songs;
     $('crv-fd').hidden = songs;
@@ -245,15 +246,15 @@ export function mount(root) {
       : it.status === 'applied' || it.status === 'rejected' ? '<button type="button" class="btn sm" data-a="undo">Undo</button>' : '';
     const why = v && v.why && it.status === 'review' && v.verdict !== 'fine' ? `<p class="crv-why">${esc((v.note ? v.note + ' ' : '') + '(' + v.why + ')')}</p>` : '';
     return `<article class="crv-card${sel ? ' sel' : ''}" role="listitem" data-id="${esc(it.id)}" data-i="${i}" tabindex="${i === S.cur ? 0 : -1}"
-        aria-label="${esc(kind)} ${esc(it.id)}: ${esc(stateLine(it))}">
+        aria-label="${esc(songName(it))}${it.artist ? ', ' + esc(it.artist) : ''}: ${esc(kind)}, ${esc(stateLine(it))}">
       <div class="crv-pair${painted ? '' : ' solo'}">
         <figure><img loading="lazy" decoding="async" src="${img(it.id, 'orig')}" alt="Original thumbnail" width="256" height="256"><figcaption>Original</figcaption></figure>
         ${painted ? `<figure><img loading="lazy" decoding="async" src="${img(it.id, 'ai')}" alt="AI cover" width="256" height="256"><figcaption>AI cover</figcaption></figure>` : ''}
-        <button type="button" class="crv-open" data-a="open" aria-label="Compare ${esc(it.id)} large" tabindex="-1"></button>
+        <button type="button" class="crv-open" data-a="open" aria-label="Compare ${esc(songName(it))} large" tabindex="-1"></button>
       </div>
       <div class="crv-meta">
-        ${it.status === 'review' ? `<label class="crv-chk"><input type="checkbox" data-a="sel" ${sel ? 'checked' : ''} tabindex="-1" aria-label="Select ${esc(it.id)}"></label>` : ''}
-        <div class="crv-txt"><b>${esc(kind)}</b><span class="${it.flag ? 'crv-flagged' : ''}">${mark}${esc(stateLine(it))}</span></div>
+        ${it.status === 'review' ? `<label class="crv-chk"><input type="checkbox" data-a="sel" ${sel ? 'checked' : ''} tabindex="-1" aria-label="Select ${esc(songName(it))}"></label>` : ''}
+        <div class="crv-txt"><b>${esc(songName(it))}</b>${it.artist ? `<span>${esc(it.artist)}</span>` : ''}<span class="${it.flag ? 'crv-flagged' : ''}">${mark}${esc(stateLine(it))}</span><span class="muted">${esc(kind)}</span></div>
       </div>
       ${why}
       ${acts ? `<div class="crv-acts">${acts}</div>` : ''}
@@ -304,7 +305,7 @@ export function mount(root) {
     try {
       const r = await post(ACT + 'list', { status: S.status, how: S.how, q: S.status === 'applied' ? S.q : '', kind: S.kind, flag: S.flag, vision: S.vision, order: S.order, offset: off, limit: PAGE });
       if (S.gone || turn !== S.turn) return;                 // an answer to an older search or filter
-      S.older = r.older || null;
+      S.older = r.older || null; S.hidden = r.hidden || {};
       S.items = reset ? r.items : S.items.concat(r.items);
       S.total = r.total; S.allIds = r.all_ids || []; S.counts = r.counts; if (r.labels) S.labels = r.labels;
       drawHead(); drawGrid();
@@ -433,14 +434,14 @@ export function mount(root) {
         </div>
         ${painted ? `<div class="crv-cmp-l"><span>Original</span><span>AI cover</span></div>
         <div class="crv-cmp-opts">${seg('Compare the AI cover with', [['orig', 'Original'], ['now', 'Cover in the song now']], 'orig', 'cmp')}</div>` : ''}
-        <p class="muted">${esc(L.kind[it.kind] || 'Other')} · ${esc(stateLine(it))}${it.why ? ` · ${esc(it.why)}` : ''}</p>
+        <p class="muted">${it.artist ? esc(it.artist) + ' · ' : ''}${esc(L.kind[it.kind] || 'Other')} · ${esc(stateLine(it))}${it.why ? ` · ${esc(it.why)}` : ''}</p>
         <p class="muted crv-keys-h">A use · X skip · F flag · ← → move · Esc close</p>
       </div>`;
     const acts = it.status === 'review' ? [
       { label: 'Skip', onClick: c => { c(); decide([it.id], 'skip'); } },
       { label: 'Flag', onClick: () => flag([it.id], undefined, m.el.querySelector('.macts .btn:nth-child(2)')) },
       { label: 'Use', primary: true, onClick: c => { c(); decide([it.id], 'approve'); } }] : [{ label: 'Close', value: 0 }];
-    const m = openModal({ title: `${L.kind[it.kind] || 'Cover'} ${it.id}`, body, actions: acts, className: 'crv-modal' });
+    const m = openModal({ title: songName(it), body, actions: acts, className: 'crv-modal' });
     const box = m.el.querySelector('.crv-cmp');
     const sp = m.el.querySelector('#cmp-split');
     if (sp) sp.addEventListener('input', () => box.style.setProperty('--split', sp.value + '%'));

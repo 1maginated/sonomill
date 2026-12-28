@@ -66,9 +66,9 @@ def edit(covers):
 class Night:
     """The songs of one run, handed out one at a time to every place that paints."""
 
-    def __init__(self, covers, cap):
+    def __init__(self, covers, cap, lib=None):
         """cap: most songs tried in this run, all places together."""
-        self.covers, self.cap = Path(covers), cap
+        self.covers, self.cap, self.lib = Path(covers), cap, lib
         self.tried, self.claimed, self.not_here = set(), set(), {}
         self.lock = threading.Lock()
         with edit(covers) as d:
@@ -94,7 +94,7 @@ class Night:
         now = time.time()
         held = {v for v, c in d["claims"].items() if now - c.get("t", 0) < LEASE_S}
         skip = held | self.tried | self.not_here.get(place, set())
-        return [r for r in A.queue(self.covers) if r["id"] not in skip]
+        return [r for r in A.to_paint(self.covers, self.lib) if r["id"] not in skip]
 
     def left(self, place=None):
         with self.lock:
@@ -225,7 +225,7 @@ def run_all(covers, cfg, cap, log=print, now=None, comfy=None, lib=None, cloud=N
     if cfg["ai_cloud_fallback"] and "cloud" not in lanes and not any(comfy[p].alive() for p in lanes):
         log("ComfyUI answers nowhere: using the cloud service instead")
         lanes = ["cloud"]
-    night, start = Night(covers, cap), clock()
+    night, start = Night(covers, cap, lib), clock()
     res, painting = {p: {"done": 0, "failed": 0, "why": ""} for p in lanes}, set(lanes)
 
     def again(p, got):
@@ -295,7 +295,7 @@ def view(covers, cfg=None, now=None):
                     "since": v.get("since") if paints else None, "usual_s": usual,
                     "left_s": max(60, round(usual - (now - v["since"]))) if paints and usual else None,
                     "done": v.get("done", 0), "failed": v.get("failed", 0), "why": v.get("why") or ""})
-    waiting = len(A.queue(Path(covers)))
+    waiting = len(A.to_paint(Path(covers)))
     return {"running": running, "waiting": waiting, "left_s": round(waiting / rate) if rate and waiting else None, "places": out}
 
 

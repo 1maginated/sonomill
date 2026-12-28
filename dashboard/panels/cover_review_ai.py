@@ -5,6 +5,7 @@ cover in the queue, filters by state, kind, flag and vision verdict, batch use /
 button that starts sonomill.covers.vision (CPU check on every new cover, then the vision model on the flagged ones).
 "In songs" (24 Dec 2026, roadmap 89) lists every cover Sonomill put into a song, painted, cropped, filled, official or found,
 each with the picture before it and an Undo; with "Hold AI covers for review" off, new AI covers go there by themselves.
+28 Dec 2026: every cover names its song, and covers whose song isn't in the library any more are left out (only counted, "hidden").
 Data and rules: sonomill/covers/ai_review.py, changes.py and vision.py. Shown on the Admin tab too (Navidrome admins), so
 nothing here is owner-only. Decisions only ever touch covers that are waiting for review; the night job's queue is never
 changed. Pictures come from GET /api/cover-review/img (dashboard/server.py).
@@ -53,6 +54,13 @@ def _vision_state(cov):
     return {"running": CV.running(cov), "last": CV.last_result(cov), "model": CV.model_name() or None}
 
 
+def _items(cov):
+    """The covers this page shows, and how many it leaves out by state, because their song isn't in the library any more."""
+    from sonomill.covers import ai_review as V
+    its = V.items(cov)
+    return [i for i in its if not i.get("gone")], V.counts([i for i in its if i.get("gone")])["status"]
+
+
 def _counts(its, mine):
     """The numbers on the tiles. "In songs" counts every cover Sonomill put in, not only the AI ones."""
     from sonomill.covers import ai_review as V
@@ -78,7 +86,7 @@ def get():
     cov = _covers()
     if cov is None:
         return {"data": None, "status": "warn", "summary": "the covers folder isn't set", "alerts": [], "blocks": []}
-    its = V.items(cov)
+    its, _hidden = _items(cov)
     c, night = _counts(its, C.items(cov)), _quiet()
     data = {"counts": c, "last_painted": V.last_painted(its), "night": night, "older": _older(its, night),
             "vision": _vision_state(cov), "labels": {"kind": V.KINDS, "issue": V.ISSUES}}
@@ -90,13 +98,16 @@ def get():
 
 
 def feed():
-    """The count beside Library > Cover review (24 Dec 2026, roadmap 86e). Reads one small file, not the whole list."""
+    """The count beside Library > Cover review (24 Dec 2026, roadmap 86e). Reads one small file, not the whole list; which songs
+    are gone comes from a look at the library in the background, so the first answer may count them."""
     cov = _covers()
     if cov is None:
         return {}
+    import feedkit as fk
     from sonomill.covers import ai as A
-    st = A.load_state(cov)
-    return {"metrics": {"covers_to_review": sum(1 for s in st.values() if isinstance(s, dict) and s.get("status") == "review")}}
+    from sonomill.covers import ai_review as V
+    st, away = A.load_state(cov), fk.bg("cover_review.gone", lambda: V.gone_covers(cov), 600, wait=0.5) or ()
+    return {"metrics": {"covers_to_review": sum(1 for v, s in st.items() if isinstance(s, dict) and s.get("status") == "review" and v not in away)}}
 
 
 def _ids(body, limit=PAGE_MAX * 10):
@@ -147,7 +158,7 @@ def _one(action, vid, cov, ctx, song=False, brief=False):
         return 200, {"ok": True, "message": msg}
     mine = C.items(cov)
     return 200, {"ok": True, "message": msg, "item": next(iter(C.named([i for i in mine if i["id"] == vid])), None),
-                 "counts": _counts(V.items(cov), mine)}
+                 "counts": _counts(_items(cov)[0], mine)}
 
 
 def act(action, body, ctx):
@@ -162,7 +173,7 @@ def act(action, body, ctx):
             A.adopt_outside(cov, lambda m: ctx.log("cover review: " + m), most=ADOPT_MAX)
         except Exception as e:
             ctx.log("cover review: covers in the out folder were not checked (%s)" % e)
-        its, mine, night = V.items(cov), C.items(cov), _quiet()
+        (its, hidden), mine, night = _items(cov), C.items(cov), _quiet()
         applied = body.get("status") == "applied"
         order, q = str(body.get("order") or "new"), str(body.get("q") or "")[:64]
         if applied:
@@ -176,7 +187,7 @@ def act(action, body, ctx):
         except (TypeError, ValueError):
             return 400, {"error": "offset and limit must be numbers"}
         page = sel[off:off + lim]
-        return 200, {"ok": True, "total": len(sel), "items": C.named(page) if applied else page,
+        return 200, {"ok": True, "total": len(sel), "items": C.named(page) if applied else V.named(page), "hidden": hidden,
                      "all_ids": [i["id"] for i in sel][:2000], "counts": _counts(its, mine), "older": _older(its, night),
                      "labels": {"kind": V.KINDS, "issue": V.ISSUES}}
     if action == "decide":
@@ -197,7 +208,7 @@ def act(action, body, ctx):
         if not ids:
             return 400, {"error": "give ids"}
         n = V.measure(ids, cov)["done"]
-        return 200, {"ok": True, "done": n, "older": _older(V.items(cov), _quiet())}
+        return 200, {"ok": True, "done": n, "older": _older(_items(cov)[0], _quiet())}
     if action == "flag":
         ids = _ids(body)
         issue = body.get("issue")

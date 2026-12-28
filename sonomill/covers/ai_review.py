@@ -48,7 +48,7 @@ KINDS = {
 # what each ai-state status is called on the page; "waiting" is any queued id with no state yet
 STATUSES = ("review", "waiting", "retry", "failed", "applied", "rejected", "done")
 _LOCK = threading.Lock()
-_MP3 = {"t": 0.0, "lib": None, "map": {}}
+_MP3 = {"t": 0.0, "lib": None, "map": {}, "other": set(), "whole": None}      # whole: the map again when every folder could be read
 MP3_TTL = 600
 
 
@@ -98,12 +98,16 @@ def mp3_index(lib=None, fresh=False):
     now = time.time()
     if not fresh and _MP3["lib"] == lib and now - _MP3["t"] < MP3_TTL:
         return _MP3["map"]
-    m = {}
-    for dp, _, fs in os.walk(lib):
+    from sonomill.tags.formats import EXTS
+    m, other, unread = {}, set(), []
+    for dp, _, fs in os.walk(lib, onerror=unread.append):
         for f in fs:
-            if f.lower().endswith(".mp3"):
-                m.setdefault(f[:-4], Path(dp) / f)
-    _MP3.update(t=now, lib=lib, map=m)
+            stem, ext = os.path.splitext(f)
+            if ext.lower() == ".mp3":
+                m.setdefault(stem, Path(dp) / f)
+            elif ext.lower() in EXTS:
+                other.add(stem)
+    _MP3.update(t=now, lib=lib, map=m, other=other, whole=None if unread else m)
     return m
 
 
@@ -112,6 +116,36 @@ def _mp3(vid, lib=None):
     if (p is None and time.time() - _MP3["t"] > 30) or (p is not None and not p.exists()):      # new since the last walk, or moved
         p = mp3_index(lib, fresh=True).get(vid)
     return p
+
+
+# 28 Dec 2026 (owner: "Yes, hide them"): covers of songs that left the library waited for review and kept being painted. They are left
+# out while the song is gone and nothing about them is deleted, so they are back as soon as the song is.
+def gone(songs, lib=None):
+    """songs: {id: when it was queued or painted}. -> the ids whose song isn't in the library any more, wherever it was moved to
+    there (a song on trial is in the library too). Nobody is gone when that can't be told: the library's drive is away or a
+    folder of it can't be read, no song is found at all, or most of these seem gone."""
+    have = mp3_index(lib)
+    if any(v not in have and t > _MP3["t"] for v, t in songs.items()):                  # queued since the last walk
+        have = mp3_index(lib, fresh=True)
+    if not have or _MP3["whole"] is not have:
+        return set()
+    known, other = C._load_names()["stem"], _MP3["other"]                               # Navidrome may read a folder this doesn't
+    out = {v for v in songs if v not in have and v not in other and v not in known}
+    return set() if len(out) > 20 and len(out) * 2 > len(songs) else out
+
+
+def _when(t):
+    try:
+        return float(t or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def gone_covers(covers=None, lib=None, rows=None, st=None):
+    """gone() for every cover that was ever queued or painted."""
+    covers = A.covers_dir(covers)
+    rows, st = A.queue_rows(covers) if rows is None else rows, A.load_state(covers) if st is None else st
+    return gone({v: max(_when((rows.get(v) or {}).get("t")), _when((st.get(v) or {}).get("t"))) for v in {**rows, **st}}, lib)
 
 
 # ------------------------------------------------------------------------------------------------- the list
@@ -139,14 +173,16 @@ def _measured(s, note):
     return {"t": s.get("t") or 0, "issues": Z.issues(seam)} if isinstance(seam, dict) and "score" in seam else None
 
 
-def items(covers=None):
-    """Every AI cover this install knows about, newest decision first within each state."""
+def items(covers=None, lib=None):
+    """Every AI cover this install knows about, newest decision first within each state. "gone": its song isn't in the library."""
     covers = A.covers_dir(covers)
     rows = A.queue_rows(covers)
     st = A.load_state(covers)
     notes = load_notes(covers)
-    waiting = {r["id"]: i + 1 for i, r in enumerate(A.queue(covers))}
-    out = []
+    todo = A.queue(covers)
+    away = gone_covers(covers, lib, rows, st)
+    places = {r["id"]: i + 1 for i, r in enumerate(r for r in todo if r["id"] not in away)}
+    waiting, out = {r["id"] for r in todo}, []
     for vid in list(dict.fromkeys(list(rows) + list(st))):
         s = st.get(vid) or {}
         status = s.get("status") or ("waiting" if vid in waiting else None)
@@ -161,7 +197,9 @@ def items(covers=None):
             "has_orig": R.original_path(vid, covers) is not None,
         }
         if status in ("waiting", "retry"):
-            it["place"] = waiting.get(vid)
+            it["place"] = places.get(vid)
+        if vid in away:
+            it["gone"] = True
         if s.get("error"):
             it["error"] = s["error"]
             it["fails"] = s.get("fails", 0)
@@ -223,6 +261,12 @@ def counts(all_items):
             vision[k] = vision.get(k, 0) + 1
     return {"status": by_status, "kind": by_kind, "flagged": flagged, "vision": vision,
             "retrying": sum(1 for it in all_items if it["status"] == "retry")}
+
+
+def named(page, lib=None):
+    """These covers with the title and artist of their songs, as Navidrome has them or else from the song's own tags."""
+    names = C._load_names()["stem"]
+    return C.named([dict(it, **dict(zip(("title", "artist"), names.get(it["id"]) or ("", "")))) for it in page], lib)
 
 
 def last_painted(all_items):
