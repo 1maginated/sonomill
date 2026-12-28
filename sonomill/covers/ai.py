@@ -140,6 +140,17 @@ def queue(covers):
     return out
 
 
+def to_paint(covers, lib=None, log=None):
+    """queue() without the songs that aren't in the library any more. They stay queued and are painted when the song is back."""
+    from sonomill.covers import ai_review
+    rows = queue(covers)
+    away = ai_review.gone_covers(covers, lib) if rows else ()
+    left = [r for r in rows if r["id"] not in away]
+    if log and len(left) < len(rows):
+        log("%d waiting songs aren't in the library any more: no covers are painted for them" % (len(rows) - len(left)))
+    return left
+
+
 def _newer(a, b):
     try:
         return float(a) > float(b)
@@ -169,7 +180,7 @@ def adopt_outside(covers=None, log=None, lib=None, most=0):
     if not cfg["hold_ai_for_review"] and not cfg["ai_unheld_since"]:
         S.save({})                                              # switched off before the time was noted: it counts from now
         cfg = S.load(True)
-    for row in queue(covers):
+    for row in to_paint(covers, lib):
         vid = str(row.get("id") or "")
         if not R._SAFE_ID.match(vid) or (covers / "ai-out" / (vid + ".png")).exists():
             continue
@@ -220,7 +231,7 @@ def status(covers=None):
     counts = {}
     for v in st.values():
         counts[v.get("status", "?")] = counts.get(v.get("status", "?"), 0) + 1
-    return {"waiting": len(queue(covers)), **counts}
+    return {"waiting": len(to_paint(covers)), **counts}
 
 
 # --------------------------------------------------------------------------------------------------- quiet hours
@@ -772,16 +783,17 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
         log("AI outpaint is off (preset %s, where %s): nothing to do" % (cfg["preset"], cfg["ai_where"]))
         return {"done": 0, "skipped": "ai off"}
     together = not place and len(lanes.places(cfg)) > 1
-    if together and not dry and queue(covers):
+    todo = to_paint(covers, lib, log if not place else None)
+    if together and not dry and todo:
         return lanes.run_all(covers, cfg, min(limit or 10 ** 9, cfg["ai_per_night"] or 10 ** 9), log, now, comfy, lib, cloud)
     if not together and cfg["ai_quiet_hours_only"] and not in_window(cfg.get("ai_quiet_hours", "01:00-07:00"), now):
         log("outside the quiet hours %s: nothing started" % cfg.get("ai_quiet_hours"))
         return {"done": 0, "skipped": "not quiet hours"}
-    todo = queue(covers)
+    waits = len(todo)
     cap = min(x for x in (limit or 10 ** 9, cfg["ai_per_night"] or 10 ** 9))
     todo = todo[:cap]
     if dry or not todo:
-        log("%d covers waiting for AI; this run would paint %d" % (len(queue(covers)), len(todo)))
+        log("%d covers waiting for AI; this run would paint %d" % (waits, len(todo)))
         return {"done": 0, "would": len(todo)}
     from sonomill.covers import cloud as C
     service, url, worker, down = None, "", False, False
@@ -816,7 +828,7 @@ def run(covers=None, limit=0, dry=False, log=print, now=None, comfy=None, lib=No
     st = load_state(covers)
     done = failed = 0
     # every song is claimed first, so nothing else paints it meanwhile, here or in another run (lanes.py)
-    night = night or lanes.Night(covers, len(todo))
+    night = night or lanes.Night(covers, len(todo), lib)
     todo = night.songs(
         "cloud" if service is not None else cfg["ai_where"], len(todo), None if service is not None else comfy.alive,
         (lambda: lanes.busy_here(comfy)) if cfg["ai_where"] == "local" and cfg["ai_local_busy"] and service is None else None, log)
