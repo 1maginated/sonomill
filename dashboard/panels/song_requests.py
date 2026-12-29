@@ -61,7 +61,7 @@ def get():
         alerts.append({"level": "warn", "text": "Requested music uses %.0f%% of its %.0f GB cap" % (share * 100, cfg["storage_cap_gb"])})
     if web["enabled"] and not c.port_open(web["host"] if web["host"] not in ("0.0.0.0", "") else "127.0.0.1", web["port"]):
         alerts.append({"level": "warn", "text": "The listener page isn't running (port %d)" % web["port"]})
-    keep = ("id", "artist", "title", "who", "source", "state", "reason", "created", "updated", "kind")
+    keep = ("id", "artist", "title", "who", "source", "state", "reason", "created", "updated", "kind", "songs")
     data = {"counts": n, "last_hour": st["last_hour"], "per_hour_server": st["per_hour_server"],
             "storage_gb": round(st["storage_bytes"] / 1e9, 2), "storage_cap_gb": cfg["storage_cap_gb"],
             "waiting": [{k: r.get(k) for k in keep} for r in waiting], "recent": [{k: r.get(k) for k in keep} for r in recent],
@@ -81,7 +81,7 @@ def get():
                 {"label": "Storage", "value": "%.1f / %.0f GB" % (st["storage_bytes"] / 1e9, cfg["storage_cap_gb"]),
                  "tone": "warn" if share >= cfg["storage_warn"] else None}]},
             {"type": "table", "title": "Waiting for your OK", "cols": ["Song", "Asked by", "When"],
-             "rows": [["%s - %s%s" % (r["artist"], r["title"], " (whole album)" if r.get("source") == "mb" else ""),
+             "rows": [["%s - %s%s" % (r["artist"], r["title"], " (%s)" % (r.get("songs") or "whole album") if r.get("source") == "mb" else ""),
                        r.get("who") or "", c.ago(r["created"])] for r in waiting]},
             {"type": "table", "title": "Request log", "cols": ["When", "Who", "What"],
              "rows": [[time.strftime("%d %b %H:%M", time.localtime(r["t"])), r["username"] or "server",

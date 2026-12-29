@@ -391,6 +391,8 @@ with any check still to run on the server named.
      an approved request shows up in the library. (Could)
      **Built** (22 Dec, PR #348): Find has an Albums chip; an admin's OK sends the whole album through the request
      queue. Browser check and one real album **[PC]**.
+     **Added** (29 Dec, owner's first real album): an album opens to its songs before it is asked for, a listener can ask
+     for only some of them, On the way shows how far each song is, and the admin sees which songs were asked for.
 43. Browser songs show under Now playing as soon as they start (bug, owner 14 Dec): Web Scrobbler's "playing now" ping is
     ignored today, so a browser song appears only after the listen is sent, about halfway through. Also check on the
     server that the listen receiver runs and Web Scrobbler's token still matches after the 14 Dec folder switch **[PC]**.

@@ -24,6 +24,7 @@ function styleOnce() {
   const s = document.createElement('style'); s.id = 'rq-css'; s.textContent = CSS; document.head.appendChild(s);
 }
 const STATE = { waiting: 'Waiting for OK', queued: 'In the queue', downloading: 'Downloading', ready: 'Ready', failed: "Couldn't get it", denied: 'Not approved' };
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const when = t => (t ? new Date(t * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
 const LINK = '<div class="lx-btns"><a class="btn" href="#/settings/people">Settings for requests</a></div>';
@@ -47,7 +48,7 @@ export function mount(root) {
     const stats = `<div class="kpis">${kpi(n.waiting, 'waiting for OK')}${kpi(n.queued + n.downloading, 'in progress')}${kpi(n.ready, 'ready')}
       ${kpi(`${d.last_hour} / ${d.per_hour_server}`, 'downloads this hour')}${kpi(`${d.storage_gb} / ${d.storage_cap_gb} GB`, 'requested music')}</div>`;
     const seg = `<div class="toggle" role="group" aria-label="Which requests"><button type="button" data-show="waiting" aria-pressed="${show === 'waiting'}">Waiting (${d.waiting.length})</button><button type="button" data-show="recent" aria-pressed="${show === 'recent'}">Recent</button></div>`;
-    const list = `<ul class="rq-list">${rows.map(r => `<li><div class="t"><b>${esc(r.artist)} - ${esc(r.title)}${r.source === 'mb' ? ' (whole album)' : ''}</b><span>${esc(r.who || '')} · ${esc(r.source || '')} · ${esc(when(r.created))}${r.reason ? ' · ' + esc(r.reason) : ''}</span></div>
+    const list = `<ul class="rq-list">${rows.map(r => `<li><div class="t"><b>${esc(r.artist)} - ${esc(r.title)}</b>${r.source === 'mb' ? `<span>${esc(cap(r.songs || 'whole album'))}</span>` : ''}<span>${esc(r.who || '')} · ${esc(r.source || '')} · ${esc(when(r.created))}${r.reason ? ' · ' + esc(r.reason) : ''}</span></div>
           ${r.state === 'waiting' ? `<button type="button" class="btn" data-deny="${r.id}">Deny</button><button type="button" class="btn pri" data-ok="${r.id}">Approve</button>` : `<span class="muted">${esc(STATE[r.state] || r.state)}</span>`}</li>`).join('')
           || `<li class="empty">${show === 'waiting' ? 'Nothing is waiting for your OK.' : 'No requests yet.'}</li>`}</ul>`;
     root.innerHTML = grid(

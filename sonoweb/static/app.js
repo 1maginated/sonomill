@@ -426,22 +426,88 @@ async function albumSearch(q, seq) {
   try {
     const d = await api("/api/search/albums?q=" + encodeURIComponent(q));
     if (seq !== searchSeq) return;
-    const here = d.here.map((a) => `<li><div class="what"><b>${esc(a.title)}</b><span>${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · already in your library</span></div></li>`).join("");
-    const rows = d.get.map((a) => `<li><div class="what"><b>${esc(a.title)}</b><span>${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""}${a.kind && a.kind !== "Album" ? " · " + esc(a.kind) : ""}</span></div>
-        <button class="primary" data-album="${esc(a.token)}">Request album</button></li>`).join("");
-    const note = d.get.length ? `<li class="muted small">A whole album counts as your one album or top 10 request today.</li>` : "";
+    const about = (a, more) => [a.artist, a.year, a.kind && a.kind !== "Album" ? a.kind : "", more].filter(Boolean).join(" · ");
+    const here = d.here.map((a) => albumRow(a.title, about(a, a.songs ? `${a.songs} song${a.songs === 1 ? "" : "s"} in your library` : "in your library"), "", `data-token="${esc(a.token)}"`)).join("");
+    const rows = d.get.map((a) => albumRow(a.title, about(a), `<button class="primary" type="button" data-album>Request album</button>`, `data-token="${esc(a.token)}"`)).join("");
+    const note = d.get.length && ME.user.role !== "admin" ? `<li class="muted small">An album counts as your one album or top 10 request today, whether you ask for all of it or a few songs.</li>` : "";
     el.innerHTML = (note + rows + here) || "<li class='muted'>No albums found for those words.</li>";
-    $$("button[data-album]", el).forEach((b) => b.onclick = async () => {
-      b.disabled = true;
-      try {
-        const r = await api("/api/request/album", { token: b.dataset.album });
-        toast(r.message); b.textContent = r.ok ? STATUS[r.state] || "Requested" : "Request album";
-        if (!r.ok) b.disabled = false;
-        loadQuota(); loadOnway();
-      } catch (e) { toast(e.message); b.disabled = false; }
+    $$("li.alb", el).forEach((li) => {
+      const b = $("[data-album]", li);
+      if (b) b.onclick = () => askAlbum(li, null, b);
+      bindAlbum(li, () => pickSongs(li));
     });
   } catch (e) { el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
 }
+// album-songs:start
+// 29 Dec 2026: an album opens to show its songs, in the results (choose which ones to ask for) and under On the way (how far
+// each one is). The name is the button. Opening reads the list from the server, so it is read once per opening, not per row.
+let albSeq = 0;
+function albumRow(title, meta, end, attrs) {
+  const id = "alb" + (++albSeq);
+  return `<li class="alb" ${attrs}><button type="button" class="alopen" aria-expanded="false" aria-controls="${id}"><span class="what"><b>${esc(title)}</b><span>${esc(meta)}</span></span>
+      <span class="alsee"><span>See songs</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>${end}<div class="alsongs" id="${id}" hidden></div></li>`;
+}
+function bindAlbum(li, load) {
+  const b = $(".alopen", li), box = $(".alsongs", li);
+  b.onclick = async () => {
+    const open = box.hidden;
+    box.hidden = !open; b.setAttribute("aria-expanded", String(open)); $(".alsee span", b).textContent = open ? "Hide songs" : "See songs";
+    li.classList.toggle("open", open);
+    if (!open || li.dataset.loaded || li.dataset.loading) return;
+    li.dataset.loading = 1; box.innerHTML = skel(4);
+    try { await load(); li.dataset.loaded = 1; }
+    catch (e) {
+      box.innerHTML = `<p class="err">${esc(e.message)}</p><button type="button" class="chip">Try again</button>`;
+      $("button", box).onclick = () => { b.onclick(); b.onclick(); b.focus(); };
+    } finally { delete li.dataset.loading; }
+  };
+}
+const songName = (s) => `<span class="alname">${esc(s.title)}${s.artist ? `<small>${esc(s.artist)}</small>` : ""}</span>`;
+// The choice: everything starts ticked but the songs already in the library, and nothing once some songs were asked for.
+async function pickSongs(li) {
+  const { songs } = await api("/api/search/album?token=" + encodeURIComponent(li.dataset.token));
+  const box = $(".alsongs", li), before = songs.some((s) => s.state);
+  if (!songs.length) { box.innerHTML = "<p class='muted'>MusicBrainz has no song list for this album yet.</p>"; return; }
+  box.innerHTML = `<div class="alhead"><span class="muted small" data-say role="status"></span><button type="button" class="chip" data-all></button></div>
+    <ul class="alpick">${songs.map((s) => `<li>${s.state ? `<div class="alrow">${songName(s)}<span class="status ${s.state}">${STATUS[s.state]}</span></div>`
+      : `<label class="alrow"><input type="checkbox" value="${esc(s.id)}" ${s.here || before ? "" : "checked"}>${songName(s)}<span class="muted small">${s.here ? "In your library" : fmtTime(s.duration)}</span></label>`}</li>`).join("")}</ul>
+    <div class="row end"><button type="button" class="primary" data-go></button></div>`;
+  const boxes = $$("input", box), go = $("[data-go]", box), all = $("[data-all]", box);
+  const sync = () => {
+    const n = boxes.filter((b) => b.checked).length, whole = n === songs.length;
+    $("[data-say]", box).textContent = `${n} of ${songs.length} chosen`;
+    all.textContent = n ? "Untick all" : "Tick all"; all.hidden = boxes.length < 2;
+    go.disabled = !n; go.textContent = whole ? "Request album" : n === 1 ? "Request 1 song" : n ? `Request ${n} songs` : "Choose songs";
+    return whole;
+  };
+  all.onclick = () => { const on = !boxes.some((b) => b.checked); boxes.forEach((b) => { b.checked = on; }); sync(); };
+  box.onchange = sync;
+  go.onclick = () => askAlbum(li, sync() ? null : boxes.filter((b) => b.checked).map((b) => b.value), go);
+  if (!boxes.length) $("[data-say]", box).textContent = "Every song is on the way.";
+  else sync();
+  go.hidden = !boxes.length; all.hidden = all.hidden || !boxes.length;
+}
+async function askAlbum(li, songs, btn) {
+  btn.disabled = true;
+  try {
+    const r = await api("/api/request/album", songs ? { token: li.dataset.token, songs } : { token: li.dataset.token });
+    toast(r.message);
+    if (!r.ok) { btn.disabled = false; return; }
+    const b = $("[data-album]", li), open = $(".alopen", li);
+    if (b) { b.textContent = STATUS[r.state] || "Requested"; b.disabled = true; }
+    delete li.dataset.loaded;                                 // opened again, it shows which songs are on the way
+    if (li.classList.contains("open")) { open.onclick(); open.focus({ preventScroll: true }); li.scrollIntoView({ block: "nearest" }); }
+    loadQuota(); loadOnway();
+  } catch (e) { toast(e.message); btn.disabled = false; }
+}
+async function onwaySongs(li) {
+  const d = await api("/api/requests/album?id=" + encodeURIComponent(li.dataset.rid));
+  const word = (s) => s.state === "missing" ? '<span class="status failed">Not found</span>' : s.state ? `<span class="status ${esc(s.state)}">${esc(STATUS[s.state] || s.state)}</span>`
+    : `<span class="muted small">${fmtTime(s.duration)}</span>`;
+  $(".alsongs", li).innerHTML = d.songs.length ? `<ul class="alpick">${d.songs.map((s) => `<li><div class="alrow">${songName(s)}${word(s)}</div></li>`).join("")}</ul>`
+    : "<p class='muted'>MusicBrainz has no song list for this album yet.</p>";
+}
+// album-songs:end
 function bindRequest(el) {
   $$("button[data-tok]", el).forEach((b) => b.onclick = async () => {
     b.disabled = true;
@@ -494,9 +560,11 @@ async function loadOnway() {
   const el = $("#onwayList"); el.innerHTML = "<li class='muted'>Loading...</li>";
   try {
     const d = await api("/api/requests");
-    el.innerHTML = d.mine.map((r) => `<li><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)}${r.reason ? " · " + esc(r.reason) : ""}${r.kind === "grow" ? " · picked for you" : r.kind === "albumreq" ? " · whole album" : ""}</span></div>
+    el.innerHTML = d.mine.map((r) => r.kind === "albumreq" ? albumRow(r.title, [r.artist, r.note, r.reason].filter(Boolean).join(" · "),
+        `<span class="status ${r.state}">${STATUS[r.state] || r.state}</span>`, `data-rid="${r.id}"`) : `<li><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)}${r.reason ? " · " + esc(r.reason) : ""}${r.kind === "grow" ? " · picked for you" : ""}</span></div>
       <span class="status ${r.state}">${STATUS[r.state] || r.state}</span></li>`).join("")
       || "<li class='muted'>Nothing on the way. Search for a song and tap Request.</li>";
+    $$("li.alb", el).forEach((li) => bindAlbum(li, () => onwaySongs(li)));
   } catch (e) { el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
 }
 
@@ -516,7 +584,7 @@ async function loadAdmin() {
     const s = d.status;
     $("#adminStatus").textContent = `${s.counts.waiting} waiting, ${s.counts.queued} queued, ${s.counts.downloading} downloading. ` +
       `${s.last_hour} of ${s.per_hour_server} downloads used this hour. Requested music: ${(s.storage_bytes / 1e9).toFixed(1)} of ${(s.storage_cap_bytes / 1e9).toFixed(0)} GB.`;
-    el.innerHTML = `<ul class="list">${d.requests.map((r) => `<li><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)} · ${esc(r.who || "")} · ${esc(r.source)}${r.reason ? " · " + esc(r.reason) : ""}</span></div>
+    el.innerHTML = `<ul class="list">${d.requests.map((r) => `<li><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)} · ${esc(r.who || "")} · ${esc(r.songs || r.source)}${r.reason ? " · " + esc(r.reason) : ""}</span></div>
       ${r.state === "waiting" ? `<button data-deny="${r.id}">Deny</button><button class="primary" data-ok="${r.id}">Approve</button>` : `<span class="status ${r.state}">${STATUS[r.state]}</span>`}</li>`).join("") || "<li class='muted'>Nothing here.</li>"}</ul>`;
     $$("[data-ok],[data-deny]", el).forEach((b) => b.onclick = async () => {
       b.disabled = true;

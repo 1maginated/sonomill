@@ -209,6 +209,14 @@ class ReleasesTest(RadarTemp):
         self.assertEqual([r["title"] for r in new], ["Bright"])
         self.assertNotIn("MPRE_soon", seen)
 
+    def test_a_song_due_in_january_waits_in_december(self):
+        self.yt.release("UCnova", "MPRE_jan", "January", 0, [track(vid("jan"), "January")], year="2027")
+        self.yt.days[vid("jan")] = "2027-01-01"
+        new, seen = radar.read_yt("UCnova", "Nova", set(), self.yt, "2026-12-29", "2026-12-01")
+        self.assertNotIn("MPRE_jan", seen)            # read again once it is out, not lost
+        self.assertNotIn("January", [r["title"] for r in new])
+        self.assertIn("January", [r["title"] for r in radar.read_yt("UCnova", "Nova", seen, self.yt, "2027-01-01", "2026-12-04")[0]])
+
     def test_a_long_page_the_first_time(self):
         for i in range(8):
             self.yt.release("UCnova", "MPRE_%d" % i, "S%d" % i, 1, [track(vid("s%d" % i), "S%d" % i)])
