@@ -3,6 +3,7 @@ scheduled task, and taste sources that nobody reads. On one server both went unn
     python -m unittest tests.test_old_copies -v
 """
 import os
+import shutil
 import sys
 import time
 import unittest
@@ -69,6 +70,29 @@ class OldCopies(TempCase):
         (self.music / "my-own-tool.py").write_text("print()", encoding="utf-8")
         self.assertEqual(self.names(), [])
         self.assertIsNone(O.health_row(app=self.app, music=self.music))
+
+    def test_the_starter_the_guide_hands_out_is_no_old_copy(self):
+        """docs/UPDATING.md: replace an old .py copy with contrib/windows/old-name.py. The warning has to clear then (29 Dec 2026)."""
+        starter, copy = ROOT / "contrib" / "windows" / "old-name.py", self.music / "prune-removed.py"
+        with mock.patch.object(O.sonopaths, "MUSIC", self.music):       # the app is this repo, as shipped
+            copy.write_text("the whole old script\n", encoding="utf-8")
+            self.assertEqual([r["name"] for r in O.find(ROOT)], ["prune-removed.py"])
+            shutil.copy(starter, copy)
+            self.assertEqual(O.find(ROOT), [])
+            self.assertIsNone(O.health_row(app=ROOT))
+            copy.write_bytes(starter.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))      # as Windows git writes it
+            self.assertEqual(O.find(ROOT), [])
+
+    def test_every_script_sonomill_ships_as_a_whole_copy(self):
+        """A script's full code never passes for a starter, whatever it mentions (lyrics-transcribe.py holds such a call)."""
+        for name, path in O.app_scripts(ROOT).items():
+            text = path.read_text(encoding="utf-8-sig")
+            if name in O.OWN_ADDRESSES or path.parent == ROOT and path.suffix == ".py":        # those .py files are starters
+                continue
+            (self.music / name).write_text("an old first line\n" + text, encoding="utf-8")
+            with self.subTest(name):
+                self.assertIn(name, [r["name"].lower() for r in O.find(ROOT, self.music)])
+            (self.music / name).unlink()
 
     def test_a_task_that_runs_a_copy_elsewhere(self):
         copy = self.other / "backup.py"

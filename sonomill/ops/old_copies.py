@@ -25,7 +25,8 @@ from sonomill.moved import MOVED  # noqa: E402
 KEEP = "sonomill: keep this copy"                    # a comment in the copy: "I changed this on purpose"
 SMALL = 3                                            # changed lines that still look like the server's own setting
 OWN_ADDRESSES = {"sync.ps1", "playlist.ps1"}
-STARTS_THE_APP = re.compile(r"run_module\((?:.sonomill\.|module_for\()")
+STARTS_THE_APP = re.compile(r"run_module\((?:.sonomill\.|(?:\w+\.)*module_for\()")     # old-name.py, and the forms before it
+STARTER_LINES = 60                                   # a starter is a few lines; a whole old script can hold such a call too
 SCRIPT_PATH = re.compile(r"[A-Za-z]:[\\/][^:\"'<>|?*\r\n]+?\.(?:py|ps1)\b|(?<![\w.])/[^\"'\s]+?\.(?:py|ps1)\b", re.I)
 
 
@@ -33,6 +34,10 @@ def _text(p):
     t = Path(p).read_bytes().decode("utf-8-sig", "replace").replace("\r\n", "\n")
     t = re.sub(r"list=[\w-]+", "list=PLAYLIST_ID", t)
     return "\n".join(line.rstrip() for line in t.split("\n")).strip()
+
+
+def _starts_the_app(t):
+    return t.count("\n") < STARTER_LINES and bool(STARTS_THE_APP.search(t))
 
 
 def _changed_lines(copy, mine):
@@ -76,7 +81,7 @@ def find(app=None, music=None, commands=()):
                 continue
             seen.add(p.resolve())
             t, m = _text(p), _text(mine)
-            if KEEP in t or STARTS_THE_APP.search(t) or t == m:
+            if KEEP in t or _starts_the_app(t) or t == m:
                 continue
             n = _changed_lines(t, m)
             few = n if n and n <= SMALL and n * 5 <= len(m.split("\n")) else 0     # of a five-line script, one line is a lot
