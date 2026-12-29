@@ -1,7 +1,12 @@
 # A browser player, gated by a listening test (roadmap 79)
 
 23 Dec 2026. The owner asked for a player of Sonomill's own, with a home screen like the big music apps, and agreed to a
-listening test first. Planned for after 0.4.0. **No player code before the test passes.**
+listening test first.
+
+**29 Dec 2026: the order changed.** The owner asked to start the player before the test. The test (79c) only judges songs the
+listener doesn't have, so the parts it can't judge come first: an endless station from songs in the listener's own library, and a
+Home from the mixes and lists Sonomill already makes. New songs inside the station still wait for the test. The build plan is in
+"79d to 79g. The player" below; the parts above it stay as they were written on 23 to 25 Dec.
 
 ## The decision
 
@@ -137,7 +142,7 @@ limits below, 6,000 runs each, assuming answers for the same seed go together:
 - **After the third, stop** if Sonomill is 20 points or more behind, or its share is under 25%.
 - **In between:** use the answers to improve the picks, then repeat once with new songs. A second in between is a stop.
 
-Stop means no player. The fixes in 79a stay, since Discovery, Radio and Instant Mix gain from them anyway.
+Stop means no new songs in the station (until 29 Dec 2026 it meant no player at all). The fixes in 79a stay, since Discovery, Radio and Instant Mix gain from them anyway.
 
 ### The case against this test
 
@@ -152,19 +157,77 @@ So a pass doesn't approve the whole player. It approves the station, and real us
 
 ## 79d to 79g. The player
 
-- **79d. The station.** One page, one button, endless play: known songs and new ones in a balance the listener can move, old
-  favourites timed by how recently and how often they were played, and "Not for me", "More like this" and skips changing the next
-  songs. It has to work with the screen off and keep a sign-in. **Second gate:** after four weeks, it goes on only if the listener chose it on at least half of the days
-  they played music at the computer.
-- **79e. Home.** Rows on the same page: recommended today, recently played, mixes, stations, more like a song or artist, new in
-  the library, and recent playlists. Most of the data is there already. Hits across everyone on the server need each listener's yes.
-- **79f. Windows.** The same page installed from the browser, with the media keys.
-- **79g. Android [owner].** Only after 79f, and only if the player is used daily. It opens again the "phone app of its own" in 57.
+Rewritten 29 Dec 2026, after reading how ten players are built (Navidrome's page, Feishin, Aonsoku, Jellyfin, Koel, Ampcast,
+Supersonic and others), papers on skips and repeats, and what their users ask for.
+
+### The pull requests, in order
+
+| | What | Waits for |
+|---|---|---|
+| 1 | Playing: full songs through the page server, and one honest record of each play | |
+| 2 | Picking: "what next" from the listener's taste and this session, with a replay score against simple rules | |
+| 3 | A sign-in that lasts on a listener's own device | |
+| 4 | The player: bar, full view, queue and the station (79d) | 1, 2 |
+| 5 | Home's rows (79e) | 4 |
+| 6 | Windows: installed, media keys (79f) | 4 |
+| Later | New songs inside the station | the listening test (79c) |
+
+Everything sits behind one admin setting, `listener_web.player`, that starts off. With it off the listener page is as it was.
+**The second gate stays:** after four weeks, the player goes on only if the listener chose it on at least half of the days they
+played music at the computer. 79g, Android, waits for daily use **[owner]**.
+
+### Playing
+
+- **One `<audio>` element, no Web Audio.** On an iPhone, Web Audio stops in the background and a tap unlocks one element only.
+- **Songs come through the page server,** as the original file with Range. The sign-in stays a cookie, no Navidrome login is ever in
+  an address, and it works where only the page can be reached. Audio has its own limit inside the 16 requests the server handles at
+  once: 8 in all, 3 for one listener.
+- **Navidrome answers most errors as `200` with JSON or XML,** so the type is checked before a byte is sent on.
+- **The server owns the station, the page owns playback.** Navidrome's saved play queue isn't used: each listener has one, shared by
+  all their apps, so saving ours would wipe the queue left in another app.
+- **A play counts once,** after half the song or four minutes *listened to*, not by position. Every end has a reason (finished,
+  next, not for me, error, closed), so a broken file never looks like a skip.
+- **After an error:** the same song at the same second, then the next song, and a stop with a message after three failures in a row.
+
+### Picking the next song
+
+Hard rules first: nothing marked Not for me, no missing file or video mix, one version of a song in a session, an artist not
+again within 8 songs, an album not within 15, and a favourite only after half its usual gap (20 hours to 14 days). Then:
+
+1. **Familiar or less played first, then the song.** 75 to 25 to start with; the listener can move it to 90 to 10 or 40 to 60.
+   Published shares of repeats run from 66 to 89%.
+2. **Compare, don't subtract.** A song has to be closer to something finished in this session than to anything skipped. In a 2005
+   test with simulated listeners this cut the skips needed to find 20 fitting songs from 37 to 11.
+3. **"Wants to hear it" and "sounds right" count the same.** On the owner's own plays each did about equally well (item 76).
+4. **One skip changes little.** About half of all plays on Spotify end in a skip. After three in a row the station changes direction.
+5. **Every eighth song steps out** to another of the listener's tastes.
+6. Order has little proof behind it, so tempo and energy only break ties.
+
+The starting numbers are judgement. A replay on the listener's own plays compares the recipe with most played, most recent and
+the song closest to the last one, and **if a simple rule wins, the simple rule ships**. In use, every fifth pick comes from a
+plain picker for four weeks, inside the same sessions, so the two can be compared.
+
+### What the listener sees
+
+- **Three lists, never mixed:** the song playing, "Up next" with songs the listener added, and "From your station". A refill
+  touches only the last. "Keep playing" is a switch in the queue. Pressing a song never starts a station nobody asked for.
+- **"Not for me"** skips at once, says what it did and offers Undo. **"More like this"** steers the next ten songs. A true line
+  says why a song was picked, or there is none.
+- **Reload and restart** bring back the song, the second and both lists, paused.
+- **Look (picked by the owner, 29 Dec):** the ring from Sonomill's mark carries the next four songs around the cover. Each listener
+  can switch the orbit off and gets one big cover with the next song beside it. It stands still when the device asks for reduced
+  motion, and the ring stays readable on busy covers.
+- **Home:** at most five rows, the station first, no empty rows.
+
+### To try on real devices
+
+A locked iPhone for 30 minutes, a pause of 2 minutes and Play on the lock screen, a phone call, Wi-Fi to mobile data in the middle
+of a song, Windows media keys while minimised, and three phones on slow links while the page still answers. **[PC]**
 
 Apart, and not part of the player: a Release Radar playlist with a switch (53 has half of it) and a yearly look back.
 Music videos and radio stations stay out.
 
-**Size (estimates):** 79a 5 to 8 pull requests, 79b 1 or 2, 79d and 79e 10 to 18, 79f 1 or 2, 79g 15 to 30.
+**Size (estimates, 23 Dec):** 79a 5 to 8 pull requests, 79b 1 or 2, 79d and 79e 10 to 18, 79f 1 or 2, 79g 15 to 30.
 
 ## Existing tools checked
 
@@ -172,3 +235,14 @@ Feishin and Aonsoku (full players on Navidrome's interface; Feishin's Auto DJ ad
 picks through the plugin), Navidrome's own page, and [AudioMuse-AI](https://github.com/NeptuneHub/AudioMuse-AI) (sound-based lists, already
 supported; it publishes no measure of how good its picks are). None reacts to the listener with new songs that aren't in
 the library.
+
+## Sources for the player (read 29 Dec 2026)
+
+- Skips: [how often, and what predicts one](https://arxiv.org/pdf/2301.03881), [within how many seconds](https://musicmachinery.com/2014/05/02/the-skip/),
+  and [the 2005 test](https://archives.ismir.net/ismir2005/paper/000072.pdf) of comparing with finished and skipped songs.
+- Repeats: [Deezer 2024](https://arxiv.org/pdf/2408.16578), [listening again](https://arxiv.org/pdf/2108.02138) and
+  [how things wear off](https://www.cs.cornell.edu/~arb/papers/sequences-www2016.pdf).
+- Playing: [Media Session](https://developer.mozilla.org/en-US/docs/Web/API/Media_Session_API), [OpenSubsonic](https://opensubsonic.netlify.app/),
+  and the source of [WebKit](https://github.com/WebKit/WebKit), [Navidrome](https://github.com/navidrome/navidrome) (GPL-3.0),
+  [Feishin](https://github.com/jeffvli/feishin) (GPL-3.0) and [Jellyfin's page](https://github.com/jellyfin/jellyfin-web) (GPL-2.0). They were read
+  to learn from; none of their code is used here.

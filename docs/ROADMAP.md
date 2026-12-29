@@ -1115,8 +1115,8 @@ with any check still to run on the server named.
 **Theme L. A player of its own** (added 23 Dec, after 0.4.0)
 
 79. A browser player: one endless station, then a Home made of the listener's own data. The owner said yes on 23 Dec to a
-    listening test first, and no player code is written before it passes. Research, the test and its limits:
-    docs/designs/browser-player-79.md. In this order:
+    listening test first, and on 29 Dec to start building before it. So the station begins with songs in the listener's own
+    library, and new songs join it after the test. Plan, research, the test and its limits: docs/designs/browser-player-79.md.
     - 79a. Better new songs: places of their own, seeds from each taste, the Mixes' agreement before sound, one filter, and
       a replay check. Worth having without a player. **Built** 24 Dec. The replay check ran on the owner's server the same day:
       28 of the songs taken up in the hidden four weeks were among the candidates, 10 of them in the recipe's top 20 against 9 in
@@ -1124,10 +1124,11 @@ with any check still to run on the server named.
     - 79b. The blind test page, off by default. **Built** 25 Dec: Settings > Mixes and Discovery > Blind listening test. How it
       works is in the plan under "As built". Still to do **[PC]**: save one real YouTube Mix page and see that it is read, since
       YouTube can't be reached from the computer it was built on. (Must)
-    - 79c. **Gate:** the listening test, up to three sittings of about 40 minutes **[owner]**. Go, stop and in-between limits
-      are fixed in the plan.
-    - 79d. The station. **Second gate:** four weeks of real use. (Should)
-    - 79e. Home. (Should)
+    - 79c. **Gate for new songs in the station:** the listening test, up to three sittings of about 40 minutes **[owner]**. Go,
+      stop and in-between limits are fixed in the plan.
+    - 79d. The station, from songs the listener has: playing full songs, picking the next one, a sign-in that lasts, then the
+      player itself, behind a setting that starts off. **Second gate:** four weeks of real use. (Should)
+    - 79e. Home's rows, from the mixes and lists there are. (Should)
     - 79f. Windows: the same page, installed. (Could)
     - 79g. Android, only if the player is used daily **[owner]**. (Could)
     Done when the owner's normal listening at the computer happens in it.
