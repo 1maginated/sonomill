@@ -461,6 +461,28 @@ dialog.addsheet form { display: grid; gap: 8px; margin-top: 8px; }
   dialog.addsheet { margin: auto auto 0; width: 100vw; max-width: 100vw; border-radius: var(--r-card) var(--r-card) 0 0; }
 }
 
+/* 29 Dec 2026: an album in Find and under On the way opens to its songs. The name is the button, so it stays one line tall. */
+.list li.alb { flex-wrap: wrap; }
+.alopen { flex: 1 1 0; min-width: 0; gap: var(--s3); padding: 0; border: 0; border-radius: var(--r-row); background: transparent; text-align: left; justify-content: flex-start; font: inherit; }
+.alopen:hover:not(:disabled) { background: transparent; transform: none; }
+.alopen .what b { font-size: inherit; }
+.alsee { display: inline-flex; align-items: center; gap: var(--s1); flex: none; font: var(--fw-strong) var(--fs-small)/var(--lh-small) var(--font); }
+.alopen:hover .alsee span { text-decoration: underline; text-underline-offset: 3px; }
+.alsee .ic { width: 16px; height: 16px; transition: transform var(--ease); } .alb.open .alsee .ic { transform: rotate(180deg); }
+.alb.open > [data-album] { visibility: hidden; }
+.alsongs { flex: 0 0 100%; min-width: 0; padding: var(--s1) 0 var(--s2); }
+.alhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
+.alpick { list-style: none; margin: 0; padding: 0; }
+.list .alpick li { padding: 0; }
+.alrow { display: flex; align-items: center; gap: var(--s3); flex: 1; min-width: 0; min-height: 44px; margin: 0; padding: var(--s1) 0; font-weight: var(--fw-regular); }
+label.alrow { cursor: pointer; }
+.alrow input { width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--ink); }
+.alname { flex: 1; min-width: 0; overflow-wrap: anywhere; } .alname small { display: block; color: var(--muted); font-size: var(--fs-small); }
+.alrow > .muted { flex: none; font-variant-numeric: tabular-nums; }
+.alrow .status { background: transparent; padding: 0; }
+@media (max-width: 767px) { .alopen { flex-direction: column; align-items: stretch; gap: 2px; } .alopen .what { flex: none; }
+  .alb.open > [data-album] { display: none; } .alb.open .alopen .what :is(b, span) { white-space: normal; } }
+
 /* 14 Dec 2026 (item 28a): mix cards open their songs (static/mixes.js); the dialog reuses the "Add to" sheet */
 button.mix { align-items: stretch; justify-content: flex-start; text-align: left; width: 100%; min-height: 0; border: 0;
              border-radius: var(--r-card); font-weight: inherit; }

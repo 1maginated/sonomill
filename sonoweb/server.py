@@ -1508,7 +1508,37 @@ class Handler(BaseHTTPRequestHandler):
             except ndclient.NDError:
                 have = []
             get, here = albums.fold_here(rows, have)
-            return {"get": [offer(s, r) for r in get], "here": [dict(r, url=None) for r in here]}
+            return {"get": [offer(s, r) for r in get], "here": [offer(s, r) for r in here]}   # here: often only some of its songs
+        if path == "/api/search/album":                               # 29 Dec 2026: what's on one album that search found
+            s = self._session(listener=True)
+            item = s["offers"].get(one("token"))
+            if not item or item.get("source") != "mb" or not S.requests()["albums"]:
+                raise ApiError(400, "That result has expired. Search again.")
+            if not songsearch.allowed(s["user"]["id"]):
+                raise ApiError(429, "That's a lot of searches. Wait a minute and try again.")
+            from sonoweb import albums
+            try:
+                songs = albums.tracks(item["ext_id"])
+            except albums.NoAnswer as e:
+                raise ApiError(503, str(e))
+            item["tracks"] = songs                                    # a request may only name songs from this list
+            have = albums.owned(songs, catalog.load(s["user"]["uid"], "own"))
+            asked = reqqueue.asked_songs(s["user"], item["ext_id"])
+            return {"songs": [{"id": t["id"], "title": t["title"], "duration": t["duration"], "here": t["id"] in have,
+                               "artist": "" if albums.fold(t["artist"]) == albums.fold(item.get("artist")) else t["artist"],
+                               "state": asked.get(t["id"], "")} for t in songs]}
+        if path == "/api/requests/album":                             # 29 Dec 2026: an album under On the way, opened
+            s = self._session(listener=True)
+            from sonoweb import albums
+            try:
+                got = reqqueue.album_view(s["user"], int(one("id", "0") or 0))
+            except ValueError:
+                raise ApiError(400, "Bad id.")
+            except albums.NoAnswer as e:
+                raise ApiError(503, str(e))
+            if got is None:
+                raise ApiError(404, "Not found.")
+            return got
         if path == "/api/requests":
             s = self._session()
             u = s["user"]
@@ -1694,7 +1724,11 @@ class Handler(BaseHTTPRequestHandler):
             item = s["offers"].get(str(body.get("token") or ""))
             if not item or item.get("source") != "mb" or not S.requests()["albums"]:
                 raise ApiError(400, "That result has expired. Search again.")
-            ok, res = reqqueue.submit_album(s["user"], item)
+            songs = body.get("songs")                                  # 29 Dec 2026: the chosen songs; none named = the whole album
+            if songs is not None and (not isinstance(songs, list) or not item.get("tracks")):
+                raise ApiError(400, "Open the album's songs again, then choose.")
+            ok, res = reqqueue.submit_album(s["user"], item, tracks=item.get("tracks"),
+                                            songs=None if songs is None else [str(x) for x in songs[:200]])
             return dict(res, ok=ok)
         if path == "/api/request/bulk":
             s = self._session(listener=True)

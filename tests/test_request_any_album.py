@@ -89,7 +89,7 @@ class AlbumRequests(Temp):
         self.assertTrue(reqqueue.decide(ADMIN, rid, True)[0])
         calls = []
 
-        def release(rg, submit=None, user=None, log=print):
+        def release(rg, submit=None, user=None, log=print, only=None):
             calls.append((rg, user["uid"]))
             n = sum(1 for i in range(3) if submit(user, item("t000000000%d" % i, title="Song %d" % i))[0])
             return {"ok": True, "tracks": 3, "requested": n, "missed": [], "msg": "All 3 songs requested."}

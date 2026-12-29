@@ -351,7 +351,7 @@
       const shown = (live.length ? live : mine).slice(0, 4);
       const meta = q("#hReqMeta"); if (meta) meta.textContent = live.length ? `${live.length} on the way` : (mine.length ? "nothing waiting" : "");
       el.innerHTML = shown.length ? `<ul class="rows">${shown.map((r) => `<li><span class="glyph" aria-hidden="true">${ICON.down}</span>
-          <div class="what"><b>${h(r.title)}</b><span>${h(r.artist)}</span>${r.state === "downloading" ? '<span class="bar indet"><i></i></span>' : ""}</div>
+          <div class="what"><b>${h(r.title)}</b><span>${h(r.artist)}${r.note ? " · " + h(r.note) : ""}</span>${r.state === "downloading" ? '<span class="bar indet"><i></i></span>' : ""}</div>
           <span class="status ${h(r.state)}">${h(SHORT[r.state] || r.state)}</span></li>`).join("")}</ul>`
         : `<p class="calm">Nothing on the way. Find a song and tap Request.</p>`;
     } catch (e) { el.innerHTML = unavailable({ error: e.message }); }
