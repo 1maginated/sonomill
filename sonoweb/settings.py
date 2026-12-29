@@ -34,6 +34,8 @@ WEB_DEFAULTS = {
     # 26 Dec 2026: two-step sign-in asks for a code only somewhere new. A network or browser where a code worked stays familiar
     # until nobody signed in from it for this many days (0..365); 0 = a code at every sign-in (sonoweb/places.py)
     "two_step_days": 30,
+    # 29 Dec 2026 (roadmap 79d): Sonomill's own player on this page. Off while it is being built (sonoweb/playweb.py).
+    "player": False,
     "login_fails_per_10min": 8,   # per client address, on top of Navidrome's own limiter
     # 7 Dec 2026 (SEC-02): logins that may never sign in on this page (Navidrome usernames, case-insensitive). The service
     # account the scripts use (nd_admin's service key file) is always refused as well, so its stored password can't open the

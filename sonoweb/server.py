@@ -1411,6 +1411,13 @@ class Handler(BaseHTTPRequestHandler):
                     ext = []
             names = {catalog._fold(a["artist"]) for a in local}
             return {"server": local, "online": [a for a in ext if catalog._fold(a["artist"]) not in names]}
+        if path.startswith("/api/play/song/"):                        # 29 Dec 2026 (roadmap 79d): a full song for the player
+            from sonoweb import playweb
+            s = self._session(listener=True)
+            if not playweb.on(S.web()):
+                raise ApiError(404, "The player is off.")
+            playweb.send_song(self, s["user"], path.rsplit("/", 1)[1], ApiError, header_value)
+            raise _Streamed()
         if path.startswith("/api/preview/"):
             s = self._session(listener=True)
             with _SLOCK:
@@ -1662,6 +1669,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/onboarding/artists":
             s = self._session(listener=True)
             return onboarding.artists(s["user"], [str(g) for g in (body.get("genres") or [])][:30])
+        if path == "/api/play/report":                                # 29 Dec 2026 (roadmap 79d): how a play in the player went
+            from sonoweb import playweb
+            if not playweb.on(S.web()):
+                raise ApiError(404, "The player is off.")
+            return playweb.report(self._session(listener=True)["user"], body, ApiError)
         if path == "/api/onboarding/previews":
             s = self._session(listener=True)
             items = onboarding.previews(s["user"], [str(g) for g in (body.get("genres") or [])][:30],
