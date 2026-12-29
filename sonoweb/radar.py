@@ -257,7 +257,6 @@ def read_yt(aid, name, known, yt, today, since):
     time. A release with a day in the future is left for later. since and today are days ("2026-12-18")."""
     page = yt.get_artist(aid) or {}
     first, known = known is None, set(known or ())
-    years = {since[:4], today[:4]}
     out, seen, opened = [], set(), 0
     for kind in ("singles", "albums"):
         for r in (page.get(kind) or {}).get("results") or []:
@@ -265,7 +264,7 @@ def read_yt(aid, name, known, yt, today, since):
             if not rid or rid in known:
                 continue
             year = str(r.get("year") or "")
-            if year.isdigit() and year not in years:
+            if year.isdigit() and year < since[:4]:   # not "another year": in late December next year's songs are on the page
                 seen.add(rid)
                 continue
             if opened >= READS_PER_ARTIST:           # newest first on the page: the first time the rest is the back catalogue
