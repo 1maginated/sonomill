@@ -152,8 +152,46 @@ class DirectLink(unittest.TestCase):
     def test_a_warning_while_songs_use_funnel(self):
         r = self.row(self.OFF)
         self.assertEqual(r["level"], "warn")
-        self.assertTrue(r["text"].startswith("Fast song path is off, songs use Funnel (slower); public HTTPS check failed (TimeoutError)"), r["text"])
-        self.assertIn("Listeners need no change", r["text"])
+        self.assertEqual(r["text"], "Enter your router's new outside port in Settings > Connections. Songs use the slower link until then.")
+        self.assertEqual(r["link"], "#/settings/connect")                # where the port goes, with the steps
+        for words in ("Port 40000 doesn't answer from outside (TimeoutError)", "External Port in the router's PCP row", "listeners need no change"):
+            self.assertIn(words, r["detail"])
+
+    def test_the_first_line_is_short_and_says_what_to_do(self):
+        """30 Dec 2026: a list shows about this much of an alert, and the fix was behind the end of it."""
+        on = {"up": True, "redirect": True, "to_port": 40000}
+        for front, st in ((self.OFF, {}), (self.OFF, {"error": publicpath.CERT_MISMATCH}), (self.OFF, {"service": False}), (self.OFF, {"dns_ok": False}),
+                          (on, {"https_ok": True, "dns_ok": False}), (self.OFF, {"error": "Caddy's certificate not found under C:\\caddy\\data"}),
+                          (dict(on, to_port=None), {"https_ok": True})):
+            r = self.row(front, **st)
+            with self.subTest(r["text"]):
+                self.assertLessEqual(len(r["text"].split(". ")[0]), 90)
+                self.assertRegex(r["text"], r"^(Enter|Start|Change|Check|Let) ")
+                self.assertNotRegex(r["text"], r"PCP|icacls|HTTPS|TimeoutError|127\.0")
+                self.assertTrue(r["detail"].endswith("."))
+
+    def test_the_wrong_address_comes_before_the_port(self):
+        """A name that points elsewhere makes every port look dead: a new port wouldn't help."""
+        r = self.row(self.OFF, dns_ok=False)
+        self.assertTrue(r["text"].startswith("Check the DuckDNS updates"), r["text"])
+        self.assertNotIn("Enter your router's", r["text"])
+        self.assertIn("If it still fails with the right address: Port 40000", r["detail"])
+
+    def test_the_lists_get_the_detail_and_the_link(self):
+        row = dict(self.row(self.OFF))
+        answers = {"serverhealth.feeds": [row, {"key": "feed:x", "name": "x", "level": "warn", "text": "t"}], "serverhealth.docker": {"ok": None, "rows": []}}
+        with mock.patch.object(feedkit, "bg", lambda key, fn, ttl, wait=0: answers.get(key)), mock.patch.object(feedkit, "ram", return_value=None), \
+                mock.patch.object(feedkit, "cpu_pct", return_value=5.0), mock.patch.object(SH, "stability_alert", return_value=None), \
+                mock.patch.dict(SH._high, {}, clear=True):
+            f = SH.feed()
+        direct, other = [a for a in f["alerts"] if a["key"].startswith("feed:")]
+        self.assertEqual((direct["link"], direct["detail"], other["link"]), ("#/settings/connect", row["detail"], "#/system/backups"))
+        import feedlib
+        self.assertEqual(feedlib._alert("serverhealth", direct)["detail"], row["detail"])
+        self.assertNotIn("detail", feedlib._alert("serverhealth", other))
+        safe = {c["key"]: c for c in f["metrics"]["safety_checks"]}
+        self.assertEqual(safe["feed:direct"]["detail"], row["detail"])
+        self.assertNotIn("detail", safe["feed:x"])
 
     def test_still_a_problem_when_listeners_notice(self):
         on = {"up": True, "redirect": True, "to_port": 40000}
@@ -167,6 +205,7 @@ class DirectLink(unittest.TestCase):
     def test_nothing_changes_while_it_works(self):
         r = self.row({"up": True, "redirect": True, "to_port": 40000}, https_ok=True, error=None, cert_days=60)
         self.assertEqual(r["level"], "ok")
+        self.assertEqual(r["text"], "songs go direct (port 40000); HTTPS ok, name matches, certificate 60 days left")
 
 
 class OwnTasks(unittest.TestCase):

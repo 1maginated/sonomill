@@ -112,6 +112,8 @@ def _alert(pid, a):
         out["tier"] = a["tier"]
     if a.get("error"):
         out["error"] = a["error"]
+    if a.get("detail"):                          # the technical part of a short text (30 Dec 2026)
+        out["detail"] = str(a["detail"])
     return out
 
 
