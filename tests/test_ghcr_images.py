@@ -57,7 +57,7 @@ class Workflow(unittest.TestCase):
         self.assertIn("workflow_dispatch:", self.wf)
         rel = (WF / "release.yml").read_text(encoding="utf-8")
         self.assertIn("uses: ./.github/workflows/images.yml", rel)
-        self.assertIn("needs: release", rel)
+        self.assertIn("needs: [check, release]", rel)
         self.assertIn("tag: v${{ inputs.version }}", rel)
         beta = (WF / "beta.yml").read_text(encoding="utf-8")
         self.assertIn("uses: ./.github/workflows/images.yml", beta)
