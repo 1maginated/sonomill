@@ -217,7 +217,12 @@
     if (!want) { loaded = false; return; }                          // it was paused: Play fetches it again, at the same second
     // No answer, or a server that is busy or restarting: every song would fail, so this one waits for it. Anything else is about the song
     const away = !status || status === 503, wait = away ? AGAIN[tries] : status !== 404 && tries < 2 && tries + 1;
-    if (wait) { tries++; tellAll("state"); setTimeout(() => { if (S.play !== play_ || !loaded) return; if (want) open(false); else loaded = false; }, 1000 * wait); return; }       // the same song at the same second
+    if (wait) {
+      tries++; tellAll("state");
+      if (away && tries === 2) toast("The music server isn't answering. The song goes on as soon as it does.", { ms: 6000 });
+      setTimeout(() => { if (S.play !== play_ || !loaded) return; if (want) open(false); else loaded = false; }, 1000 * wait);       // the same song at the same second
+      return;
+    }
     if (away) return halt();
     failed++;
     if (failed >= GIVE_UP) return halt();
