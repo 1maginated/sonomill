@@ -6,20 +6,24 @@ nothing said so. This compares every script in the music folder, and every scrip
 with the app's own file of the same name.
 
 Not reported: a copy with the same text (line ends and playlist addresses don't count), a short file that only starts the
-app's own code, sync.ps1 and playlist.ps1 (they hold that server's playlist addresses), and a copy with KEEP in it, for one
+app's own code, a script of your own whose name Sonomill doesn't use (also when another file of yours with that name lies in the
+app folder), sync.ps1 and playlist.ps1 (they hold that server's playlist addresses), and a copy with KEEP in it, for one
 you changed on purpose. A copy with every line of the app's file, where only one to three lines read differently (a model
 name, a folder), is most likely your own change: it is mentioned, not warned about, until an update adds more.
 
     python -m sonomill.ops.old_copies        what it finds, with the full paths
 """
 import difflib
+import json
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 import sonomill.ops  # noqa: F401  (puts the app folder on the import path)
 import sonopaths  # noqa: E402
+from sonomill.home import MANIFEST  # noqa: E402
 from sonomill.moved import MOVED  # noqa: E402
 
 KEEP = "sonomill: keep this copy"                    # a comment in the copy: "I changed this on purpose"
@@ -60,6 +64,27 @@ def app_scripts(app=None):
     return out
 
 
+def shipped(app):
+    """The names, in lower case, of the files directly in the app folder that came with Sonomill: from the install's own list, or from
+    git on a server that is a checkout. None when neither can say.
+    30 Dec 2026: a server's own docker-watchdog.ps1, run by a task from its "local" folder, was called an old copy for weeks, because
+    an older file of the same name lay in the app folder. Sonomill never had such a script, so no update was missing there."""
+    try:
+        files = json.loads((app / MANIFEST).read_text(encoding="utf-8"))["files"]
+        return {str(f).lower() for f in files if "/" not in str(f)}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    if not (app / ".git").exists():
+        return None
+    try:
+        p = subprocess.run(["git", "-c", "core.quotepath=off", "ls-files", "--", ":(glob)*.py", ":(glob)*.ps1"], cwd=str(app), capture_output=True,
+                           timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    names = {n.lower() for n in p.stdout.decode("utf-8", "replace").split("\n") if n}
+    return names if p.returncode == 0 and names else None
+
+
 def paths_in(commands):
     """The scripts named in task command lines."""
     return [m.group(0) for c in commands for m in SCRIPT_PATH.finditer(str(c or ""))]
@@ -73,7 +98,7 @@ def find(app=None, music=None, commands=()):
     own = app_scripts(app)
     look = [(p, "music") for p in sorted(music.iterdir()) if p.suffix.lower() in (".py", ".ps1")] if music.is_dir() else []
     look += [(Path(p), "task") for p in paths_in(commands)]
-    out, seen = [], set()
+    out, seen, ours = [], set(), False
     for p, where in look:
         mine = own.get(p.name.lower())
         try:
@@ -83,6 +108,10 @@ def find(app=None, music=None, commands=()):
             t, m = _text(p), _text(mine)
             if KEEP in t or _starts_the_app(t) or t == m:
                 continue
+            if mine.parent == app:                   # asked only when there is something to warn about
+                ours = shipped(app) if ours is False else ours
+                if ours is not None and mine.name.lower() not in ours:
+                    continue                         # not Sonomill's: both files are this server's own
             n = _changed_lines(t, m)
             few = n if n and n <= SMALL and n * 5 <= len(m.split("\n")) else 0     # of a five-line script, one line is a lot
             out.append({"name": p.name, "path": str(p), "where": where, "changed": p.stat().st_mtime, "lines": few})
