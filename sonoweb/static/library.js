@@ -11,6 +11,9 @@
   // Requested and New for you are the listener's own songs in a list Sonomill keeps, so they aren't called a mix
   const what = (p) => (p.kind === "box" || p.kind === "other" || /^(requested|new for you)$/i.test(p.name) ? "Your playlist" : "Mix");
 
+  // Lists from Describe a playlist carry "[Box] " in the music app, so Sonomill knows them again; the page has its own words for that
+  const nameOf = (p) => (p.kind === "box" ? String(p.name).replace(/^\[box\]\s*/i, "") || p.name : p.name);
+
   // Days are counted on the listener's own calendar: a list changed at 11 PM was changed that day.
   const dayOf = (t) => new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
   function when(iso, now = new Date()) {
@@ -40,7 +43,7 @@
   const SORTS = [["new", "Newest first"], ["name", "By name"], ["mixes", "Mixes first"]];
   const key = () => "sono.lists." + (typeof ME !== "undefined" && ME ? ME.user.username : "");
   function sortBy() { try { const v = localStorage.getItem(key()); return SORTS.some(([k]) => k === v) ? v : "new"; } catch (e) { return "new"; } }
-  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+  const byName = (a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true, sensitivity: "base" });
   function sorted(lists, how) {
     if (how === "mixes") return lists;                               // the order the server sends: new rotation, daily mixes, and so on
     if (how === "name") return [...lists].sort(byName);
@@ -49,9 +52,9 @@
 
   function row(p, sources) {
     const at = when(p.at || p.changed);
-    const inner = `${cover(p.cover)}<span class="what"><b>${h(p.name)}</b><span>${what(p)}, ${songs(p.songs)}</span></span>${stateOf(sourceOf(p, sources))}
+    const inner = `${cover(p.cover)}<span class="what"><b>${h(nameOf(p))}</b><span>${what(p)}, ${songs(p.songs)}</span></span>${stateOf(sourceOf(p, sources))}
         <span class="lwhen">${at ? `<span class="sr">Changed </span>${h(at)}` : ""}</span>`;
-    return `<li>${p.id ? `<button type="button" class="lrow" data-mix="${h(p.id)}" data-name="${h(p.name)}">${inner}${window.SonoMenu ? window.SonoMenu.icon("next") : ""}</button>` : `<div class="lrow">${inner}</div>`}</li>`;
+    return `<li>${p.id ? `<button type="button" class="lrow" data-mix="${h(p.id)}" data-name="${h(nameOf(p))}">${inner}${window.SonoMenu ? window.SonoMenu.icon("next") : ""}</button>` : `<div class="lrow">${inner}</div>`}</li>`;
   }
   const waiting = () => (typeof skel === "function" ? skel(5) : "");
   function body(m, sources) {
@@ -73,5 +76,5 @@
       root.querySelector("#lBody").innerHTML = `<ul class="lrows">${sorted(d.mixes, s.value).map((p) => row(p, d.sources)).join("")}</ul>`;
     });
   }
-  window.SonoLibrary = { panel, wire, what, when, songs, cover, _sorted: sorted, _sourceOf: sourceOf, _stateOf: stateOf };
+  window.SonoLibrary = { panel, wire, what, nameOf, when, songs, cover, _sorted: sorted, _sourceOf: sourceOf, _stateOf: stateOf };
 })();

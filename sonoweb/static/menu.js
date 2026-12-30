@@ -39,7 +39,7 @@
       if (to == null) return;
       e.preventDefault(); bs[(to + bs.length) % bs.length].focus();
     };
-    if (opener) opener.setAttribute("aria-expanded", "true");
+    if (opener && !m.at) opener.setAttribute("aria-expanded", "true");       // a right click opens it at the pointer: the dots weren't pressed
     // focus goes back to the dots unless what was chosen moved it somewhere else
     d.onclose = () => { if (opener) opener.setAttribute("aria-expanded", "false"); if (opener && document.contains(opener) && (document.activeElement === document.body || d.contains(document.activeElement))) opener.focus({ preventScroll: true }); };
     if (d.open) d.close();

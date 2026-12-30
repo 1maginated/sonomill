@@ -116,6 +116,12 @@ class Lists(unittest.TestCase):
         self.assertIn("Nov", r["w"][5]); self.assertNotIn("2026", r["w"][5]); self.assertIn("2025", r["w"][6])
         self.assertEqual(r["w"][7:], ["", ""])
 
+    def test_a_described_playlist_goes_by_its_own_name(self):
+        r = run("out.w = [['[Box] Rainy Sunday', 'box'], ['[box]', 'box'], ['[Box] mine', 'other']].map(([name, kind]) => ctx.SonoLibrary.nameOf({ name, kind }));"
+                "out.html = ctx.SonoLibrary.panel([{ id: 'b', name: '[Box] Rainy Sunday', kind: 'box', songs: 3 }], []);")
+        self.assertEqual(r["w"], ["Rainy Sunday", "[box]", "[Box] mine"])
+        self.assertNotIn("[Box]", r["html"])
+
     def test_loading_empty_and_broken(self):
         r = run("out.r = [{ loading: true }, [], { error: 'Navidrome is <away>.' }].map((m) => ctx.SonoLibrary.panel(m, []));")
         self.assertIn("bars", r["r"][0]); self.assertIn("No playlists yet", r["r"][1]); self.assertIn("Navidrome is &lt;away&gt;.", r["r"][2])

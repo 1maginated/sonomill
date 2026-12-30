@@ -444,8 +444,9 @@
 
   // 14 Dec 2026 (item 28a): a mix with an id opens its songs (static/mixes.js); without one it stays a plain card
   function mixCard(p, cls, meta) {
-    const inner = `${art(p.cover, "mixart")}<b>${h(p.name)}</b><span class="muted small">${meta}</span>`;
-    return p.id ? `<button type="button" class="${cls}" data-mix="${h(p.id)}" data-name="${h(p.name)}" aria-label="${h(p.name)}: see its songs">${inner}</button>`
+    const name = window.SonoLibrary && window.SonoLibrary.nameOf ? window.SonoLibrary.nameOf(p) : p.name;
+    const inner = `${art(p.cover, "mixart")}<b>${h(name)}</b><span class="muted small">${meta}</span>`;
+    return p.id ? `<button type="button" class="${cls}" data-mix="${h(p.id)}" data-name="${h(name)}" aria-label="${h(name)}: see its songs">${inner}</button>`
                 : `<article class="${cls}">${inner}</article>`;
   }
 
