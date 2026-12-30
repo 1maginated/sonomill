@@ -72,7 +72,7 @@ class Tracks(Base):
         self.assertEqual(r["kind"], "daily")
         self.assertEqual([t["id"] for t in r["songs"]], ["s1", "s2", "s3"])
         self.assertEqual(r["songs"][0], {"id": "s1", "title": "Song 1", "artist": "Artist 1", "duration": 121,
-                                         "cover": "c1", "loved": False, "played": None})
+                                         "cover": "c1", "loved": False, "played": None, "people": [], "album_id": None})
         self.assertTrue(r["copy_name"])
         self.assertEqual(P._kind(r["copy_name"]), "other")       # the suggested copy name is one Sonomill never remakes
 

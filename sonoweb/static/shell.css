@@ -124,9 +124,9 @@
   .libpage.glass.thick { background: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .libh { margin: 0 4px var(--s3); } .libh h1 { color: var(--on-wall); text-shadow: 0 1px 2px var(--wall-halo), 0 0 10px color-mix(in srgb, var(--wall-halo) 75%, transparent); }
   :root[data-wall-read] .libh h1 { background: rgb(var(--word-bg) / var(--word-now)); border-radius: var(--r-pill); padding: 3px 12px; margin-left: -8px; }
-  .todo, .lists { background: var(--g-fill-2); border: 1px solid var(--g-edge); border-radius: var(--r-card); -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
+  .todo, .libseg, .lcard { background: var(--g-fill-2); border: 1px solid var(--g-edge); border-radius: var(--r-card); -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
   #libraryBody { gap: var(--s4); }
-  .todo { gap: 0; padding: 4px var(--s4); } .lists { padding: var(--s3) var(--s4); }
+  .todo { gap: 0; padding: 4px var(--s4); } .lists { gap: var(--s4); } .libseg { border-radius: var(--r-pill); } .lcard { display: grid; gap: var(--s2); padding: var(--s2) var(--s4) var(--s4); }
   .tdo { min-height: 64px; padding: var(--s2) 0; border-radius: 0; background: none; } .tdo + .tdo { border-top: 1px solid var(--line-strong); }
   .tdo:hover:not(:disabled) { background: none; }
   .youjump { flex-wrap: nowrap; overflow-x: auto; margin: 0 -12px; padding: 0 12px; scrollbar-width: none; } .youjump .chip { flex: none; }

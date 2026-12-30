@@ -27,7 +27,7 @@ Third part (28c, 15 Dec 2026):
 import time
 import re
 
-from sonoweb import ndclient
+from sonoweb import ndclient, shelf
 
 SONG_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 LIST_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
@@ -92,6 +92,7 @@ def add(s, body, err, log=lambda m: None):
     try:
         if target == "liked":
             sub.star([sid])
+            shelf.loved(user, sid, True)
             log("liked from Find by %s" % user["username"])
             return {"ok": True, "message": "Added %s to your liked songs." % title}
         lists = {p["id"]: p for p in own_lists(user, sub)}
@@ -184,8 +185,8 @@ def tracks(s, pid, err):
     name = str(p.get("name") or "")
     there = [e for e in _entries(sub, pid, err) if e.get("id")]
     songs = [{"id": str(e.get("id") or ""), "title": str(e.get("title") or ""), "artist": str(e.get("artist") or ""),
-              "duration": int(e.get("duration") or 0), "cover": e.get("coverArt") or None, "loved": bool(e.get("starred")),
-              "played": e.get("played") or None}
+              "duration": int(e.get("duration") or 0), "cover": shelf.cover(e), "loved": bool(e.get("starred")),
+              "played": e.get("played") or None, "people": shelf.people(e), "album_id": shelf.album_id(e)}
              for e in there[:MAX_SONGS]]
     kind = _kind(name)
     vote = ""

@@ -123,6 +123,12 @@ class AListThatPlays(unittest.TestCase):
         self.assertEqual((out["last"], out["end"]), (["g5", []], [False, "g5", False, None]))              # nobody asked for a station
         self.assertEqual(set(out["source"]), {"list"})
 
+    def test_the_rest_of_a_long_list_comes_after_it_unless_something_else_plays_by_then(self):
+        out = run(GYM + """await begin(); const a = P.playList(L, 3, of); await settle(); out.yes = P.listMore(a, [song("r1"), song("r2")]); out.a = ids("list");
+            const b = P.playList(L, 4, of); await settle(); out.late = P.listMore(a, [song("r3")]); out.b = ids("list"); P.clearList(); out.cleared = P.listMore(b, [song("r4")]); out.c = ids("list")""")
+        self.assertEqual((out["yes"], out["a"]), (True, ["g4", "g5", "r1", "r2"]))
+        self.assertEqual((out["late"], out["b"], out["cleared"], out["c"]), (False, ["g5"], False, []))
+
     def test_up_next_goes_first_and_the_list_goes_on_after_it(self):
         out = run(GYM + """await begin(); P.playNext(song("x")); await settle(); P.playNext(song("y")); P.playList(L, 0, of); await settle(); out.a = [g().now.id];
             await finish(); out.a.push(g().now.id); await finish(); out.a.push(g().now.id); P.prev(); P.prev(); await settle(); out.b = [g().now.id, ids("next"), ids("list")[0]]""")

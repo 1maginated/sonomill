@@ -63,15 +63,31 @@
     if (!m.length) return `<p class="calm">No playlists yet. Your Daily mixes appear after your first few days of listening.</p>`;
     return `<ul class="lrows">${sorted(m, sortBy()).map((p) => row(p, sources)).join("")}</ul>`;
   }
+  // Lists, Songs, Artists and Albums: the first is drawn here, the others are shelf.js, which puts its rows in #lBody
+  const shelf = () => window.SonoShelf, part = () => (shelf() ? shelf().now() : "");
   function panel(m, sources) {
-    const many = Array.isArray(m) && m.length > 1, now = sortBy();
-    return `<section class="lists" id="hMixes" aria-labelledby="hMixT"><div class="hhead lhead"><h2 id="hMixT">Playlists and mixes</h2>${many
-      ? `<label class="lsort"><span class="sr">Order</span><select id="lSort">${SORTS.map(([k, l]) => `<option value="${k}"${k === now ? " selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}</div>
-      <div id="lBody">${body(m, sources)}</div></section>`;
+    const at = part(), many = at || (Array.isArray(m) && m.length > 1), now = at ? shelf().order(at) : sortBy(), title = at ? shelf().PARTS[at].title : "Playlists and mixes";
+    const seg = shelf() ? `<div class="seg libseg" role="group" aria-label="Show">${[["", "Lists"], ...Object.entries(shelf().PARTS).map(([k, p]) => [k, p.title])].map(([k, l]) => `<button type="button" data-libpart="${k}" aria-pressed="${k === at}">${l}</button>`).join("")}</div>` : "";
+    return `<section class="lists" id="hMixes" aria-labelledby="hMixT"><h2 class="sr" id="hMixT">${title}</h2>${seg}
+      <div class="lcard"><div class="lsub"><span class="muted small" id="lCount" role="status">${!at && many ? `${nf(m.length)} lists` : ""}</span>${many
+      ? `<label class="lsort"><span class="sr">Order</span><select id="lSort">${(at ? shelf().PARTS[at].orders : SORTS).map(([k, l]) => `<option value="${k}"${k === now ? " selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}</div>
+      <div id="lBody">${at ? "" : body(m, sources)}</div></div></section>`;
+  }
+  let data = null;                                                       // what home.js drew last, for another part of the same page
+  // another part of Library was chosen: its head and its rows, the rest of the page stays
+  function redraw() {
+    const old = document.getElementById("hMixes"); if (!old || !data) return;
+    const held = old.contains(document.activeElement) && document.activeElement.dataset.libpart != null;
+    old.outerHTML = panel(data.mixes, data.sources);
+    const root = document.getElementById("libraryBody"); wire(root, data);
+    if (held) root.querySelector('[data-libpart][aria-pressed="true"]').focus({ preventScroll: true });
   }
   function wire(root, d) {
+    data = d;
+    if (part()) shelf().mount(root);
     const s = root.querySelector("#lSort"); if (!s) return;
     s.addEventListener("change", () => {
+      if (part()) return shelf().sort(s.value);
       try { localStorage.setItem(key(), s.value); } catch (e) { /* the order lasts until the page is closed */ }
       if (window.SonoShell) window.SonoShell.lists(d);                  // the side list keeps the same order
       root.querySelector("#lBody").innerHTML = `<ul class="lrows">${sorted(d.mixes, s.value).map((p) => row(p, d.sources)).join("")}</ul>`;
@@ -97,5 +113,5 @@
   const wayWords = (n) => (n == null ? "Songs you asked for" : n ? `${songs(n)} you asked for` : "Nothing waiting");
   const todo = (d) => `<div class="todo" id="libTodo">${card("coming", "down", "On the way", wayWords(d.way))}${card("tryout", "spark", "New songs to try", tryWords(d))}${card("sources", "again", "Where your music comes from", fromWords(d.sources), Array.isArray(d.sources) && d.sources.some((x) => x.state === "bad"))}</div>`;
 
-  window.SonoLibrary = { todo, toTry, sorted: (m) => sorted(m, sortBy()), sourceOf, stateOf, panel, wire, what, nameOf, when, songs, cover, _sorted: sorted, _sourceOf: sourceOf, _stateOf: stateOf };
+  window.SonoLibrary = { redraw, todo, toTry, sorted: (m) => sorted(m, sortBy()), sourceOf, stateOf, panel, wire, what, nameOf, when, songs, cover, _sorted: sorted, _sourceOf: sourceOf, _stateOf: stateOf };
 })();

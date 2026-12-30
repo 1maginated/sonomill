@@ -670,6 +670,7 @@
   }
 
   function render(d) {
+    const held = document.activeElement && document.activeElement.dataset.libpart;          // Songs was pressed, and the page is drawn again under it
     const home = q("#homeBody"), lib = q("#libraryBody"), you = q("#youBody"), tryout = q("#tryoutBody"), src = q("#sourcesBody"), picks = q("#startPicks");
     home.innerHTML = homePage(d);
     lib.innerHTML = libraryPage(d);
@@ -686,6 +687,7 @@
     if (window.SonoListens) window.SonoListens.render(q("#listensCard"));   // 23 Dec 2026 (roadmap 81): count YouTube plays
     for (const root of [home, lib, you, tryout, src]) if (root) wire(root, d);
     if (window.SonoLibrary) window.SonoLibrary.wire(lib, d);
+    if (held != null && q(`#library [data-libpart="${held}"]`)) q(`#library [data-libpart="${held}"]`).focus({ preventScroll: true });
     wireCard(document);
     countUp(home);
     topOfLibrary(d);
@@ -703,7 +705,8 @@
     old.replaceWith(el);
     applySizes(el); wireTips(el); wireCard(el); countUp(el);
   }
-  const lists = (d) => { swap("#hMixes", listsPanel(d)); topOfLibrary(d); if (window.SonoShell) window.SonoShell.lists(d); if (window.SonoLibrary && q("#libraryBody")) window.SonoLibrary.wire(q("#libraryBody"), d); };
+  // Songs, Artists and Albums have nothing in them that came late, so they stay as they are
+  const lists = (d) => { if (!(window.SonoShelf && window.SonoShelf.now())) swap("#hMixes", listsPanel(d)); topOfLibrary(d); if (window.SonoShell) window.SonoShell.lists(d); if (window.SonoLibrary && q("#libraryBody")) window.SonoLibrary.wire(q("#libraryBody"), d); };
   const REDRAW = {
     now: (d) => swap(".nowcard", nowPart(d)),
     numbers: (d) => swap(".weekcard", weekCard(d.numbers, d.stats)),
@@ -751,5 +754,5 @@
   window.loadHome.gone = (id, out) => { if (!DATA || !Array.isArray(DATA.mixes)) return; const all = DATA.all || DATA.mixes; DATA.all = out ? all : null; DATA.mixes = out ? all.filter((p) => p.id !== id) : all; render(DATA); };
   window.loadHome.stale = () => { at = 0; };             // the plays that count changed (taste.js): Home asks again when it is opened next
   // app.js may have opened Home before this file finished loading: draw it now in that case
-  for (const id of ["#home", "#library", "#you", "#tryout", "#sources", "#find", "#list"]) { const sec = q(id); if (sec && !sec.hidden && typeof ME !== "undefined" && ME && ME.user.listener) { window.loadHome(); break; } }
+  for (const id of ["#home", "#library", "#you", "#tryout", "#sources", "#find", "#list", "#artist", "#album"]) { const sec = q(id); if (sec && !sec.hidden && typeof ME !== "undefined" && ME && ME.user.listener) { window.loadHome(); break; } }
 })();

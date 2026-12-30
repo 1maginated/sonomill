@@ -140,7 +140,7 @@
     each("[data-title]", (el) => { el.textContent = s ? s.title : "Finding your next song"; }); each("[data-artist]", (el) => { el.textContent = s ? s.artist : ""; });
     if (told !== (s ? s.id : "")) { told = s ? s.id : ""; bar.querySelector("[data-art]").innerHTML = pic(s, "plth"); full.querySelector(".plbg").innerHTML = art(s) ? `<img alt="" src="${art(s)}">` : ""; }
     put(full, "[data-why]", (s && st.from === "station" && s.why) || "");
-    put(full, "[data-from]", st.from === "station" ? title(st) : st.from === "next" ? "Up next" : st.from === "list" && st.of ? st.of.name : "Your library");
+    put(full, "[data-from]", st.from === "station" ? title(st) : st.from === "next" ? "Up next" : st.from === "list" && st.of ? st.of.name.charAt(0).toUpperCase() + st.of.name.slice(1) : "Your library");
     if (s) bigLook.draw(s, after);
     if (window.SonoMixes) window.SonoMixes.playing();
     each('[data-pl="more"]', (b) => b.setAttribute("aria-pressed", String(!!(s && s.more))));

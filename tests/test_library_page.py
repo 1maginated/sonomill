@@ -205,11 +205,11 @@ const yes = async () => { dlg.onclick({ target: { closest: () => ({ hasAttribute
 
     def test_the_menu_plays_only_with_the_player(self):
         r = run(r"""const m = { id: 'p1', name: 'Gym', kind: 'other', total: 2, songs: [{ id: 's1', title: 'One', artist: 'A', duration: 9 }, { id: 's2', title: 'Two', artist: '', duration: 9 }] }, calls = [];
-const part = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
+const ol = {}, part = { innerHTML: '', querySelector: (s) => (s === '.songs' ? ol : null), querySelectorAll: () => [], addEventListener() {} };
 ctx.document.getElementById = (id) => (id === 'listBody' ? part : null); ctx.SonoMenu.rows = (_r, f) => { ctx.menu = f; }; ctx.fetch = async () => ({ ok: true, status: 200, json: async () => m });
 ctx.SonoPlaying = { press: (f) => f() }; ctx.toast = (t) => calls.push(t); vm.runInContext(read('mixes.js'), ctx);
 let st = { live: false }; ctx.SonoPlayer = { get: () => st, playList: (s, i, of) => calls.push([s.map((x) => x.id).join(), i, of]), playNext: (s) => calls.push(Object.keys(s).join()), toggle: () => calls.push('toggle') };
-const names = (i) => ctx.menu({ dataset: { at: String(i) } }).items.filter(Boolean).map((x) => x.label), pick = (i, n) => ctx.menu({ dataset: { at: String(i) } }).items.find((x) => x && x.label === n).run();
+const li = (i) => ({ dataset: { at: String(i) }, closest: () => ol }), names = (i) => ctx.menu(li(i)).items.filter(Boolean).map((x) => x.label), pick = (i, n) => ctx.menu(li(i)).items.find((x) => x && x.label === n).run();
 (async () => { await ctx.SonoMixes.load('p1'); out.off = names(0); st = { live: true, now: null }; out.on = names(0); pick(1, 'Play'); st = { live: true, now: { id: 's2' }, of: { id: 'p1' }, playing: true }; pick(1, 'Play'); pick(0, 'Play next'); out.calls = calls;
 console.log(JSON.stringify(out)); })();""", last=True)
         self.assertNotIn("Play", r["off"]); self.assertEqual(r["on"][:3], ["Play", "Play next", "Add to a playlist"])

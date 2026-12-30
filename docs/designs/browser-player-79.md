@@ -375,13 +375,25 @@ but not out of a mix or a list that follows a playlist elsewhere, since the next
 **As built (30 Dec 2026),** the moves and the side list. `static/shell.js` draws the side list and the Add music menu, `shell.css` says
 where things stand, and `home.js` still draws the cards.
 
-1. Library has the three cards on top, each a page of its own (`#/coming`, `#/tryout`, `#/sources`), and `#/describe`. Songs, Artists
-   and Albums are not there yet.
+1. Library has the three cards on top, each a page of its own (`#/coming`, `#/tryout`, `#/sources`), and `#/describe`.
 2. The side list keeps the order picked in Library. From 1200 px it remembers whether it is folded; under that it starts folded each time.
 3. Phones have no bar on top any more: the page's title stands there, and the Admin link is on You.
 4. You has the groups of the table, with a row of buttons that jump to them.
 5. With the player, Home has the station, one line for a song in another app, and Made for you. Your week is on You.
 6. The Requests tab, for servers without the admin dashboard, still stands with the places.
+
+**As built (30 Dec 2026),** Songs, Artists and Albums in Library, with and without the player. `sonoweb/shelf.py` answers, `static/shelf.js` draws.
+
+1. Library has four parts, each with an address: `#/library`, `#/library/songs`, `#/library/artists`, `#/library/albums`. An artist and an
+   album have a page (`#/artist/<id>`, `#/album/<id>`). Going from one part to another is the same page, so Back leaves Library.
+2. The server asks Navidrome for all songs as the listener, a thousand at a time, keeps them in memory for up to ten minutes (less when
+   Navidrome scanned in between), sorts them itself and sends a hundred rows at a time. Artists and albums are made from the same songs, so
+   guests on a song have a page too. Songs without an album aren't in Albums.
+3. A Navidrome admin may see everyone's library. Here they see their own, and the shared collections they are in.
+4. An artist's picture is the cover of their most played song. Navidrome's own artist pictures may have to be fetched from the internet first,
+   which could keep a page waiting.
+5. With the player, a song pressed in Songs goes on with the rest of the library in the order on the page (about 5,000 songs at most), an artist plays their most played songs first,
+   and an album plays in its order.
 
 **Built in this order,** each step working by itself: Library as a page and a list's own page, then what moves from Home and You, then
 the computer's layout. Old links and the `/` key keep working. Before it ships, two or three people are asked to find eight things in

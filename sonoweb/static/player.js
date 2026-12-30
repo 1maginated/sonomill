@@ -120,6 +120,12 @@
   function playList(songs, i, of) {
     clear("chosen"); S.station = []; round++; filling = null; S.list = songs.slice(i + 1).map(({ id, title, artist, duration, cover }) => ({ id, title, artist, duration, cover })); S.of = of;
     begin(songs[i], "list");
+    return round;
+  }
+  // the rest of a list that was longer than what the page had. mark: what playList gave, so nothing lands behind another list
+  function listMore(mark, songs) {
+    if (mark !== round || !S.of) return false;
+    S.list.push(...songs); tellAll("lists"); save(); return true;
   }
   function playNext(song) { drop(song); S.next.unshift(song); if (!S.now) advance(); else { tellAll("lists"); save(); } }
   function jump(list, i) { const s = S[list][i]; if (!s) return; clear("chosen"); S[list].splice(0, i + 1); if (list === "station") leaveList(); begin(s, list); }
@@ -281,7 +287,7 @@
     on(f) { listeners.push(f); if (live) f("start"); },
     get: () => ({ now: S.now, at: S.at, length: (loaded && isFinite(audio.duration) && audio.duration) || (S.now && S.now.duration) || 0, next: S.next, list: S.list, of: S.of, station: S.station, keep: S.keep, start: S.start, ask: S.ask,
       state: S.state, message: S.message || "", playing: want, busy: want && (waiting || (loaded && audio.readyState < 3)), thinking: !!filling, from: S.from, past: S.past.length, orbit: mine.orbit, share: mine.share, vol, muted, sleep, live }),
-    toggle, start_: start, pause, skip, prev, seek, play, playList, playNext, jump, take, clearNext, clearList, playStation, setKeep, notForMe, moreLike, volume, setSleep, retry: () => { S.state = ""; fill(); },
+    toggle, start_: start, pause, skip, prev, seek, play, playList, listMore, playNext, jump, take, clearNext, clearList, playStation, setKeep, notForMe, moreLike, volume, setSleep, retry: () => { S.state = ""; fill(); },
     _audio: audio, _step: step,
   };
 })();
