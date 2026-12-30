@@ -467,7 +467,11 @@ def health_row():
         warn.append(s["lan"]["why"])
     if s["cert_days"] is not None and s["cert_days"] < CERT_WARN_DAYS:
         warn.append("certificate expires in %d days (renewal failing?)" % s["cert_days"])
-    if fp["redirect"] and fp["to_port"] == p and not s["https_ok"]:
+    # 30 Dec 2026: with the redirect off, the front site plays every song through Funnel: slower, but nobody has to do anything. So a
+    # fast path that doesn't work is then a warning. A certificate that isn't this server's stays a problem: that may be an attack.
+    if bad and s["service"] and fp["up"] and not fp["redirect"] and s["error"] != CERT_MISMATCH:
+        warn, bad = ["Fast song path is off, songs use Funnel (slower)"] + bad + warn, []
+    elif fp["redirect"] and fp["to_port"] == p and not s["https_ok"]:
         bits.append("songs are still sent to port %d until the next sync turns the redirect off" % p)
     elif fp["redirect"] and fp["to_port"] == p:
         bits.append("songs go direct (port %d)" % p)

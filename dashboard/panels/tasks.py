@@ -9,25 +9,52 @@ TTL = 60
 # UI placement (UI redesign phase 3): where the new app at /next shows this panel
 PAGE, TAB, SLOT, ICON = "tasks", "scheduled", "main", "clock"
 
-# Add task names here as the project grows.
+# Sonomill's own tasks. A server's other tasks go in config.json "watch_tasks" (sonomill/settings/watch.py), never here.
 NAMES = ["YT Playlist Sync", "Artist Lookup", "Artist Recover", "Library Digest",
-         "Now Playing Capture", "Drive Parity", "Boot Check",
+         "Now Playing Capture", "Boot Check",
          "Navidrome Now Playing Poll", "YouTube Listen Receiver", "Morning Check"]
 
 NEVER = 267011   # task has not run yet
 RUNNING = 267009  # task is currently running
 REFUSED = 0x800710E0   # "the operator or administrator has refused the request": a start skipped while off or already running
 
-SCRIPT = (
-    "$n=@(" + ",".join(f"'{n}'" for n in NAMES) + ");"
-    "$o=foreach($x in $n){$t=Get-ScheduledTask -TaskName $x -ErrorAction SilentlyContinue;"
-    "if(-not $t){[pscustomobject]@{name=$x;state='Missing'}}else{$i=$t|Get-ScheduledTaskInfo;"
-    "[pscustomobject]@{name=$x;state=[string]$t.State;"
-    "last=$(if($i.LastRunTime -and $i.LastRunTime.Year -gt 2000){$i.LastRunTime.ToString('s')}else{$null});"
-    "next=$(if($i.NextRunTime -and $i.NextRunTime.Year -gt 2000){$i.NextRunTime.ToString('s')}else{$null});"
-    "result=[int64]$i.LastTaskResult}}};"
-    "ConvertTo-Json -InputObject @($o) -Compress"
-)
+
+def _script(names):
+    return (
+        "$n=@(" + ",".join("'%s'" % n.replace("'", "''") for n in names) + ");"
+        "$o=foreach($x in $n){$t=Get-ScheduledTask -TaskName $x -ErrorAction SilentlyContinue;"
+        "if(-not $t){[pscustomobject]@{name=$x;state='Missing'}}else{$i=$t|Get-ScheduledTaskInfo;"
+        "[pscustomobject]@{name=$x;state=[string]$t.State;"
+        "last=$(if($i.LastRunTime -and $i.LastRunTime.Year -gt 2000){$i.LastRunTime.ToString('s')}else{$null});"
+        "next=$(if($i.NextRunTime -and $i.NextRunTime.Year -gt 2000){$i.NextRunTime.ToString('s')}else{$null});"
+        "result=[int64]$i.LastTaskResult}}};"
+        "ConvertTo-Json -InputObject @($o) -Compress"
+    )
+
+
+_asked = {"old": False}      # the old list is looked at once per start, and only by an install without a "watch_tasks" list
+
+
+def _own_tasks():
+    """-> (this server's own tasks from the configuration file, tasks that the list here had before and doesn't any more)."""
+    from sonomill.settings import watch
+    own = watch.task_names()
+    if own is not None or _asked["old"]:
+        return [n for n in own or [] if n not in NAMES], []
+    _asked["old"] = True
+    return [], watch.left_out(NAMES)
+
+
+def _keep(data, before):
+    """Tasks that were watched until this update and are on this computer go into the configuration file; the others were never here."""
+    from sonomill.settings import watch
+    here = [t.get("name") for t in data if t.get("name") in before and t.get("state") != "Missing"]
+    if here:
+        try:
+            _asked["old"] = watch.keep_tasks(here)
+        except OSError:
+            _asked["old"] = False                                    # not written: again next time
+    return [t for t in data if t.get("name") not in before or t.get("name") in here]
 
 
 def _builtin():
@@ -94,14 +121,18 @@ def _kind():
 def get():
     if _kind() == "builtin":
         return _builtin()
-    raw = c.ps(SCRIPT)
+    own, before = _own_tasks()
+    raw = c.ps(_script(NAMES + own + before))
     try:
         data = json.loads(raw)
     except Exception:
+        _asked["old"] = _asked["old"] and not before                 # nothing learned about those: again next time
         return {"status": "warn", "summary": "could not read tasks",
                 "blocks": [{"type": "text", "tone": "warn", "text": "PowerShell returned nothing usable."}], "alerts": []}
     if isinstance(data, dict):
         data = [data]
+    if before:
+        data = _keep(data, before)
     rows, alerts, status = [], [], "ok"
     now = datetime.now()
     for t in data:

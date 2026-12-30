@@ -1,5 +1,5 @@
 # Registers the Task Scheduler task "Library Digest": runs run-digest.ps1 daily at 3:30 AM (after the 2:00 AM Navidrome backup and the
-# 3:00 AM Drive Parity copy, before the 4:00 AM mix redraw). Same style as the artist tasks: current user, interactive, hidden window,
+# any copy of your own at 3:00 AM, before the 4:00 AM mix redraw). Same style as the artist tasks: current user, interactive, hidden window,
 # runs on battery, a start missed while the PC was off runs when it is back, one instance at a time, 30 minute limit.
 # Re-running this script replaces the task. Remove it with: Unregister-ScheduledTask -TaskName 'Library Digest' -Confirm:$false
 # release prep 30 Nov 2026: folders and Python come from where this script lives and from PATH (no personal paths).

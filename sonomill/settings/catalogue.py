@@ -33,6 +33,7 @@ NO_SCREEN = {
     **{"requests." + k: _TUNING for k in ("one_at_a_time", "online_results", "search_cache_hours", "searches_per_min", "storage_warn",
                                           "trusted_factor", "worker_poll_s")},
     **{"local_models." + k: "an exact model id; Settings > AI and Worker picks it" for k in ("big", "small", "tagger", "artist", "laptop_big")},
+    "config.watch_tasks": "names of a server's own Windows tasks, for the one kind of install that has them; it stays in the configuration file",
     "config.lm_link_device": "only for LM Studio's own link between two computers",
     "listener_web.enabled": "off would close the page the Admin tab is opened from",
     "listener_web.player": "the player is still being built; its switch comes with the player page (roadmap 79d)",
