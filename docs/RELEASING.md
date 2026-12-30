@@ -42,7 +42,7 @@ is on `main` today". A release says "this exact code was tested together, here i
 2. **Merge** that PR when its tests pass. Don't merge anything else until step 3 is done: a new file in `changelog.d/` stops
    the release.
 3. **Run the release**: on GitHub open **Actions > Release > Run workflow**, keep the branch on `main`, type the version
-   (`0.1.0`, no `v`), press **Run workflow**.
+   (`0.1.0`; `v0.1.0` works too), press **Run workflow**. If something stops it, the reason is on the run's summary page.
 4. The workflow checks the number matches `sonomill/__init__.py` and the changelog, that no file is left in
    `changelog.d/`, runs the full test suite on Ubuntu
    and Windows, builds the pip package, then creates tag `v0.1.0` and the Release page, with the package and the two
