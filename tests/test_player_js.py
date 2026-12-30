@@ -1,0 +1,241 @@
+r"""The playing itself on the listener page (roadmap 79d, sonoweb/static/player.js), run in node with a stand-in for the browser's <audio>:
+the three lists, what is reported and when, what an error does, and what a reload brings back.
+    python -m unittest tests.test_player_js -v
+"""
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import unittest
+
+STATIC = pathlib.Path(__file__).resolve().parents[1] / "sonoweb" / "static"
+NODE = shutil.which("node")
+
+BROWSER = r"""
+const store = globalThis.STORE || {};
+globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+let NOW = 0; globalThis.performance = { now: () => NOW };
+class Audio {
+  constructor() { this.on = {}; this.attrs = {}; this.currentTime = 0; this.duration = 200; this.paused = true; this.ended = false; this.error = null; this.readyState = 4; }
+  addEventListener(n, f, o) { (this.on[n] = this.on[n] || []).push([f, o && o.once]); }
+  fire(n) { const l = this.on[n] || []; this.on[n] = l.filter((x) => !x[1]); return Promise.all(l.map((x) => x[0]())); }
+  set src(v) { this.attrs.src = v; this.currentTime = 0; this.ended = false; this.paused = true; } get src() { return this.attrs.src; }
+  getAttribute(n) { return this.attrs[n] || null; } removeAttribute(n) { delete this.attrs[n]; } load() {}
+  play() { this.paused = false; if (this.on.loadedmetadata) this.fire("loadedmetadata"); return this.fire("playing").then(() => {}); }
+  pause() { if (!this.paused) { this.paused = true; this.fire("pause"); } }
+}
+globalThis.Audio = Audio; globalThis.window = globalThis; globalThis.document = { addEventListener() {} };
+Object.defineProperty(globalThis, "navigator", { value: {}, configurable: true }); globalThis.BroadcastChannel = undefined;
+const page = {}; globalThis.addEventListener = (n, f) => { page[n] = f; };
+globalThis.U = (p) => p; const TOASTS = []; globalThis.toast = (m) => TOASTS.push(m); const SHOWN = []; globalThis.show = (v) => SHOWN.push(v);
+let UNDO = null; globalThis.undoable = (m, go, back) => { TOASTS.push(m); UNDO = { go, back }; };
+const CALLS = []; let NEXT = 1, SONG = 206, MORE = null, REPORT = 200;
+const song = (id) => ({ id, title: "T " + id, artist: "A", duration: 200, cover: "c", why: "" });
+globalThis.fetch = async (url, o = {}) => {
+  if (String(url).startsWith("/api/play/song/")) return { ok: SONG < 400, status: SONG, json: async () => ({}) };
+  const body = JSON.parse(o.body); CALLS.push([url.split("/").pop(), body]);
+  if (url.endsWith("/report")) return { ok: REPORT < 400, status: REPORT, json: async () => ({ ok: true }) };
+  if (url.endsWith("/more")) { const d = MORE ? MORE(body) : { state: "ready", songs: Array.from({ length: body.n }, () => song("s" + NEXT++)), ask: [], begun: 5 }; return { ok: true, status: 200, json: async () => d }; }
+  return { ok: true, status: 200, json: async () => ({ ok: true }) };
+};
+const settle = async (n = 30) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
+"""
+AFTER = r"""
+const P = SonoPlayer, a = P._audio, g = () => P.get(), ids = (l) => g()[l].map((s) => s.id);
+const reports = () => CALLS.filter((c) => c[0] === "report").map((c) => c[1]);
+const hear = (s) => { for (let i = 0; i < s; i++) { NOW += 1000; a.currentTime += 1; a.fire("timeupdate"); } };       // s seconds, really listened to
+const finish = async () => { a.ended = true; a.paused = true; a.fire("pause"); a.fire("ended"); await settle(); };
+const begin = async (c = {}) => { P.start(Object.assign({ on: true, orbit: true, share: "balanced" }, c), "lis"); await settle(); };
+(async () => { const out = {}; %s; process.stdout.write(JSON.stringify(out)); process.exit(0); })().catch((e) => { console.error(e); process.exit(1); });
+"""
+
+
+def run(steps, store=None):
+    js = "globalThis.STORE = %s;\n" % json.dumps(store or {}) + BROWSER + (STATIC / "player.js").read_text(encoding="utf-8") + AFTER % steps
+    r = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if r.returncode:
+        raise AssertionError(r.stderr[-2000:])
+    return json.loads(r.stdout)
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class Lists(unittest.TestCase):
+    def test_a_station_plays_on_and_stays_full(self):
+        out = run("""await begin(); out.before = [g().now, ids("station").length, g().playing];
+            P.playStation(); await settle(); out.first = g().now.id; out.left = ids("station").length;
+            hear(3); await finish(); out.second = g().now.id; out.playing = g().playing; out.full = ids("station").length;
+            out.queue = CALLS.filter((c) => c[0] === "more").pop()[1].queue""")
+        self.assertEqual(out["before"], [None, 6, False])                       # songs wait, nothing sounds by itself
+        self.assertEqual((out["first"], out["left"], out["second"], out["playing"], out["full"]), ("s1", 6, "s2", True, 6))
+        self.assertEqual(out["queue"][0], "s2")                                 # the song that plays now counts as heard
+
+    def test_a_pressed_song_never_starts_a_station(self):
+        out = run("""await begin(); P.play(song("x")); await settle(); out.keep = g().keep; await finish();
+            out.now = g().now.id; out.playing = g().playing""")
+        self.assertEqual(out, {"keep": False, "now": "x", "playing": False})
+
+    def test_up_next_comes_before_the_station_and_is_never_refilled(self):
+        out = run("""await begin(); P.playStation(); await settle(); P.playNext(song("x")); P.playNext(song("s4")); out.next = ids("next"); out.station = ids("station");
+            P.skip(); await settle(); out.a = g().now.id; P.skip(); P.skip(); await settle(); out.b = g().now.id; out.left = ids("next")""")
+        self.assertEqual(out["next"], ["s4", "x"])
+        self.assertNotIn("s4", out["station"])                                  # not once from the listener and once from the station
+        self.assertEqual((out["a"], out["b"], out["left"]), ("s4", "s2", []))
+
+    def test_pressing_a_song_in_a_list_drops_what_stood_before_it_there(self):
+        out = run("""await begin(); P.playStation(); await settle(); P.playNext(song("x")); const third = ids("station")[2]; P.jump("station", 2); await settle();
+            out.same = g().now.id === third; out.next = ids("next"); out.reason = reports().filter((r) => r.reason).pop().reason""")
+        self.assertEqual(out, {"same": True, "next": ["x"], "reason": "chosen"})
+
+    def test_back_goes_to_the_start_first_and_then_to_the_song_before(self):
+        out = run("""await begin(); P.playStation(); await settle(); hear(2); P.skip(); await settle(); hear(5); P.prev(); out.a = [g().now.id, g().at];
+            a.currentTime = 1; P.prev(); await settle(); out.b = g().now.id; out.next = ids("station")[0]""")
+        self.assertEqual(out, {"a": ["s2", 0], "b": "s1", "next": "s2"})
+
+    def test_keep_playing_off_stops_after_the_song(self):
+        out = run("""await begin(); P.playStation(); await settle(); P.setKeep(false); await finish(); out.playing = g().playing; out.src = a.getAttribute("src")""")
+        self.assertEqual(out, {"playing": False, "src": None})
+
+    def test_a_station_started_from_a_song_begins_with_it_at_once(self):
+        out = run("""await begin(); P.playStation({ song: "x", label: "T x" }, song("x")); out.now = g().now.id; out.playing = !a.paused; await settle();
+            const m = CALLS.filter((c) => c[0] === "more").pop()[1]; out.start = m.start; out.begun = m.begun > 0; out.queue = m.queue""")
+        self.assertEqual(out, {"now": "x", "playing": True, "start": {"song": "x"}, "begun": True, "queue": ["x"]})
+
+    def test_it_waits_for_a_library_that_is_still_being_read(self):
+        out = run("""const now = setTimeout; globalThis.setTimeout = (f, ms) => now(f, 0); let n = 0;
+            MORE = (b) => (++n < 3 ? { state: "loading", songs: [], ask: [], begun: 0 } : { state: "ready", songs: [song("late")], ask: [], begun: 0 });
+            P.start({ on: true, orbit: true, share: "balanced" }, "lis"); P.playStation(); await new Promise((r) => now(r, 100)); out.now = g().now && g().now.id; out.playing = g().playing""")
+        self.assertEqual(out, {"now": "late", "playing": True})
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class Reports(unittest.TestCase):
+    def test_one_play_is_told_as_it_starts_every_half_minute_and_at_its_end(self):
+        out = run("""await begin(); P.playStation(); await settle(); hear(65); await finish(); out.r = reports()""")
+        mine = [r for r in out["r"] if r["song"] == "s1"]
+        self.assertEqual([r["reason"] for r in mine], ["", "", "", "finished"])
+        self.assertEqual(len({r["play"] for r in mine}), 1)
+        self.assertTrue(re.fullmatch(r"[a-f0-9]{24}", mine[0]["play"]))
+        self.assertAlmostEqual(mine[-1]["listened"], 65, delta=1.5)
+        self.assertEqual(mine[-1]["source"], "station")
+
+    def test_jumping_ahead_is_not_listening(self):
+        out = run("""await begin(); P.playStation(); await settle(); hear(5); P.seek(190); a.fire("seeking"); hear(4); P.skip(); await settle();
+            out.r = reports().filter((r) => r.reason).pop(); out.step = [P._step(10, 9, 1), P._step(190, 9, 1), P._step(8, 9, 1), P._step(12, 9, 4)]""")
+        self.assertAlmostEqual(out["r"]["listened"], 9, delta=1.5)
+        self.assertAlmostEqual(out["r"]["position"], 194, delta=1)
+        self.assertEqual((out["r"]["reason"], out["step"]), ("next", [1, 0, 0, 3]))
+
+    def test_the_station_hears_about_an_ending_before_it_picks_again(self):
+        out = run("""await begin(); P.playStation(); await settle(); hear(3); CALLS.length = 0; P.skip(); await settle(); out.order = CALLS.map((c) => c[0] + (c[1].reason || ""))""")
+        self.assertLess(out["order"].index("reportnext"), out["order"].index("more"))
+
+    def test_not_for_me_goes_on_at_once_and_can_be_undone(self):
+        out = run("""await begin(); P.playStation(); await settle(); hear(20); const play = reports()[0].play; P.notForMe(); await settle(); out.now = g().now.id; out.told = CALLS.some((c) => c[0] === "mark");
+            UNDO.back(); await settle(); out.back = [g().now.id, Math.round(g().at)]; hear(12); await settle(); out.same = reports().filter((r) => r.song === "s1").every((r) => r.play === play && !r.reason);
+            out.next = ids("station")[0]; P.notForMe(); UNDO.go(); await settle(); out.mark = CALLS.find((c) => c[0] === "mark")[1]; out.end = reports().filter((r) => r.song === "s1").pop().reason""")
+        self.assertEqual(out, {"now": "s2", "told": False, "back": ["s1", 20], "same": True, "next": "s2", "mark": {"song": "s1", "kind": "no", "on": True}, "end": "notforme"})
+
+    def test_closing_the_page_is_told_as_closed(self):
+        out = run("""await begin(); P.playStation(); await settle(); hear(4); page.pagehide(); await settle(); out.r = reports().pop().reason""")
+        self.assertEqual(out["r"], "closed")
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class Trouble(unittest.TestCase):
+    FAST = "const now = setTimeout; globalThis.setTimeout = (f, ms) => now(f, 0); const fail = async () => { await a.fire('error'); await settle(); await new Promise((r) => now(r, 20)); };"
+
+    def test_the_same_song_at_the_same_second_then_the_next_then_a_stop(self):
+        out = run(self.FAST + """await begin(); P.playStation(); await settle(); hear(20); SONG = 502; await fail(); out.again = [g().now.id, Math.round(a.currentTime), a.src]; await fail(); await fail();
+            out.next = g().now.id; out.reason = reports().filter((r) => r.reason).pop().reason; for (let i = 0; i < 6; i++) await fail(); out.playing = g().playing; out.said = TOASTS.pop()""")
+        self.assertEqual(out["again"], ["s1", 20, "/api/play/song/s1?again=1"])
+        self.assertEqual((out["next"], out["reason"], out["playing"]), ("s2", "error", False))
+        self.assertIn("Check the connection", out["said"])
+
+    def test_a_server_that_does_not_answer_keeps_the_song_and_the_second(self):
+        for status in (503, 0):
+            out = run("const NO = %d;" % status + self.FAST + """const f0 = fetch; globalThis.fetch = async (u, o) => { if (!SONG) throw new TypeError("no connection"); return f0(u, o); };
+                await begin(); P.playStation(); await settle(); hear(20); SONG = NO; for (let i = 0; i < 6; i++) await fail(); out.waits = [g().now.id, g().playing, Math.round(a.currentTime)];
+                SONG = 206; hear(6); SONG = NO; for (let i = 0; i < 7; i++) await fail(); out.still = g().playing; await fail();
+                out.stop = [g().now.id, g().playing, Math.round(g().at)]; out.said = TOASTS.pop(); out.ends = reports().filter((r) => r.reason).length; out.past = g().past;
+                SONG = 206; P.toggle(); await settle(); out.back = [g().playing, Math.round(a.currentTime)]""")
+            self.assertEqual(out["waits"], ["s1", True, 20])
+            self.assertTrue(out["still"])                                       # it had played again, so it gets the whole patience again
+            self.assertEqual((out["stop"], out["ends"], out["past"], out["back"]), (["s1", False, 26], 0, 0, [True, 26]))
+            self.assertIn("Check the connection", out["said"])
+
+    def test_a_song_that_breaks_while_it_is_paused_waits_for_play(self):
+        out = run(self.FAST + """await begin(); P.playStation(); await settle(); hear(20); P.pause(); SONG = 502; for (let i = 0; i < 4; i++) await fail(); out.paused = [g().now.id, g().playing, g().past];
+            SONG = 206; P.toggle(); await settle(); out.on = [g().now.id, g().playing, Math.round(a.currentTime)]""")
+        self.assertEqual(out, {"paused": ["s1", False, 0], "on": ["s1", True, 20]})
+
+    def test_a_long_song_may_stumble_more_than_twice(self):
+        out = run(self.FAST + """await begin(); P.playStation(); await settle(); for (let i = 0; i < 5; i++) { hear(10); SONG = 502; await fail(); SONG = 206; } out.now = g().now.id; out.at = Math.round(g().at)""")
+        self.assertEqual(out, {"now": "s1", "at": 50})
+
+    def test_the_second_is_not_lost_when_the_browser_puts_the_clock_at_nought_first(self):
+        # the HTML standard: loading another song sets the time to 0 and says "timeupdate", before anything of the song is known
+        out = run("""Object.defineProperty(a, "src", { set(v) { this.attrs.src = v; this.currentTime = 0; this.readyState = 0; this.fire("timeupdate"); }, get() { return this.attrs.src; }, configurable: true });
+            a.play = function () { this.paused = false; this.fire("timeupdate"); setImmediate(() => { this.readyState = 4; this.fire("loadedmetadata"); this.fire("playing"); }); return Promise.resolve(); };
+            await begin(); P.playStation(); await settle(); hear(20); P.notForMe(); await settle(); hear(4); UNDO.back(); await settle(); out.undo = Math.round(a.currentTime);
+            P.skip(); P.seek(90); await settle(); out.early = Math.round(a.currentTime)""")
+        self.assertEqual(out, {"undo": 20, "early": 90})                        # and a jump before the song is there counts too
+
+    def test_a_song_that_is_gone_makes_way_at_once_and_a_lost_sign_in_asks(self):
+        out = run(self.FAST + """await begin(); P.playStation(); await settle(); SONG = 404; await fail(); out.now = g().now.id; out.said = TOASTS.pop(); SONG = 401; await fail(); out.shown = SHOWN; out.playing = g().playing; out.still = g().now.id""")
+        self.assertEqual(out, {"now": "s2", "said": "T s1 isn't in your library any more.", "shown": ["login"], "playing": False, "still": "s2"})
+
+    def test_a_phone_call_pauses_and_play_goes_on(self):
+        out = run("""await begin(); P.playStation(); await settle(); hear(5); a.pause(); out.paused = !g().playing; P.toggle(); await settle(); out.on = g().playing; out.at = Math.round(g().at); out.song = g().now.id""")
+        self.assertEqual(out, {"paused": True, "on": True, "at": 5, "song": "s1"})
+
+    def test_the_sleep_timer_can_wait_for_the_end_of_the_song(self):
+        out = run("""await begin(); P.playStation(); await settle(); P.setSleep(1); await finish(); out.playing = g().playing; out.next = g().now.id; out.sleep = g().sleep""")
+        self.assertEqual(out, {"playing": False, "next": "s2", "sleep": 0})
+
+    def test_a_sleep_timer_that_ran_out_in_a_pause_does_not_stop_the_morning(self):
+        out = run("""let T = 1e12; Date.now = () => T; await begin(); P.playStation(); await settle(); P.setSleep(30); hear(3); P.pause(); T += 8 * 3600e3; P.toggle(); await settle(); hear(3); out.morning = [g().playing, g().sleep];
+            P.setSleep(15); T += 16 * 60e3; await finish(); hear(1); out.night = [g().playing, g().sleep]""")
+        self.assertEqual(out, {"morning": [True, 0], "night": [False, 0]})      # while music plays it does stop it, also between two songs
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class Kept(unittest.TestCase):
+    def test_a_reload_brings_back_the_song_the_second_and_both_lists_paused(self):
+        first = run("""await begin(); P.playStation(); await settle(); P.playNext(song("x")); hear(40); page.pagehide(); out.store = store; out.play = reports()[0].play; out.station = ids("station")""")
+        out = run("""await begin(); out.a = [g().now.id, Math.round(g().at), g().playing, a.getAttribute("src"), ids("next")]; out.station = ids("station"); P.toggle(); await settle(); out.at = Math.round(a.currentTime);
+            hear(31); await settle(); out.play = reports()[0].play; out.listened = reports()[0].listened""", first["store"])
+        self.assertEqual(out["a"], ["s1", 40, False, None, ["x"]])
+        self.assertEqual((out["station"], out["at"], out["play"]), (first["station"], 40, first["play"]))
+        self.assertGreater(out["listened"], 65)                                 # the same play goes on, so it still counts once
+
+    def test_every_listener_has_their_own(self):
+        first = run("""await begin(); P.playStation(); await settle(); out.store = store""")
+        out = run("""P.start({ on: true, orbit: true, share: "balanced" }, "someone"); out.now = g().now""", first["store"])
+        self.assertIsNone(out["now"])
+
+    def test_switching_it_off_stops_the_song_and_keeps_the_lists(self):
+        out = run("""await begin(); P.playStation(); await settle(); hear(3); P.stop(); await settle(); out.src = a.getAttribute("src"); out.live = g().live; out.end = reports().pop().reason;
+            await begin(); out.now = g().now.id; out.playing = g().playing""")
+        self.assertEqual(out, {"src": None, "live": False, "end": "closed", "now": "s1", "playing": False})
+
+
+class Page(unittest.TestCase):
+    """The page's rules: nothing of the player is loaded for a listener without it, and no inline styles (style-src 'self')."""
+
+    def test_only_the_small_file_is_on_the_page(self):
+        html = (STATIC / "index.html").read_text(encoding="utf-8")
+        self.assertIn("static/playing.js", html)
+        for f in ("player.js", "playerview.js", "player.css"):
+            self.assertNotIn("static/" + f, html)
+            self.assertTrue((STATIC / f).is_file())
+
+    def test_no_inline_styles_and_no_raw_colours(self):
+        for f in ("playing.js", "playerview.js"):
+            self.assertNotRegex((STATIC / f).read_text(encoding="utf-8"), r"style=\"|<style")
+        css = (STATIC / "player.css").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b(?=[;, )])", css), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
