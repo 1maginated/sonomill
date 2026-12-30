@@ -424,5 +424,128 @@ class Listen(unittest.TestCase):
         self.assertIn("DISCOVERY_LISTEN=0", note)
 
 
+class BusyComputer(unittest.TestCase):
+    """30 Dec 2026: the sync ran, or a big model was in use, at the moment Discovery wanted to listen, and it gave up at once."""
+    BUSY = mock.Mock(returncode=3, stdout="CLIPS_SKIP pipeline run active", stderr="")
+    SHORT = mock.Mock(returncode=3, stdout="CLIPS_SKIP memory short: free RAM 1.2 GiB, commit headroom 9.0 GiB", stderr="")
+
+    def listen(self, answers, env=None, takes=1):
+        """listen_scores() with a clock of its own. answers: what each try at the fingerprints gives (the last one stays), None = it works."""
+        import numpy as np
+        tmp = Path(tempfile.mkdtemp(prefix="busy-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        self.clock, self.tries, self.limits = [1000.0], 0, []
+        vec = np.array([1, 0], np.float32)
+
+        def run(cmd, timeout=0, **k):
+            self.tries += 1
+            self.limits.append(timeout)
+            self.clock[0] += takes
+            r = answers[min(self.tries, len(answers)) - 1]
+            if r is None:
+                np.savez(tmp / "u" / "vectors.npz", ids=np.array([vid(1)]), clap_general=np.array([vec]))
+            return r or mock.Mock(returncode=0, stdout="", stderr="")
+        clock = mock.Mock(time=lambda: self.clock[0], sleep=lambda s: self.clock.__setitem__(0, self.clock[0] + s))
+        lib = {vid(8): -vec, vid(9): vec}
+        with mock.patch.object(d, "time", clock), mock.patch("subprocess.run", run), mock.patch.object(d, "PREVIEW_DIR", tmp), \
+             mock.patch.object(similar, "pick_models", return_value=({"clap_general": 1.0}, "")), mock.patch.object(similar, "load_vecs", return_value=lib), \
+             mock.patch.object(d, "AI_PY", Path(sys.executable)), mock.patch.object(d._users, "current", return_value="u"), \
+             mock.patch.object(d, "download_previews", side_effect=lambda c, w, t: {n: w / "x.mp3" for n in range(3)}), \
+             mock.patch.dict(sys.modules, {"sonomill.models.lmroom": mock.Mock(make_room=lambda *a, **k: "kept big", restore=lambda: None)}), \
+             mock.patch.dict("os.environ", dict({"DISCOVERY_LISTEN": "1"}, **(env or {}))):
+            if not env:
+                os.environ.pop("DISCOVERY_WAIT_UNTIL", None)
+            return d.listen_scores([{"vid": vid(1), "dur": 200}], [(vid(9), 1.0, "plays")])
+
+    def test_it_waits_for_the_other_job_and_then_listens(self):
+        score, note, _new = self.listen([self.BUSY, self.SHORT, None])
+        self.assertEqual((list(score), self.tries), ([vid(1)], 3))
+        self.assertIn("sound check on", note)
+        self.assertIn("waited 62 s", note)
+        self.assertIsNone(d.sound_off(note))
+        self.assertGreater(self.limits[-1], self.limits[0] - 5)                 # the wait doesn't eat the time to listen
+
+    def test_a_computer_that_stays_busy_is_not_waited_for_forever(self):
+        score, note, _new = self.listen([self.SHORT])
+        self.assertEqual(score, {})
+        self.assertLessEqual(self.clock[0] - 1000, d.LISTEN_WAIT_S)
+        self.assertGreater(self.clock[0] - 1000, d.LISTEN_WAIT_S - 2 * d.LISTEN_RETRY_S)
+        self.assertEqual(d.sound_off(note), ("there wasn't enough free memory", True))
+
+    def test_late_in_the_weekly_run_nobody_waits(self):
+        for until, tries in (("900", 1), ("1040", 2)):
+            self.listen([self.BUSY], {"DISCOVERY_WAIT_UNTIL": until})
+            self.assertEqual(self.tries, tries, until)
+
+    def test_a_real_failure_is_not_repeated(self):
+        note = self.listen([mock.Mock(returncode=1, stdout="", stderr="RuntimeError: no model")])[1]
+        self.assertEqual((self.tries, d.sound_off(note)), (1, ("it failed", True)))
+
+    def test_every_reason_has_plain_words(self):
+        for note, want in (("sound check off: CLIPS_SKIP pipeline run active (kept big)", ("another Sonomill job was running", True)),
+                           ("sound check off (DISCOVERY_LISTEN=0)", ("it is switched off", False)),
+                           ("sound check off: no seed song has a vector yet", ("there is no sound data of their songs yet", False)),
+                           ("sound check off: only 2 of 24 previews downloaded", ("too few previews could be downloaded", True)),
+                           ("sound check off: previews used the 300 s budget", ("it ran out of time", True))):
+            self.assertEqual(d.sound_off(note), want)
+
+
+class SaidOnThePage(PlanCase):
+    """Settings > Alerts and Home called a run OK whose songs had been ranked without the sound check (28 Dec 2026)."""
+    def plan(self, note, sound=None):
+        yt = FakeYtdlp(mixes={vid(1): [(vid(n), 180, "Chan%d" % n, "Song %d (Slowed)" % n) for n in range(100, 103)]})
+        with mock.patch.object(d, "run_ytdlp", yt), mock.patch.object(d, "seed_ladder", return_value=[(vid(1), 1.0, "plays")]), \
+             mock.patch.object(d, "listen_scores", return_value=(sound or {}, note, {})), mock.patch("builtins.print") as said:
+            d.plan_week(FakeEngine(), NOW, COHORT, apply=True)
+        return json.loads((self.tmp / "digest" / d.LAST_PLAN).read_text(encoding="utf-8")), str(said.call_args_list)
+
+    def test_the_plan_leaves_a_note(self):
+        note, log = self.plan("sound check off: CLIPS_SKIP memory short: free RAM 1.2 GiB (kept big)")
+        self.assertEqual((note["sound"], note["why"], note["moment"], note["planned"]), (False, "there wasn't enough free memory", True, 3))
+        self.assertIn("ranked without the sound check, because there wasn't enough free memory", log)
+        note, log = self.plan("sound check on: 3 of 3 candidates heard in 9 s", {vid(100): 0.5, vid(101): 0.5, vid(102): 0.5})
+        self.assertEqual((note["sound"], note["why"], note["moment"]), (True, "", False))
+        self.assertNotIn("without the sound check", log)
+
+    def row(self, plans, log="[%s] status exit 0: Cohort"):
+        from sonomill.ops import feedhealth
+        now = dt.datetime.now()
+        for uid, plan in plans.items():
+            f = self.tmp / "state" / ("users/%s/discovery" % uid if uid != "u1" else "discovery")
+            f.mkdir(parents=True, exist_ok=True)
+            if log:
+                (f / "run.log").write_text(log % now.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
+            if plan is not None:
+                (f / d.LAST_PLAN).write_text(json.dumps(dict({"t": int(now.timestamp()) - 60, "planned": 5}, **plan)), encoding="utf-8")
+        with mock.patch.object(feedhealth, "DIGEST", self.tmp / "state"), mock.patch.object(d._users, "OWNER_UID", "u1"), \
+             mock.patch.object(d._users, "all", return_value=[{"uid": u} for u in plans]):
+            return feedhealth._discovery_row()
+
+    def test_the_page_says_it(self):
+        on, busy = {"sound": True, "why": ""}, {"sound": False, "why": "another Sonomill job was running", "moment": True}
+        short = {"sound": False, "why": "there wasn't enough free memory", "moment": True}
+        r = self.row({"u1": busy, "u2": busy, "u3": short})
+        self.assertEqual(r["level"], "info")                                    # said on the page, but no message to a phone
+        self.assertIn("The new songs of all 3 people were ranked without the sound check", r["text"])
+        self.assertTrue(r["text"].endswith("another Sonomill job was running; there wasn't enough free memory"), r["text"])
+        self.assertIn("of 1 of 3 people", self.row({"u1": on, "u2": on, "u3": short})["text"])
+        self.assertIn("The new songs were ranked", self.row({"u1": short})["text"])
+        r = self.row({"u1": on, "u2": on, "u3": on})
+        self.assertEqual((r["level"], "sound check" in r["text"]), ("ok", False))
+
+    def test_an_install_without_sound_data_is_not_nagged(self):
+        r = self.row({"u1": {"sound": False, "why": "there is no sound data of their songs yet", "moment": False}})
+        self.assertEqual(r["level"], "ok")
+
+    def test_a_broken_or_old_note(self):
+        self.assertEqual(self.row({"u1": {"t": "yesterday", "why": "x", "moment": True}})["level"], "ok")
+        self.assertEqual(self.row({"u1": {"t": dt.datetime.now().timestamp() - 7 * 86400, "why": "x", "moment": True}})["level"], "ok")
+
+    def test_docker_has_no_run_log(self):
+        r = self.row({"u1": {"sound": False, "why": "it ran out of time", "moment": True}}, log="")
+        self.assertIn("it ran out of time", r["text"])
+        self.assertNotIn("exit 0", r["text"])
+
+
 if __name__ == "__main__":
     unittest.main()
