@@ -167,14 +167,38 @@ Supersonic and others), papers on skips and repeats, and what their users ask fo
 | 1 | Playing: full songs through the page server, and one honest record of each play | |
 | 2 | Picking: "what next" from the listener's taste and this session, with a replay score against simple rules | |
 | 3 | A sign-in that lasts on a listener's own device | |
-| 4 | The player: bar, full view, queue and the station (79d) | 1, 2 |
+| 4 | The player: bar, full view, queue and the station (79d), with each listener's own choice to have it | 1, 2 |
 | 5 | Home's rows (79e) | 4 |
 | 6 | Windows: installed, media keys (79f) | 4 |
 | Later | New songs inside the station | the listening test (79c) |
 
-Everything sits behind one admin setting, `listener_web.player`, that starts off. With it off the listener page is as it was.
-**The second gate stays:** after four weeks, the player goes on only if the listener chose it on at least half of the days they
-played music at the computer. 79g, Android, waits for daily use **[owner]**.
+Everything sits behind one admin setting, `listener_web.player`, that starts off. With it off the listener page is as it was and
+nobody is asked anything. With it on, each listener still chooses for themselves (next part).
+**The second gate stays:** after four weeks, the player goes on only if a listener who chose it used it on at least half of the
+days they played music at the computer. 79g, Android, waits for daily use **[owner]**.
+
+### Each listener chooses: a player, or only their library
+
+The owner decided this on 29 Dec 2026: a listener says whether their page doubles as a player or is only for managing their
+library, is asked at the first sign-in, and can change it either way at any time.
+
+| | Play music here | Only manage my library |
+|---|---|---|
+| Home | Starts with the station, then the player's rows (79e) | As it is today |
+| Songs, mixes, playlists and Find | A song can be played where it's listed | As today. Playing stays in the listener's own app |
+| Bar, full view, queue, orbit | There | Not there, and their code isn't loaded |
+| Mixes, requests, listening numbers, settings | The same | The same |
+
+- **First sign-in:** the first of the welcome steps, before genres, asks "How do you want to use this page?" with the two answers
+  side by side, neither chosen beforehand. Skip setup leaves it at only the library, which is how the page works today.
+- **Listeners who already did the welcome steps, or never got them because they had music here,** see the same question once, as a
+  card at the top of Home. Closing the card means only the library. It doesn't come back.
+- **Changing it later:** one switch on the You page, "Play music on this page". It works at once, without signing in again.
+- **Turning it off deletes nothing.** The song stops, and the queue, the station and what it learned are kept for the next time.
+- **It belongs to the account,** so it's the same on every device. It's kept with the listener's other Home choices.
+- **It's a choice of layout, not a permission.** Only the admin's setting opens or closes playing on the server, so a second tab
+  isn't cut off in the middle of a song when the switch is used in another.
+- **The orbit has its own switch,** and it shows only while the page is a player.
 
 ### Playing
 

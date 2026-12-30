@@ -1127,7 +1127,8 @@ with any check still to run on the server named.
     - 79c. **Gate for new songs in the station:** the listening test, up to three sittings of about 40 minutes **[owner]**. Go,
       stop and in-between limits are fixed in the plan.
     - 79d. The station, from songs the listener has: playing full songs, picking the next one, a sign-in that lasts, then the
-      player itself, behind a setting that starts off. **Second gate:** four weeks of real use. (Should)
+      player itself, behind an admin setting that starts off. Each listener chooses at the first sign-in whether their page is
+      also a player or only manages their library, and can change it later. **Second gate:** four weeks of real use. (Should)
     - 79e. Home's rows, from the mixes and lists there are. (Should)
     - 79f. Windows: the same page, installed. (Could)
     - 79g. Android, only if the player is used daily **[owner]**. (Could)
