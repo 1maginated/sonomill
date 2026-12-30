@@ -4,6 +4,7 @@
 // open the list there. On Sonomill's own mixes, "More like this" / "Less like this" steer the next mixes (item 28b,
 // sonoweb/mixfeedback.py), and "Refresh now" asks for a new draw of a Daily mix today (item 28c, mixrefresh.py). On a playlist of
 // your own a song can be taken out. Everything runs with your own login.
+// With the player on (playing.js), a song pressed plays, and the rest of the list after it. html[data-plays] shows what only makes sense then.
 "use strict";
 (() => {
   const url = (p) => (typeof U === "function" ? U(p) : p.replace(/^\//, ""));
@@ -79,7 +80,8 @@
   function draw(m) {
     const el = body(), mix = m.kind !== "other" && m.kind !== "box", nav = navidromeLink(m.id);
     const acts = `<div class="row listacts">
-        <button type="button" class="primary" data-keep aria-expanded="false" aria-controls="mixKeep"${m.songs.length ? "" : " disabled"}>${icon("copy")}Keep a copy</button>
+        <button type="button" class="primary playonly" data-playlist${m.songs.length ? "" : " disabled"}>${icon("play")}<span>Play</span></button>
+        <button type="button" data-keep aria-expanded="false" aria-controls="mixKeep"${m.songs.length ? "" : " disabled"}>${icon("copy")}Keep a copy</button>
         ${m.refresh ? `<button type="button" data-refresh ${m.refresh.pending || !m.refresh.left ? "disabled" : ""}>${icon("again")}<span>${m.refresh.pending ? "Refreshing..." : "Refresh now"}</span></button>` : ""}
         ${mix ? `<div class="seg listvote" role="group" aria-label="Steer your next mixes">
           <button type="button" data-vote="more" aria-pressed="${m.vote === "more"}">More like this</button>
@@ -99,17 +101,49 @@
     wireKeep(el, m);
     if (mix) wireVote(el, m);
     wireRefresh(el, m);
+    playing();
     focusTitle();
     if (window.replay) window.replay(el);
   }
   function songList(m) {
     if (!m.songs.length) return `<p class="calm">${m.kind === "other" || m.kind === "box" ? "No songs in here yet. Press Add to on a song and pick this playlist." : "This mix is empty right now. It fills again on Sonomill's next run."}</p>`;
-    return `<ol class="songs">${m.songs.map((s, i) => `<li data-menu data-at="${i}"${s.out ? " hidden" : ""}>
-        <span class="snum" aria-hidden="true">${i + 1}</span>${L().cover(s.cover)}
+    return `<ol class="songs">${m.songs.map((s, i) => `<li data-menu data-at="${i}"${s.out ? " hidden" : ""} data-song="${e2(s.id)}">
+        <button type="button" class="srow playonly" data-playsong aria-label="${e2(playWords(s))}"></button>
+        <span class="snum" aria-hidden="true">${i + 1}</span><span class="sart">${L().cover(s.cover)}<span class="smark" aria-hidden="true">${icon("play")}${icon("pause")}</span></span>
         <span class="what"><b>${e2(s.title)}</b><span>${e2(s.artist)}</span></span>
         <span class="splayed">${e2(lastPlayed(s.played))}</span><span class="stime">${mmss(s.duration)}</span>
         <button type="button" class="heart" aria-pressed="${!!s.loved}" aria-label="Love ${e2(s.title)}">${icon("heart")}</button>
         <button type="button" class="dots" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${e2(s.title)}">${icon("dots")}</button></li>`).join("")}</ol>`;
+  }
+
+  // ------------------------------------------------------------------------------------------ playing it (player.js)
+  const player = () => { const p = window.SonoPlayer; return p && p.get().live ? p : null; };
+  const playWords = (s, on) => `${on ? "Pause" : "Play"} ${s.title}${s.artist ? " by " + s.artist : ""}`;
+  const here = (st) => !!(NOW && st && st.of && st.of.id === NOW.id && st.now);       // is it this list that plays?
+  // at: the song that was pressed, null = the whole list. A press on what plays from here pauses it
+  function play(at) {
+    const m = NOW; if (!m || !window.SonoPlaying) return;
+    window.SonoPlaying.press(() => {
+      const p = player(), st = p && p.get(); if (!p || m !== NOW) return;
+      if (here(st) && (at == null || m.songs[at].id === st.now.id)) return p.toggle();
+      const songs = m.songs.filter((s) => !s.out), i = at == null ? 0 : songs.indexOf(m.songs[at]);
+      if (songs[i]) p.playList(songs, i, { id: m.id, name: L().nameOf(m) });
+    });
+  }
+  // playerview.js, when another song plays, or it stopped or went on: the row that sounds, and the button on top
+  function playing() {
+    const el = body(); if (!el || !NOW) return;
+    const p = player(), st = p && p.get(), on = here(st), now = st && st.now ? st.now.id : "";
+    const mark = (li, yes, sound) => {
+      const s = NOW.songs[+li.dataset.at], b = $l("[data-playsong]", li);
+      li.toggleAttribute("data-on", yes); li.toggleAttribute("data-sound", sound);
+      if (s && b) b.setAttribute("aria-label", playWords(s, sound));
+    };
+    el.querySelectorAll("[data-on]").forEach((li) => { if (li.dataset.song !== now) mark(li, false, false); });
+    if (now) el.querySelectorAll(`[data-song="${CSS.escape(now)}"]`).forEach((li) => mark(li, true, on && st.playing));
+    const b = $l("[data-playlist]", el), k = $l("[data-keep]", el), words = on && st.playing ? "Pause" : "Play";
+    if (k) k.classList.toggle("primary", !p);
+    if (b && $l("span", b).textContent !== words) b.innerHTML = `${icon(words.toLowerCase())}<span>${words}</span>`;
   }
 
   // ------------------------------------------------------------------------------------------ a song: heart, menu, out of the list
@@ -142,8 +176,11 @@
 
   function songMenu(li) {
     const m = NOW, at = +li.dataset.at, s = m && m.songs[at]; if (!s) return null;
-    const items = [{ icon: "add", label: "Add to a playlist", run: () => window.SonoAddTo.open(s.id, s.title + (s.artist ? " - " + s.artist : ""), $l(".dots", li)) },
-      { icon: "heart", label: s.loved ? "Take the heart away" : "Love", run: () => love(s, li) }];
+    const p = player(), items = p ? [{ icon: "play", label: "Play", run: () => { const st = p.get(); if (here(st) && st.now.id === s.id && st.playing) return; play(at); } },
+      { icon: "after", label: "Play next", run: () => { const first = !p.get().now; p.playNext({ id: s.id, title: s.title, artist: s.artist, duration: s.duration, cover: s.cover }); if (!first) say(`${s.title} plays next.`); } }] : [];
+    items.push({ icon: "add", label: "Add to a playlist", run: () => window.SonoAddTo.open(s.id, s.title + (s.artist ? " - " + s.artist : ""), $l(".dots", li)) },
+      { icon: "heart", label: s.loved ? "Take the heart away" : "Love", run: () => love(s, li) });
+    if (p) items.push({ icon: "orbit", label: "Start a station from this", run: () => p.playStation({ song: s.id, label: s.title }, s) });
     if (s.artist) items.push(null, { icon: "person", label: `Find more by ${s.artist}`, run: () => findMore(s.artist) });
     if (m.editable) items.push(null, { icon: "out", label: "Take out of this list", run: () => takeOut(m, s, at) });
     return { title: s.title, sub: s.artist, cover: s.cover ? url("/api/cover/") + encodeURIComponent(s.cover) : "", items };
@@ -157,6 +194,8 @@
     const m = NOW; if (!m) return;
     const nav = navidromeLink(m.id), mix = m.kind !== "other" && m.kind !== "box", items = [];
     if (mix) for (const v of ["more", "less"]) items.push({ icon: v, label: v === "more" ? "More like this" : "Less like this", on: m.vote === v, run: () => vote(m, v) });
+    const r = $l("[data-refresh]", body());
+    if (m.refresh && r && !r.disabled) items.push(null, { icon: "again", label: "Refresh now", run: () => r.click() });
     if (nav) items.push(null, { icon: "link", label: "Open in Navidrome", run: () => window.open(nav, "_blank", "noopener") });
     if (m.kind === "box" && window.SonoBox) items.push(null, { icon: "bin", label: "Delete this playlist", run: () => binned(m) });
     window.SonoMenu.open(opener, { title: L().nameOf(m), sub: about(m), cover: m.cover ? url("/api/cover/") + encodeURIComponent(m.cover) : "", items });
@@ -233,10 +272,25 @@
     if (b.hasAttribute("data-mix")) { ev.preventDefault(); show("list", { id: b.dataset.mix, name: b.dataset.name || "" }); }
     else if (b.hasAttribute("data-listback")) { if (typeof goBack === "function") goBack("library"); }
     else if (b.hasAttribute("data-listmenu")) listMenu(b);
+    else if (b.hasAttribute("data-playlist")) play(null);
+    else if (b.hasAttribute("data-playsong")) play(+b.closest("[data-at]").dataset.at);
     else if (b.classList.contains("heart")) { const li = b.closest("[data-at]"); if (li && NOW) love(NOW.songs[+li.dataset.at], li); }
   });
-  if (body()) window.SonoMenu.rows(body(), songMenu);
-  window.SonoMixes = { load, _call: call, _lastPlayed: lastPlayed, _long: long, _songs: songList, _about: about };
+  if (body()) {
+    window.SonoMenu.rows(body(), songMenu);
+    // Without the player a row has no button, so the keyboard isn't led past 2,000 of them, but a press still says how to play here
+    body().addEventListener("click", (ev) => {
+      const li = !player() && !ev.target.closest("button, a") && ev.target.closest(".songs [data-at]");
+      if (li && !String(getSelection())) play(+li.dataset.at);
+    });
+    // the arrows go from song to song, on whatever button of the row the keyboard is
+    body().addEventListener("keydown", (ev) => {
+      const dir = { ArrowDown: "nextElementSibling", ArrowUp: "previousElementSibling" }[ev.key], b = ev.target.closest(".songs button"); if (!dir || !b) return;
+      const li = nextShown(b.closest("li"), dir), to = li && $l("." + b.classList[0], li); ev.preventDefault();
+      if (to) { to.focus({ preventScroll: true }); li.scrollIntoView({ block: "nearest" }); }
+    });
+  }
+  window.SonoMixes = { load, playing, _call: call, _lastPlayed: lastPlayed, _long: long, _songs: songList, _about: about };
   // app.js may have opened a list from the address before this file was there
   const sec = document.getElementById("list");
   if (sec && !sec.hidden && typeof AT === "string" && AT) load(AT);

@@ -285,9 +285,19 @@ plays music here. `sonoweb/stationweb.py` feeds `station.py` and answers `/api/p
 3. Not for me skips at once and is told to the server when Undo has gone. It holds until it is taken back; a page to take it back
    later is still missing.
 4. The queue, the song and the second are kept in the browser, not on the account, so another device starts its own.
-5. Songs can be played from Find and the station. Play buttons on a list's page and in a song's menu come after the Library page.
-   Up next can't be put in another order yet.
+5. Songs can be played from Find, the station and a list's page (below). Up next can't be put in another order yet.
 6. Tried in WebKit on Linux with made-up songs. Not tried: a real phone, a lock screen, a real library.
+
+**Playing a playlist or mix (30 Dec 2026).** A song pressed on a list's page plays, and the rest of that list after it.
+
+1. The rest of the list is a fourth list in the queue, "From Gym". The order is always: Up next, the list, the station.
+2. **When the list ends,** the music stops, unless "Keep playing" is on; then the station goes on. That switch is off until the listener
+   starts a station or switches it on. While a list plays, the station picks nothing, because its picks would be old by the end.
+3. Pressing the song that plays pauses it. Starting a station, or Clear in the queue, ends the list; another list takes its place.
+4. Without the player a press opens a question instead of doing nothing. A listener can switch the player on there, and the song plays.
+   Where the admin has it off, it says so, and an admin gets the way to the setting.
+5. The queue shows the next 50 songs of a long list and how many follow. A list's page holds 5,000 songs.
+6. A row's play button covers the row, so there is one place to press and one stop for the keyboard; the arrows go from song to song.
 
 ### One app for playing and managing: the dash's layout
 

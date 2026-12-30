@@ -140,6 +140,7 @@ class AList(unittest.TestCase):
         self.assertEqual(re.findall(r'class="heart" aria-pressed="(\w+)"', r["html"]), ["true", "false"])
         self.assertIn('src="/x/api/cover/c1"', r["html"])
         self.assertIn("fills again", r["empty"])
+        self.assertIn('data-playsong aria-label="Play &lt;i&gt;One&lt;/i&gt; by A &amp; B"', r["html"])
 
     def test_the_last_play(self):
         r = run("const n = new Date('2026-12-30T16:00:00Z'); out.w = ['2026-12-30T12:00:00Z', '2026-12-26T12:00:00Z', '2026-10-05T12:00:00Z', '2024-10-05T12:00:00Z', null].map((t) => ctx.SonoMixes._lastPlayed(t, n));")
@@ -158,6 +159,62 @@ class AList(unittest.TestCase):
         r = run("(async () => { ctx.fetch = async () => ({ ok: false, status: 401, json: async () => ({ error: 'Please sign in.' }) }); out.shown = []; ctx.show = (v) => out.shown.push(v);"
                 "try { await ctx.SonoMixes._call('/api/playlists/tracks?id=d1'); } catch (e) { out.said = e.message; } console.log(JSON.stringify(out)); })();", last=True)
         self.assertEqual(r, {"shown": ["login"], "said": "Please sign in."})
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class PressingASong(unittest.TestCase):
+    """playing.js: what a press on a song does without the player. With it, the song plays: tests/test_player_js.py and the page itself."""
+    def go(self, me, steps, fresh=None):
+        return run(r"""
+const dlg = { attrs: {}, setAttribute() {}, showModal() { this.open = true; }, close() { this.open = false; } }, made = []; let there = null;
+const plain2 = () => (dlg.open ? plain(dlg.innerHTML) : ''), switches = {};
+const box = { console, esc: String, U: (p) => '/x' + p, toast: (m) => out.toast = m, ME: null, setTimeout, api: async (p, b) => (p === '/api/me' ? %s : { on: b.on, orbit: true, share: 'balanced' }),
+  document: { activeElement: null, contains: () => false, body: { append() { there = dlg; } }, getElementById: (id) => (id === 'plAsk' ? there : id === 'youBody' ? { before() {} } : (switches[id] ||= { closest: () => ({}) })),
+    head: { append(el) { made.push(el.src || el.href); if (/player.js/.test(el.src)) box.SonoPlayer = { live: false, start() { this.live = true; }, choose() {}, stop() { this.live = false; }, get() { return { live: this.live }; } }; setTimeout(() => el.onload()); } },
+    createElement: (t) => (t === 'dialog' ? dlg : { querySelector: () => ({}) }) } };
+box.window = box; vm.createContext(box); vm.runInContext(read('playing.js'), box); box.ME = %s; box.SonoPlaying.start(box.ME);
+let played = 0; const press = () => box.SonoPlaying.press(() => played++), wait = async (done) => { const end = Date.now() + (done ? 5000 : 30); while (Date.now() < end && !(done && done())) await new Promise((r) => setTimeout(r, 1)); };
+const yes = async () => { dlg.onclick({ target: { closest: () => ({ hasAttribute: (n) => n === 'data-yes' }) } }); await wait(() => played); };      // the outcome, not a fixed time: Windows timers are coarse
+(async () => { %s; out.played = played; out.files = made.length; console.log(JSON.stringify(out)); })();""" % (json.dumps(fresh or me), json.dumps(me), steps), last=True)
+
+    LIS = {"user": {"username": "lis", "is_admin": False}, "admin_dashboard": False}
+    BOSS = {"user": {"username": "boss", "is_admin": True}, "admin_dashboard": True}
+
+    def test_a_listener_can_switch_it_on_there_and_the_song_plays(self):
+        me = dict(self.LIS, player={"on": False, "orbit": True, "share": "balanced"})
+        r = self.go(me, "await press(); out.said = plain2(); out.before = played; await yes()")
+        self.assertIn("Play music on this page?", r["said"])
+        self.assertEqual((r["before"], r["played"]), (0, 1))
+        self.assertEqual(self.go(me, "await press(); dlg.onclick({ target: { closest: () => ({ hasAttribute: () => false }) } }); await wait()")["files"], 0)      # Not now changes nothing
+
+    def test_who_can_switch_it_on_is_said(self):
+        lis, boss = self.go(self.LIS, "await press(); out.said = plain2()"), self.go(self.BOSS, "await press(); out.said = dlg.innerHTML")
+        self.assertIn("The admin of this server", lis["said"])
+        self.assertNotIn("Open the setting", lis["said"])
+        self.assertIn('href="/xadmin/#/settings/connect"', boss["said"])
+        self.assertIn("Settings > Connections: Play music on the listener page", boss["said"])
+        self.assertEqual((lis["played"], boss["played"]), (0, 0))
+
+    def test_an_admin_who_just_switched_it_on_needs_no_reload(self):
+        r = self.go(self.BOSS, "await press(); out.said = plain2()", dict(self.BOSS, player={"on": False, "orbit": True, "share": "balanced"}))
+        self.assertIn("Play music on this page?", r["said"])
+
+    def test_with_the_player_on_it_plays_at_once(self):
+        r = self.go(dict(self.LIS, player={"on": True, "orbit": True, "share": "balanced"}), "await wait(() => box.SonoPlayer && box.SonoPlayer.live); press(); out.now = played")
+        self.assertEqual((r["now"], r["played"]), (1, 1))                     # in the press itself: a phone allows sound only then
+
+    def test_the_menu_plays_only_with_the_player(self):
+        r = run(r"""const m = { id: 'p1', name: 'Gym', kind: 'other', total: 2, songs: [{ id: 's1', title: 'One', artist: 'A', duration: 9 }, { id: 's2', title: 'Two', artist: '', duration: 9 }] }, calls = [];
+const part = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
+ctx.document.getElementById = (id) => (id === 'listBody' ? part : null); ctx.SonoMenu.rows = (_r, f) => { ctx.menu = f; }; ctx.fetch = async () => ({ ok: true, status: 200, json: async () => m });
+ctx.SonoPlaying = { press: (f) => f() }; ctx.toast = (t) => calls.push(t); vm.runInContext(read('mixes.js'), ctx);
+let st = { live: false }; ctx.SonoPlayer = { get: () => st, playList: (s, i, of) => calls.push([s.map((x) => x.id).join(), i, of]), playNext: (s) => calls.push(Object.keys(s).join()), toggle: () => calls.push('toggle') };
+const names = (i) => ctx.menu({ dataset: { at: String(i) } }).items.filter(Boolean).map((x) => x.label), pick = (i, n) => ctx.menu({ dataset: { at: String(i) } }).items.find((x) => x && x.label === n).run();
+(async () => { await ctx.SonoMixes.load('p1'); out.off = names(0); st = { live: true, now: null }; out.on = names(0); pick(1, 'Play'); st = { live: true, now: { id: 's2' }, of: { id: 'p1' }, playing: true }; pick(1, 'Play'); pick(0, 'Play next'); out.calls = calls;
+console.log(JSON.stringify(out)); })();""", last=True)
+        self.assertNotIn("Play", r["off"]); self.assertEqual(r["on"][:3], ["Play", "Play next", "Add to a playlist"])
+        self.assertIn("Start a station from this", r["on"])
+        self.assertEqual(r["calls"], [["s1,s2", 1, {"id": "p1", "name": "Gym"}], "id,title,artist,duration,cover", "One plays next."])           # Play never pauses
 
 
 class Files(unittest.TestCase):

@@ -103,6 +103,7 @@
   const queue = make(`<aside class="plqueue glass thick" id="plQueue" aria-label="Queue" hidden>
       <div class="plqh plqtop"><h2>Queue</h2>${btn("closeq", "x", "Close the queue")}</div>
       <div data-nextbox><div class="plqh"><h2>Up next</h2><button type="button" class="linkbtn" data-pl="clear">Clear</button></div><ul class="pllist" data-list="next"></ul></div>
+      <div data-listbox><div class="plqh"><h2 data-from3></h2><button type="button" class="linkbtn" data-pl="clearlist">Clear</button></div><ul class="pllist" data-list="list"></ul><p class="muted small" data-rest></p></div>
       <div class="plqh"><h2 data-from2></h2><label class="plkeep"><span class="muted small">Keep playing</span><input type="checkbox" class="switch" role="switch" data-keep></label></div>
       <p class="muted small" data-note role="status"></p><ul class="pllist" data-list="station"></ul></aside>`);
   const card = make(`<section class="plstation glass thick rise" id="plStation" aria-labelledby="plStationT">
@@ -112,6 +113,8 @@
   const dlg = make(`<dialog class="glass thick addsheet plsheet" aria-labelledby="plDlgT"></dialog>`);
   let bigLook = null, homeLook = null, count = null, told = "";
 
+  const LISTS = ["next", "list", "station"], SHOWN = 50;            // in the order they play; songs of a long list the queue shows
+  const ahead = (st) => LISTS.flatMap((l) => st[l].slice(0, SHOWN));
   const each = (sel, f) => { for (const root of [bar, full, queue, card]) root.querySelectorAll(sel).forEach(f); };
   const put = (root, sel, words) => { const el = root.querySelector(sel); if (el && el.textContent !== words) el.textContent = words; };
   function row(s, list, i) {
@@ -127,29 +130,33 @@
       full.classList.toggle("plone", !st.orbit);
     }
   }
-  function pressMoon(i) { const st = g(); if (i < st.next.length) P.jump("next", i); else P.jump("station", i - st.next.length); }
+  function pressMoon(i) { const st = g(); for (const l of LISTS) { if (i < st[l].length) return P.jump(l, i); i -= st[l].length; } }
 
   function drawSong() {
-    const st = g(), s = st.now, after = [...st.next, ...st.station];
+    const st = g(), s = st.now, after = ahead(st);
     looks(st);
     bar.hidden = !st.live || !s; document.documentElement.toggleAttribute("data-player", !bar.hidden);
     if (!s && !full.hidden && !st.busy) closeFull();
     each("[data-title]", (el) => { el.textContent = s ? s.title : "Finding your next song"; }); each("[data-artist]", (el) => { el.textContent = s ? s.artist : ""; });
     if (told !== (s ? s.id : "")) { told = s ? s.id : ""; bar.querySelector("[data-art]").innerHTML = pic(s, "plth"); full.querySelector(".plbg").innerHTML = art(s) ? `<img alt="" src="${art(s)}">` : ""; }
     put(full, "[data-why]", (s && st.from === "station" && s.why) || "");
-    put(full, "[data-from]", st.from === "station" ? title(st) : st.from === "next" ? "Up next" : "Your library");
+    put(full, "[data-from]", st.from === "station" ? title(st) : st.from === "next" ? "Up next" : st.from === "list" && st.of ? st.of.name : "Your library");
     if (s) bigLook.draw(s, after);
+    if (window.SonoMixes) window.SonoMixes.playing();
     each('[data-pl="more"]', (b) => b.setAttribute("aria-pressed", String(!!(s && s.more))));
     each('[data-pl="no"], [data-pl="more"], [data-pl="skip"], [data-pl="prev"]', (b) => { b.disabled = !s; });
     drawLists(); drawState(); drawTime();
   }
   function drawLists() {
-    const st = g(), after = [...st.next, ...st.station], n = after[0], held = queue.contains(document.activeElement) && document.activeElement.dataset;
+    const st = g(), after = ahead(st), n = after[0], held = queue.contains(document.activeElement) && document.activeElement.dataset;
     if (st.now) bigLook.draw(st.now, after);
     full.querySelector(".plnx").hidden = !n;
     if (n) { full.querySelector("[data-nart]").innerHTML = pic(n, "plth"); put(full, "[data-ntitle]", n.title); put(full, "[data-nartist]", n.artist); }
     queue.querySelector("[data-nextbox]").hidden = !st.next.length;
     queue.querySelector('[data-list="next"]').innerHTML = st.next.map((s, i) => row(s, "next", i)).join("");
+    queue.querySelector("[data-listbox]").hidden = !st.list.length; put(queue, "[data-from3]", st.of ? "From " + st.of.name : "");
+    queue.querySelector('[data-list="list"]').innerHTML = st.list.slice(0, SHOWN).map((s, i) => row(s, "list", i)).join("");
+    put(queue, "[data-rest]", st.list.length > SHOWN ? `And ${(st.list.length - SHOWN).toLocaleString()} more.` : "");
     put(queue, "[data-from2]", st.start && st.start.label ? title(st) : "From your station"); queue.querySelector("[data-keep]").checked = st.keep;
     queue.querySelector('[data-list="station"]').innerHTML = st.ask.length ? st.ask.map((s, i) => row(s, "ask", i)).join("") : st.keep ? st.station.map((s, i) => row(s, "station", i)).join("") : "";
     put(queue, "[data-note]", note(st));
@@ -159,7 +166,8 @@
   }
   function note(st) {
     if (st.ask.length) return "Nothing right so far? Start again from one of these.";
-    if (!st.keep) return st.next.length ? "Music stops after the songs above." : "Music stops after this song.";
+    if (!st.keep) return st.next.length || st.list.length ? "Music stops after the songs above." : "Music stops after this song.";
+    if (st.list.length && !st.station.length) return "Your station goes on after the songs above.";
     if (st.state === "loading" || (st.thinking && !st.station.length)) return "Reading your library. This takes a moment the first time.";
     if (st.state === "error") return st.message;
     if (st.state === "empty" && !st.station.length) return "That's every song that fits for now. Songs you just heard come back after a rest.";
@@ -168,6 +176,7 @@
   function drawState() {
     const st = g(), off = st.sleep;
     each(".plplay", (b) => { b.innerHTML = ic(st.playing ? "pause" : "play"); b.setAttribute("aria-label", st.playing ? "Pause" : "Play"); b.toggleAttribute("data-busy", st.busy); });
+    if (window.SonoMixes) window.SonoMixes.playing();
     full.querySelector('[data-pl="sleep"]').toggleAttribute("data-on", !!off);
     full.querySelector('[data-pl="sleep"]').setAttribute("aria-label", off === 1 ? "Sleep timer: stops after this song" : off ? `Sleep timer: stops at ${new Date(off).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "Sleep timer");
     drawCard(st);
@@ -273,7 +282,7 @@
 
   // ------------------------------------------------------------------------------------------ presses
   const ACTS = {
-    toggle: P.toggle, prev: P.prev, skip: () => P.skip(), no: P.notForMe, more: P.moreLike, clear: P.clearNext, full: openFull, close: () => closeFull(), sleep: sleepSheet, dots: songSheet, from: fromSheet,
+    toggle: P.toggle, prev: P.prev, skip: () => P.skip(), no: P.notForMe, more: P.moreLike, clear: P.clearNext, clearlist: P.clearList, full: openFull, close: () => closeFull(), sleep: sleepSheet, dots: songSheet, from: fromSheet,
     mute: () => P.volume(null, !g().muted), queue: () => showQueue(queue.hidden), closeq: () => showQueue(false),
     station: () => { const st = g(); if (st.now && st.from === "station") P.toggle(); else P.playStation(st.start, null); },
   };
@@ -319,6 +328,8 @@
 
   // ------------------------------------------------------------------------------------------ put on the page
   function mount(on) {
+    document.documentElement.toggleAttribute("data-plays", on);     // the play buttons in the lists (style.css)
+    if (window.SonoMixes) window.SonoMixes.playing();
     if (!on) { closeFull(); showQueue(false, false); for (const el of [bar, full, queue, card, dlg]) el.remove(); document.documentElement.removeAttribute("data-player"); return; }
     if (!bar.isConnected) { document.body.append(bar, full, queue, dlg); document.getElementById("homeBody").before(card); if (window.replay && !document.getElementById("home").hidden) window.replay(card.parentNode); }
     drawVolume(); drawSong(); howMany();

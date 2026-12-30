@@ -143,8 +143,8 @@ button:hover:not(:disabled), a.as-btn:hover { background: var(--surface-2); tran
 a.as-btn { text-decoration: none; }
 a.as-btn[hidden] { display: none; }
 button:active:not(:disabled) { transform: translateY(0) scale(.98); }
-button.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; }
-button.primary:hover:not(:disabled) { background: var(--ink-raised); }
+button.primary, a.as-btn.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+button.primary:hover:not(:disabled), a.as-btn.primary:hover { background: var(--ink-raised); }
 button:disabled { opacity: .55; cursor: default; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 select { min-height: 44px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); padding: 6px 12px; font: inherit; }
@@ -506,6 +506,18 @@ button.lrow:hover:not(:disabled) { background: var(--surface-2); transform: none
 @media (hover: hover) { .songs li:hover { background: var(--surface-2); border-radius: var(--r-row); } }
 .snum { color: var(--text-2); font-size: var(--fs-body); font-variant-numeric: tabular-nums; text-align: right; }
 .stime { text-align: right; }
+/* with the player on (html[data-plays]) the whole row is one button, under its heart and its dots; the cover shows play, and pause while it sounds */
+:root:not([data-plays]) .playonly { display: none; }
+.songs li { position: relative; } .songs li > :is(.heart, .dots) { position: relative; z-index: 1; }
+.songs .srow { grid-row: auto; } .srow { position: absolute; inset: 0; min-height: 0; padding: 0; border: 0; border-radius: var(--r-row); background: transparent; }
+.srow:hover:not(:disabled) { background: transparent; transform: none; } .srow:focus-visible { outline-offset: -2px; }
+.sart { position: relative; width: 44px; height: 44px; } .songs .sart .cover { width: 100%; height: 100%; }
+.smark { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 9px; background: color-mix(in srgb, var(--brand-night) 54%, transparent); color: var(--white); opacity: 0; transition: opacity .15s; }
+.smark .ic { grid-area: 1 / 1; width: 20px; height: 20px; } .smark .ic + .ic, [data-sound] .smark .ic { visibility: hidden; } [data-sound] .smark .ic + .ic { visibility: visible; }
+.songs [data-on] .smark, :root[data-plays] .songs .srow:focus-visible ~ .sart .smark { opacity: 1; }
+@media (hover: hover) { :root[data-plays] .songs li:hover .smark { opacity: 1; } }
+.songs [data-on] { background: var(--surface-2); border-radius: var(--r-row); } .songs [data-on] .what b { font-weight: var(--fw-heading); }
+@media (prefers-reduced-motion: reduce) { .smark { transition: none; } }
 .dots, .heart { width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; flex: none; }
 .dots:hover:not(:disabled), .heart:hover:not(:disabled), .dots[aria-expanded="true"] { background: var(--surface-3); transform: none; }
 .heart { color: var(--text-2); } .heart[aria-pressed="true"] { color: var(--ink); } .heart[aria-pressed="true"] .ic { fill: currentColor; }
@@ -531,7 +543,8 @@ dialog.menusheet::backdrop { background: transparent; }
   .listtop { grid-template-columns: 112px minmax(0, 1fr); gap: var(--s4); align-items: center; } .listart { border-radius: 16px; }
   .listname { display: contents; } .listname .ptitle { align-self: end; } .listname p { grid-column: 2; align-self: start; margin: 0; } .listart { grid-row: 1 / span 2; }
   .listtop { row-gap: 4px; } .listacts { grid-column: 1 / -1; margin: var(--s3) 0 0; flex-wrap: nowrap; } .listacts > button:not(.dots) { flex: 1; padding-inline: 12px; }
-  .songs li { grid-template-columns: 44px minmax(0, 1fr) 44px; padding: 6px 0; } .snum, .splayed, .stime, .songs .heart { display: none; }
+  :root[data-plays] .listacts > [data-refresh] { display: none; }        /* it is behind the dots: Play takes its place */
+  .songs li { grid-template-columns: 44px minmax(0, 1fr) 44px; padding: 6px 8px; margin: 0 -8px; } .snum, .splayed, .stime, .songs .heart { display: none; }
   dialog.menusheet { inset: auto 0 0; width: 100vw; max-width: 100vw; border-radius: var(--r-card) var(--r-card) 0 0; padding: var(--s4) var(--s3) max(var(--s4), env(safe-area-inset-bottom)); }
   dialog.menusheet::backdrop { background: var(--scrim); }
   .menuhead { display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s2) var(--s3); margin-bottom: var(--s2); border-bottom: 1px solid var(--line); }

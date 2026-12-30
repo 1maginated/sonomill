@@ -24,6 +24,9 @@
     words: '<path d="M4 6h16M4 11h10M4 16h7"/><path d="M18 13q.7 3.3 4 4-3.3.7-4 4-.7-3.3-4-4 3.3-.7 4-4z"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     bin: '<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>',
+    play: '<path class="fill" d="M7.5 4.8v14.4L19 12z"/>', pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
+    after: '<path d="M4 6h16M4 12h10M4 18h7"/><path class="fill" d="M17 13.5v7l5-3.5z"/>',
+    orbit: '<circle cx="12" cy="12" r="4"/><path d="M15.7 9.6c3.3-.6 5.5-.3 5.800.7.4 1.400-3.500 3.600-8.700 5S3 16.500 2.600 15.100c-.3-1 1.700-2.500 4.900-3.800"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   };
   const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n] || ""}</svg>`;

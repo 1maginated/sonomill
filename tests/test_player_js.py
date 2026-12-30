@@ -108,6 +108,52 @@ class Lists(unittest.TestCase):
         self.assertEqual(out, {"now": "late", "playing": True})
 
 
+GYM = 'const L = Array.from({ length: 6 }, (_x, i) => song("g" + i)), of = { id: "p1", name: "Gym" };'
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class AListThatPlays(unittest.TestCase):
+    """A song pressed in a playlist or mix, and what comes after it (mixes.js hands over the list)."""
+
+    def test_it_goes_on_with_the_rest_and_then_stops(self):
+        out = run(GYM + """await begin(); P.playList(L, 3, of); await settle(); out.first = [g().now.id, g().from, g().playing, ids("list"), g().of];
+            await finish(); await finish(); out.last = [g().now.id, ids("list")]; await finish(); out.end = [g().playing, g().now.id, g().keep, g().of];
+            out.source = reports().map((r) => r.source)""")
+        self.assertEqual(out["first"], ["g3", "list", True, ["g4", "g5"], {"id": "p1", "name": "Gym"}])
+        self.assertEqual((out["last"], out["end"]), (["g5", []], [False, "g5", False, None]))              # nobody asked for a station
+        self.assertEqual(set(out["source"]), {"list"})
+
+    def test_up_next_goes_first_and_the_list_goes_on_after_it(self):
+        out = run(GYM + """await begin(); P.playNext(song("x")); await settle(); P.playNext(song("y")); P.playList(L, 0, of); await settle(); out.a = [g().now.id];
+            await finish(); out.a.push(g().now.id); await finish(); out.a.push(g().now.id); P.prev(); P.prev(); await settle(); out.b = [g().now.id, ids("next"), ids("list")[0]]""")
+        self.assertEqual(out["a"], ["g0", "y", "g1"])
+        self.assertEqual(out["b"], ["g0", ["y"], "g1"])                         # back over both, and each waits where it stood
+
+    def test_with_keep_playing_on_the_station_waits_for_the_end_of_the_list(self):
+        out = run(GYM + """await begin(); P.playStation(); await settle(); const asked = () => CALLS.filter((c) => c[0] === "more").length; const n = asked();
+            P.playList(L, 0, of); await settle(); out.waits = [ids("station").length, asked() - n]; await finish(); await finish(); await finish(); out.near = [g().now.id, ids("station").length];
+            await finish(); await finish(); await finish(); out.end = [g().from, g().playing, g().of]""")
+        self.assertEqual(out["waits"], [0, 0])
+        self.assertEqual(out["near"], ["g3", 6])
+        self.assertEqual(out["end"], ["station", True, None])
+
+    def test_a_station_or_the_clear_button_ends_the_list(self):
+        out = run(GYM + """await begin(); P.playList(L, 0, of); await settle(); P.clearList(); out.a = [g().now.id, ids("list"), g().of]; P.playList(L, 0, of);
+            P.playStation({ song: "g2", label: "T g2" }, L[2]); await settle(); out.b = [g().now.id, g().from, ids("list"), g().of]""")
+        self.assertEqual((out["a"], out["b"]), (["g0", [], None], ["g2", "station", [], None]))
+
+    def test_not_for_me_takes_every_copy_out_and_undo_brings_the_song_back(self):
+        out = run(GYM + """await begin(); P.playList([L[0], L[1], L[0], L[2]], 0, of); await settle(); P.notForMe(); out.a = [g().now.id, ids("list")]; UNDO.back(); out.b = [g().now.id, ids("list")]""")
+        self.assertEqual((out["a"], out["b"]), (["g1", ["g2"]], ["g0", ["g1", "g2"]]))
+
+    def test_a_long_list_comes_back_after_a_reload(self):
+        first = run("""await begin(); P.playList(Array.from({ length: 300 }, (_x, i) => Object.assign(song("g" + i), { people: [{}], played: "x" })), 1, { id: "p1", name: "Gym" }); hear(5); page.pagehide(); out.store = store;
+            out.keys = Object.keys(g().list[0])""")
+        self.assertEqual(first["keys"], ["id", "title", "artist", "duration", "cover"])                       # only what the player shows
+        out = run("""await begin(); out.a = [g().now.id, g().playing, g().list.length, g().of.name]; P.toggle(); await finish(); out.b = [g().now.id, g().from]""", first["store"])
+        self.assertEqual((out["a"], out["b"]), (["g1", False, 298, "Gym"], ["g2", "list"]))
+
+
 @unittest.skipUnless(NODE, "node is not installed")
 class Reports(unittest.TestCase):
     def test_one_play_is_told_as_it_starts_every_half_minute_and_at_its_end(self):
