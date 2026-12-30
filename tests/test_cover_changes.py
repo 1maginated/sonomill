@@ -51,7 +51,7 @@ class Base(unittest.TestCase):
         self.addCleanup(S.load, True)
         S._cache["v"] = None
         V._MP3.update(t=0.0, lib=None, map={})
-        C._names.update(t=0.0, rel={}, stem={})
+        C._names.update(t=0.0, rel={}, stem={}, ids=None, tried=0.0, why="")
         C._writes[0] = 0
         self.old = jpeg(300, 300, (200, 10, 10), noise=False)
 
@@ -362,7 +362,7 @@ class PageTest(Base):
         self.painted("s3", status="applied")
         (self.cov / "backup" / "s3.jpg").write_bytes(self.old)
         self.names = {"s1": ("Night Harbour", "Kaito Mori"), "s2": ("Paper Lanterns", "The Low Tides"), "s3": ("Tin Roof", "June Ellery")}
-        C._names.update(t=time.time(), stem=self.names, rel={})
+        C._names.update(t=time.time(), stem=self.names, rel={}, ids=set(self.names))
 
     def ask(self, action="list", **body):
         return self.P.act(action, dict({"status": "applied"} if action == "list" else {}, **body), self.ctx)
