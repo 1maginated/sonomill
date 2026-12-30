@@ -72,6 +72,18 @@ Two dry runs, 66 and 64 artists that couldn't be looked up, no songs. What the s
   [Google's list](https://support.google.com/youtubemusic/answer/6313540) of places with YouTube Music.
 - **MusicBrainz** refused 6 of 8 calls sent well apart, at once, with "currently busy" and `Retry-After: 1`.
 
+## How old a song is (30 Dec 2026)
+
+A dry run on that server offered 12 songs. Three of them had been on YouTube since 2022 and 2024: only the album that collects them
+was new on Deezer. So a release's day no longer speaks for its songs (`is_new` in `sonoweb/radar.py`):
+
+- **The video's day**, from YouTube Music where it is offered, else from YouTube with yt-dlp. Before the last weeks: old.
+- **The year in the recording code (ISRC)** that Deezer gives with an album's songs. Two years back or more: old, also when the album
+  put the song on YouTube again under a new day. Last year's code is fine with a new video.
+- **Neither**: not added, and looked at again for ten days.
+
+Up to three more songs of the release are looked at when the first ones are old. Albums on YouTube Music are read the same way.
+
 ## Not checked yet
 
 YouTube Music and Deezer aren't reachable from the computer this was built on, so their answers are stand-ins in the tests,

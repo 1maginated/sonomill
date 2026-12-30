@@ -194,13 +194,14 @@ import vm from 'node:vm';
 const swapped = {}, calls = [], out = {};
 const el = (html = '') => ({ html, innerHTML: html, textContent: '', dataset: {}, hidden: false, style: {}, classList: { remove() {}, add() {} },
   setAttribute() {}, addEventListener() {}, append() {}, querySelector: () => null, querySelectorAll: () => [] });
-const by = { '#homeBody': el(), '#mixesBody': el(), '#youBody': el(), '#homeHello': el(), '#app': el(), '#srcBody': el() };
-for (const s of ['.nowcard', '.weekcard', '.shelfwrap', '#hMixes', '#hSrcMini']) by[s] = Object.assign(el(), { replaceWith(n) { swapped[s] = n.html; } });
+const by = { '#homeBody': el(), '#libraryBody': el(), '#youBody': el(), '#homeHello': el(), '#app': el(), '#srcBody': el() };
+for (const s of ['.nowcard', '.weekcard', '.shelfwrap', '#hMixes']) by[s] = Object.assign(el(), { replaceWith(n) { swapped[s] = n.html; } });
 const document = { documentElement: { hasAttribute: () => true }, body: { append() {} }, addEventListener() {}, getElementById: () => null,
   querySelector: s => by[s] || null, querySelectorAll: () => [],
   createElement: t => t === 'template' ? { content: {}, set innerHTML(v) { this.content.firstElementChild = el(v); } } : el() };
 const answers = JSON.parse(process.env.ANSWERS);
 const window = { addEventListener() {} };
+window.SonoLibrary = { panel: (m) => `<section>${JSON.stringify(m)}</section>`, wire() {} };
 const ctx = { window, document, console, performance, matchMedia: () => ({ matches: true }), Date, JSON,
   skel: n => '<div class="skel">bars</div>', requestAnimationFrame() {},
   fetch: async u => { calls.push(u); const d = answers[u]; return { ok: !!d, json: async () => d || { error: 'No answer.' } }; } };
@@ -233,7 +234,7 @@ class Page(Tmp):
                        "/api/home?late=sources": {"sources": [{"id": "p2", "name": "Gym", "platform_name": "YouTube", "state": "ok", "text": "Last read just now."}]}})
         self.assertIn("skel", r["first"])
         self.assertNotIn("Unavailable", r["first"].split("On the way")[0])
-        self.assertEqual(sorted(r["swapped"]), ["#hSrcMini", ".nowcard"])     # the rest of the page is left alone
+        self.assertEqual(sorted(r["swapped"]), ["#hMixes", ".nowcard"])     # Library's lists say how each source is doing; the rest is left alone
         self.assertIn("Tide", r["swapped"][".nowcard"])
         self.assertIn("Gym", r["src"])
 

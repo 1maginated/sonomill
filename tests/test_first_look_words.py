@@ -73,6 +73,13 @@ class Page(unittest.TestCase):
         self.assertIn("Listeners kept apart", a)
         self.assertIn("Listener u2", b)
 
+    def test_the_technical_part_is_under_the_short_line(self):
+        """30 Dec 2026: a check says what to do in one line; why, and the commands, are under it where there is room."""
+        row = "{name: 'direct link', level: 'warn', text: 'Enter the port.', detail: 'Port 1 <b>'}"
+        alone, link = self.js("ui/sections.js", "[P.checkRow(%s), P.checkRow(%s, '#/system/backups')]" % (row, row))
+        self.assertIn('Enter the port.<span class="ck-d">Port 1 &lt;b&gt;</span>', alone)
+        self.assertNotIn("Port 1", link)
+
 
 if __name__ == "__main__":
     unittest.main()

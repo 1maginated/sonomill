@@ -20,7 +20,7 @@ rest of Sonomill (accounts, mixes, the dashboard, backups and updates) is about 
 
 ## What works with songs Sonomill didn't add
 
-Checked against the code for version 0.4.0 (December 2026). Sonomill was first built around songs it downloads itself, so
+Checked against the code for version 0.5.0 (December 2026). Sonomill was first built around songs it downloads itself, so
 not every part reaches the rest of a collection yet. Nothing is written into songs Sonomill didn't add until you switch it
 on: Library > Overview, "Write tags into songs Sonomill didn't add".
 

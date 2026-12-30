@@ -14,6 +14,10 @@ not shared). Connections are opened read-only (mode=ro), so a bug can never writ
 (the dashboard checks every 60 s with max_age=0), 1,079 copies (27.7 GB) piled up on C: from 21 Nov 04:27. Now each process
 deletes its own earlier private copies before making a new one and at exit, and sweep() removes any process's leftover copy
 older than SWEEP_AGE that nobody has open (Windows refuses to delete an open file, so a copy in use is never touched).
+
+30 Dec 2026 (server check of 0.5.0): the dashboard reads from many threads at once. Two of them could delete the same old copy, and
+the second one's read then failed with "ValueError: list.remove(x)" (the check that keeps listeners apart, 9 times in a day); and
+each thread made its own copy, 45 of them right after a restart. Now one thread makes a copy and the others use it.
   python ndread.py sweep            dry run: how many leaked copies, how many MB
   python ndread.py sweep --apply    delete them (never nd-snapshot.db)
 """
@@ -30,7 +34,14 @@ DEFAULT_MAX_AGE = 300
 SWEEP_AGE = 600          # a private copy older than this that no process has open is garbage
 SWEEP_EVERY = 300        # a long-running process sweeps at most this often
 _COPY_RE = re.compile(r"nd-[a-z0-9_]{8}\.db(-wal|-shm|-journal)?")     # tempfile.mkstemp(prefix="nd-", suffix=".db") names
-_PRIVATE = []            # this process's own private copies (shared replace failed), deleted once closed
+_PRIVATE = {}            # this process's own private copies (shared replace failed), deleted once closed: {path: keep until (monotonic)}
+_OPENING = {}            # {path: threads that were given this copy and haven't opened it yet}
+_GUARD = threading.Lock()                # around those two and every delete of an own copy
+_MAKING = threading.Lock()               # one thread makes a snapshot; the others wait for it and use the same one
+_LATEST = {"path": None, "began": 0.0}   # this process's newest snapshot and when its copying began (perf_counter)
+HELD_S = 60              # a path given out by snapshot_path() stays at least this long: its caller still has to open it
+_BUSY = [0.0]            # when the shared snapshot last couldn't be replaced (monotonic)
+BUSY_S = 120             # after that, the next ones don't wait 7.5 s again for whoever has it open
 _LAST_SWEEP = [0.0]
 
 
@@ -100,11 +111,18 @@ def sweep(max_age=SWEEP_AGE, dry_run=False, folder=None):
     return out
 
 
+def _drop_private(everything=False):
+    """Delete this process's private copies that nobody is about to open. One that is still open stays (Windows) for the next time."""
+    with _GUARD:
+        now = time.monotonic()
+        for p, keep_until in list(_PRIVATE.items()):
+            if (everything or (now >= keep_until and not _OPENING.get(p))) and _remove_copy(p):
+                _PRIVATE.pop(p, None)
+
+
 def _housekeep():
     """Before a new private copy: drop this process's earlier ones (closed ones go at once) and now and then sweep everyone's."""
-    for p in list(_PRIVATE):
-        if _remove_copy(p):
-            _PRIVATE.remove(p)
+    _drop_private()
     if time.time() - _LAST_SWEEP[0] >= SWEEP_EVERY:
         _LAST_SWEEP[0] = time.time()
         try:
@@ -115,8 +133,7 @@ def _housekeep():
 
 @atexit.register
 def _drop_own_copies():
-    for p in list(_PRIVATE):
-        _remove_copy(p)                             # a copy still open here is left for the next sweep
+    _drop_private(everything=True)                  # a copy still open here is left for the next sweep
 
 
 class NoDatabase(RuntimeError):
@@ -154,10 +171,53 @@ def snapshot_path(max_age=DEFAULT_MAX_AGE, src=None, wait=True):
     """Path of a consistent snapshot of the live navidrome.db no older than max_age seconds.
 
     wait=False (21 Dec 2026, roadmap 69, for web pages): when the shared snapshot exists but is older than max_age, return
-    it at once and refresh it on another thread, so a page never waits on copying the database, or on the up to 10.5 s
+    it at once and refresh it on another thread, so a page never waits on copying the database, or on the up to 7.5 s
     of retries when another reader holds the old snapshot open on Windows. Only a missing snapshot is made right away.
     23 Dec 2026 (fresh-install test): with a small database, such as a new install's, the page's copy is renewed after 45 s,
     and the page gives that 1.5 s, so the first song shows up in "songs in your library" at once and not minutes later."""
+    p = _snapshot(max_age, src, wait)
+    _given(p, HELD_S)
+    return p
+
+
+def _given(p, hold=0.0):
+    """The caller of _snapshot() has opened the file, or takes it along to open it within `hold` seconds."""
+    key = str(p)
+    with _GUARD:
+        n = _OPENING.pop(key, 0) - 1
+        if n > 0:
+            _OPENING[key] = n
+        if key in _PRIVATE:
+            _PRIVATE[key] = max(_PRIVATE[key], time.monotonic() + hold if hold else 0.0)
+
+
+def _take(p):
+    """Give a private copy to one more thread: it isn't deleted before that thread calls _given(). None when it is gone."""
+    key = str(p)
+    with _GUARD:
+        if key not in _PRIVATE or not os.path.exists(key):
+            return None
+        _OPENING[key] = _OPENING.get(key, 0) + 1
+        return Path(key)
+
+
+def _made_already(max_age, asked):
+    """A snapshot that is new enough for a read that began at `asked` (perf_counter), or None: this process's newest one when its
+    copying began after that (so it holds everything written before the read), or one no older than max_age."""
+    age = _age(SHARED)
+    if age is not None and age <= max_age:
+        return SHARED
+    p = _LATEST["path"]
+    if p is None:
+        return None
+    age = _age(Path(p))
+    if age is None or not (_LATEST["began"] > asked or age <= min(max_age, SWEEP_AGE / 2)):      # older ones may be swept any moment
+        return None
+    return SHARED if Path(p) == SHARED else _take(p)
+
+
+def _snapshot(max_age, src, wait):
+    """snapshot_path() without the hold: call _given() with the result once it is open."""
     src = Path(src or sonopaths.NDB)
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     age = _age(SHARED)
@@ -178,27 +238,48 @@ def snapshot_path(max_age=DEFAULT_MAX_AGE, src=None, wait=True):
     if not src.exists():
         raise NoDatabase("Navidrome hasn't made its database yet (%s). It appears once Navidrome has started; on a new install "
                          "that takes a minute." % src.name)
-    if src == sonopaths.NDB:
-        _housekeep()                                # a test or one-off source never sweeps the real cache folder
+    if src != sonopaths.NDB:                        # a test or one-off source: never sweeps the real cache folder, and does not
+        fd, tmp = tempfile.mkstemp(prefix="nd-", suffix=".db", dir=str(CACHE_DIR))      # overwrite the shared snapshot
+        os.close(fd)
+        dbsnap.snapshot(src, tmp)
+        return Path(tmp)
+    asked = time.perf_counter()
+    with _MAKING:
+        return _made_already(max_age, asked) or _make()
+
+
+def _make():
+    """Copy the live database and make that the shared snapshot, or keep it as a private copy. Only under _MAKING."""
+    _housekeep()
     fd, tmp = tempfile.mkstemp(prefix="nd-", suffix=".db", dir=str(CACHE_DIR))
     os.close(fd)
-    dbsnap.snapshot(src, tmp)                       # raises on failure: never fall back to a raw file copy
-    if src != sonopaths.NDB:                        # a test or one-off source: do not overwrite the shared snapshot
-        return Path(tmp)
-    for i in range(6):
+    began = time.perf_counter()
+    dbsnap.snapshot(sonopaths.NDB, tmp)             # raises on failure: never fall back to a raw file copy
+    tries = 2 if _BUSY[0] and time.monotonic() - _BUSY[0] < BUSY_S else 6
+    for i in range(tries):
         try:
             os.replace(tmp, SHARED)
+            _BUSY[0] = 0.0
+            _LATEST.update(path=str(SHARED), began=began)
             return SHARED
         except PermissionError:                     # a reader has the old snapshot open
-            time.sleep(0.5 * (i + 1))
-    _PRIVATE.append(tmp)                            # deleted by the next snapshot_path() or at exit, once closed
+            if i + 1 < tries:
+                time.sleep(0.5 * (i + 1))
+    _BUSY[0] = time.monotonic()
+    with _GUARD:
+        _PRIVATE[tmp] = 0.0                         # deleted by the next snapshot or at exit, once closed
+        _OPENING[tmp] = 1
+    _LATEST.update(path=tmp, began=began)
     return Path(tmp)
 
 
 def connect(max_age=DEFAULT_MAX_AGE, src=None, row_factory=sqlite3.Row, wait=True):
     """Read-only sqlite3 connection to a recent snapshot (wait: see snapshot_path)."""
-    p = snapshot_path(max_age, src, wait)
-    con = sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)
+    p = _snapshot(max_age, src, wait)
+    try:
+        con = sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)
+    finally:
+        _given(p)
     if row_factory is not None:
         con.row_factory = row_factory
     return con

@@ -109,7 +109,7 @@ def build_skip_evidence(db, nd2vid, plays, now):
     library = [(nd2vid[mid], title, artist, duration)
                for mid, _path, title, artist, duration, _lyrics in db["songs"] if mid in nd2vid]
     cand, durations, by_song = skipdata.lookups(library, plays)
-    events, counts = skipdata.classify(rows, cand, durations, by_song, now)
+    events, counts = skipdata.classify(skipdata.mark_faults(rows, skipdata.player_faults()), cand, durations, by_song, now)
     evidence = defaultdict(lambda: [0, 0])
     for event in events:
         if event["outcome"] == "completed":

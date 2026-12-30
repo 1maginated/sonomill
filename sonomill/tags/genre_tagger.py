@@ -1198,13 +1198,13 @@ def run(args):
                 log("Could not read tags of %s: %s" % (vid, e))
                 continue
             values = [g for g in values if g.lower() != "gym"] + have_gym[:1]
-        if TEMPO_VALUES:          # keep the file's own tempo value exactly as tempo_tags.py (or a person) left it
+        if TEMPO_VALUES:          # keep the file's own tempo values ("Slowed" and "Slowed (Heavy)") as tempo_tags.py (or a person) left them
             try:
                 have_tempo = [g for g in read_tags(files[vid])["genre"] if g.lower() in TEMPO_VALUES]
             except Exception as e:
                 log("Could not read tags of %s: %s" % (vid, e))
                 continue
-            values = [g for g in values if g.lower() not in TEMPO_VALUES] + have_tempo[:1]
+            values = [g for g in values if g.lower() not in TEMPO_VALUES] + list(dict.fromkeys(have_tempo))
         if ACTIVITY:              # keep the activity tags the file has, also the first time the song gets its genres
             try:
                 have = [g for g in read_tags(files[vid])["genre"] if g.casefold() in ACTIVITY]
@@ -1212,15 +1212,21 @@ def run(args):
                 log("Could not read tags of %s: %s" % (vid, e))
                 continue
             values = list(values) + [g for g in have if g.casefold() not in {v.casefold() for v in values}]
+        # 30 Dec 2026 (server check of 0.5.0): the values above can end up exactly as the file has them. For a song without a genre
+        # that says "Gym, Slowed", the Gym step wants "Slowed, Gym" and the tempo step puts the order back, so 18 songs were
+        # written again every 8 minutes, with nothing new in them. A file that already says this is left alone.
         try:
-            write_logged(files[vid], vid, values, changes_f, run_id)
+            same = list(read_tags(files[vid])["genre"]) == list(values)
+            if not same:
+                write_logged(files[vid], vid, values, changes_f, run_id)
         except Exception as e:
             log("Could not tag %s: %s" % (vid, e))
             continue
-        rec["tagged"] = base
-        append_jsonl(res_f, rec)
-        wrote += 1
-    log("Wrote genre tags to %d file(s). Navidrome picks them up on its next scan." % wrote)
+        if rec.get("tagged") != base:
+            rec["tagged"] = base
+            append_jsonl(res_f, rec)
+        wrote += 0 if same else 1
+    log("Wrote genre tags to %d file(s).%s" % (wrote, " Navidrome picks them up on its next scan." if wrote else ""))
     if wrote:
         log("Undo this run with: python genre-tagger.py --undo --run %s" % run_id)
     return 0
