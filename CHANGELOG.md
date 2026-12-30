@@ -9,6 +9,374 @@ conflicting; the files are folded in when a release is prepared. Write it for in
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
+**What's new, in short**
+
+- **Your year in music.** Every listener can look back at a month, half a year, a year or all time: hours, top songs and
+  artists, and what changed. In December the year plays as a story on Home, and its cards can be saved as pictures.
+- **Settings is one menu.** 15 rows in five groups, everyday ones first, each with its value beside its name. The search finds
+  single settings by words like "wifi" or "dark mode". Old addresses still work.
+- **Navidrome from Sonomill.** Libraries, songs whose file is gone, people and their apps, radio stations, share links, other
+  plugins and 15 of Navidrome's own settings. If Navidrome doesn't come back after a change, the old settings are put back.
+- **Easier ways to add a song.** Paste a link from YouTube, Spotify, Apple Music or Shazam in Find, pick single songs from an
+  album, or save a song to one YouTube playlist and it arrives. On Android, share a song straight to Sonomill (needs an
+  `https://` address).
+- **Plays from elsewhere count.** Listeners can add what they play on Spotify, YouTube and other apps, by themselves and only
+  for themselves. A public AniList can steer the mixes too.
+- **Release Radar** (off until you switch it on): a playlist of new songs by the artists each person plays.
+- **Better copies by themselves** (off until you switch it on): when an album arrives, it takes the place of the YouTube copy,
+  and plays, likes and playlists stay. Every swap has an Undo.
+- **Better Instant Mix and Discovery.** Instant Mix looks at genre too, and no longer needs up to 15 seconds for some songs.
+  Songs you replay on YouTube take at most half of a week's Discovery picks, so new ones always have places.
+- **Sound data on any computer** (off until you switch it on): Radio, similar songs and the lists made from your taste work
+  without a graphics card, with a 118 MB model.
+- **Better AI covers.** Fewer of them show a seam, though one still can. Several computers can paint at the same time, and one
+  list shows every changed cover with an Undo.
+- **Backups without a command line.** "Get it" fetches the backup program after asking.
+- **Signing in.** A two-step code only from somewhere new, and a forgotten password no longer hides the sign-in form.
+
+**Before you update**
+
+- 44 old script files leave the app folder. Schedules and `sonomill script <name>.py` keep working. Only a Windows task or a
+  script of your own that starts or imports one of them has to change. 0.4.0 can't check this before it updates; afterwards
+  System > Health names such a Windows task and what to use instead, and later updates wait when they find one. See "Removed" below.
+- Docker: download the new `docker-compose.yml` too ([how](https://github.com/1maginated/sonomill/blob/main/docs/UPDATING.md)), then run
+  `docker compose pull` and `docker compose up -d`.
+- Windows with scheduled tasks: phone alerts need a task of their own. Run `contrib\windows\Register-HealthAlertsTask.ps1` once.
+- Two-step sign-in asks for a code only when both the browser and the network are new. For a code every time, set "Remember
+  where a two-step code worked for" to 0 in Settings > Sign-in and security.
+- Sonomill now keeps each listener's plays for the look back, on your server only. Listeners choose under You > Preferences
+  what they want to look back at, and an admin can switch it off for everyone under Settings > People > What people can do.
+
+**Good to know**
+
+- New and not yet tried by us against the real service: Lidarr, covers painted by a cloud service, AniList, Spotify playlists
+  that arrive through a copy on YouTube Music, and Spotify's and Google's own data downloads. Installing the listener page
+  and sharing a song from an Android phone hasn't been tried on a real phone.
+- Better copies by themselves: on a real library we have only looked at the preview, not at a swap. The preview changes nothing.
+- Release Radar can miss an artist when Deezer and MusicBrainz can't tell which one is meant, and an older song can still slip
+  in. Look at `python -m sonoweb.radar --dry-run` before you switch it on.
+
+**Everything that changed**
+
+### Added
+
+- Find: an album opens to show its songs, and you can request only the ones you want or the whole album. Songs you already
+  have are marked and left out. Under On the way, an album opens too and shows how far each song is. An admin sees which
+  songs were asked for before approving.
+- Listener page: connect your public AniList under **You > Music you play elsewhere**, by your user name. The openings and endings of
+  the shows you're watching or scored 8 or more lean your mixes and Discovery, as with MyAnimeList. It needs no key, so it works
+  on every server. An admin can switch it off under Settings > People.
+- Library > File check: better copies by themselves, off until you switch it on. When an album arrives, its version takes the
+  place of the YouTube copy Sonomill added before, and plays, likes, playlists, tags and cover stay. Sonomill first compares the
+  sound of both files from start to end, so a clean version, another edit or a new take is left alone, and it lists what it isn't
+  sure about for you. It shows what it would do before you switch it on, swaps up to 10 songs a night (5 to 50), never changes
+  your own files, and has an Undo for each song and for a whole night.
+- `python -m sonomill.covers.ai trial --out FOLDER` paints 20 covers into a folder of your choice, with before and after
+  pictures, so you can see what new cover settings do before anything in your library changes.
+- Cover review: **In songs** lists every cover Sonomill put into a song: painted by AI, cropped, filled, official art, or
+  found with "Find a cover". Each card shows the picture before and the one now, with **Undo**, and **Use it again** after
+  that. Filter by kind, or search for a song or artist. Crops, fills and official art made before this update weren't
+  recorded: those a Redo replaced are listed as "Changed earlier", the others can't be. A picture you put in yourself
+  since is never overwritten.
+- Settings > Covers: with "Hold AI covers for review" off, new songs keep getting AI covers. Before, switching it off
+  stopped them, because Sonomill can't tell a photo from a drawing. Real people can get odd faces; Undo puts the old
+  cover back. The switch stays on until you change it, and a cover where Sonomill finds a line always waits. It doesn't find
+  every line.
+- Cover review: AI covers painted before you switched the hold off stay where they are. **Use the good ones** looks at
+  each of them again for lines, says how many it holds back, and asks before it writes the rest.
+- Covers painted by another program into the covers folder's `out` folder go into the songs by themselves too when the
+  hold is off, if they were made after that and Sonomill finds no line in them.
+- AI covers can be painted by several places at the same time. Settings > Covers > AI outpaint has "Paint here too, at the
+  same time": this computer, another computer and the cloud service share one queue, and no cover is painted twice. Each
+  place can have its own hours, a slow or busy one doesn't hold up the others, and the page shows what each is doing and
+  how long a cover takes there. Nothing changes until you tick a second place.
+- "Wait while this computer is busy" (off at first) starts no new AI cover on this computer while its processor or memory
+  is nearly full or its ComfyUI has other work.
+- Backups without a command line: when restic, the program that makes the backups, isn't on your computer, Get started,
+  System > Backups and Settings > Storage and backups now have a Get it button. It says what it downloads (about 14 MB from
+  the restic project on GitHub) and asks first. A restic you already have is used and never replaced.
+- System > Backups has a Back up now button when no backup has run yet or the last one failed.
+- Instant Mix: `python -m sonomill.audio.similar_score` scores the similar-song picks on your own listening, beside "most
+  played first" and chance. It only reads; the picks themselves stay as they were.
+- Listener page: **You > Your music apps** shows which apps play as you and lets you limit the sound quality of each, to save
+  mobile data. You can also give one app its own password and take it away later, let in an app made for Jellyfin with its
+  6-digit code (while the server allows those apps), and send your plays to ListenBrainz or Last.fm. Nobody needs to open
+  Navidrome's own website for these any more. It asks for your password first and closes again after 10 minutes.
+- Settings > Mixes and Discovery > Blind listening test, off by default: hear new songs from your own YouTube Mixes and from
+  Sonomill without knowing which is which, and find out whether Sonomill's picks can stand next to YouTube's. Up to three
+  sittings of about 40 minutes. Nothing goes into your library, and the songs are deleted at the end.
+- Your year as a story: every December a banner on top of Home plays the listener's year as a run of moving cards. It shows
+  hours, the fullest month, days with music, the time of day, new songs, what changed, the artist and the song they played
+  most (with a guess first), and their top five. It ends on the look back page. Every step is a tap, a swipe or a key.
+- Nine of the cards can be saved as a picture. On a phone that opens the share menu, so it can go to the photos.
+- Admins switch the story on or off and pick its first and last day under Settings > People > What people can do. The look
+  back page can play it at any time of the year.
+- Look back: every listener can look back at their year, each half year and each month on the listener page. It shows hours,
+  top songs and artists, what led each month, what they played more and less of, when they listened, new songs that stuck,
+  and days worth remembering. A card on Home says when one is ready, and all of December for the year so far.
+- Look back: a button saves the 50 most played songs as a playlist, and another saves a picture to share.
+- Sonomill now keeps each listener's plays every night, so a song that is deleted later still counts in their year. It starts
+  with the plays Navidrome still has. Listeners choose under You > Preferences what they want to look back at, and admins can
+  switch it off for everyone under Settings > People > What people can do.
+- System > Health says when a scheduled job on your computer needs a file that is gone, which file, and what to use instead.
+  Such a job can fail every night and still report success. `python -m sonomill.ops.lost_files` shows the full paths.
+- Updates: a version that removes a file one of your own scheduled jobs uses isn't installed by itself. You get one message,
+  and Settings > System > Updates names the job. **Install anyway** goes ahead.
+- Settings > Navidrome: change 15 of Navidrome's own settings from Sonomill, among them downloads in apps, share links, Jellyfin
+  apps, how often it looks for songs, and the Last.fm key. Navidrome restarts once for each save. If it doesn't come back, Sonomill
+  puts the old settings back by itself and says why. This works where Sonomill runs beside Navidrome's Docker container;
+  everywhere else the page gives you the exact lines to paste.
+- Docker: `SONO_ND_SCANNER_SCHEDULE` and `SONO_ND_ENABLESHARING` in `.env` set how often Navidrome looks through the whole
+  folder and whether people can make share links. Nothing changes until you set them.
+- Settings > Navidrome lists Navidrome's other plugins: switch one on or off, pick who and which libraries it is for, see what it may do
+  before it runs, and read why one doesn't start. Navidrome can also look for new ones from there.
+- Tasks: a server whose jobs run from Windows Task Scheduler can watch scheduled tasks of its own next to Sonomill's. List their
+  names under `watch_tasks` in `config.json` (Settings > System, Configuration file).
+- Find: paste a song's link from YouTube, Spotify, Apple Music or Shazam, or the words those apps share with it, and get
+  that song, ready to request. When a link doesn't say which song it is (TikTok, a playlist, a Short), the page says what to
+  do instead. Spotify is never contacted; docs/PRIVACY.md lists who is asked about a link.
+- Listeners > People: each person's card shows the apps and devices they play with. Set a limit on the sound quality for one phone
+  to save mobile data, pick a sound format, or take an old app off the list. You can also change their name and email, and make
+  somebody an admin or take that right away. Navidrome accounts that aren't set up in Sonomill have a card of their own.
+- You > Music you play elsewhere (was Taste sources): every listener can add what they play on Spotify, YouTube and other apps, by
+  themselves and only for themselves. The plays now count in Your week, the look back and Discovery as well as in the mixes, one
+  listen counted once however it reached Sonomill. Each way has three plain steps, and removing it deletes everything from it.
+- Spotify's and Google's downloads can be chosen as the .zip they come in, on a phone too. The browser reads it and sends only songs, times
+  and lengths. A file added before this version keeps steering the mixes; choose it again and its plays get dates.
+- New Spotify plays arrive through ListenBrainz a few times a day. When the link between the two ends, which Spotify does every six
+  months, the page says so and how to link it again.
+- Look back: where you played, and songs you play outside your library.
+- Daily - Radio: `python -m sonomill.mixes.radio_score` tells from your own listening whether Radio would pick better songs if
+  shared genres counted, as they do in Instant Mix. It only reads. Radio itself hasn't changed yet.
+- Settings > Music sources has your radio stations: find one by name, kind of music or country (it asks radio-browser.info, a free
+  public list), or add one by its address. Sonomill listens to a stream before it saves it, so a dead one doesn't end up in everyone's app.
+- Settings > People shows the share links people made in Navidrome: who made each one, until when it plays and how often it was opened,
+  with a way to change or remove it. Sharing itself stays off until you switch it on in Navidrome.
+- Release Radar, off until you switch it on in Settings > Mixes and Discovery: each listener gets a playlist of new songs
+  by the artists they play, in any music app, filled every night. It downloads songs, up to 3 GB for everybody together
+  unless you change that. A song stays four weeks; a heart, two plays or a playlist of their own keeps it, and the rest are
+  deleted 30 days later. It goes by who made the songs a listener already has, so an artist with the same name doesn't slip
+  in. Where YouTube Music isn't offered, it asks Deezer's public catalogue, which needs no key.
+  `python -m sonoweb.radar --dry-run` shows what it would add first. Listeners can switch theirs off, choose its size or leave an artist out. New installs find it as an optional step in
+  Get started.
+- Settings that were only in `config.json` have a place in the dashboard. People: how many nightly new songs somebody gets in
+  their first days, and whether nightly new songs wait for your OK. AI models: the Ask box, and the models for cover review and
+  the playlist box. Covers: the address of ComfyUI on another computer. Alerts: other services that System, Health looks after.
+- Settings > Library: make Navidrome look for new songs now, or read every file again, and see it happen; rename its libraries, choose
+  whether new accounts get one, and add another folder. Library > File check lists songs whose file is gone, and can make Navidrome
+  forget them.
+- Settings > Mixes and Discovery: how many genre mixes each person gets, where long YouTube mixes go, whether Sonomill learns
+  from what people play and how close the picks stay to it (Familiar, Balanced or Adventurous), where Discovery looks for new
+  songs, and how plays are noticed. These were only in `config.json`.
+- Settings > Music sources: YouTube, SoundCloud and Bandcamp each on a card with their switches and sign-in, and what happens to
+  a new SoundCloud or Bandcamp song: its audio format, and whether it joins the library by itself. A button downloads the
+  albums you bought on Bandcamp. These were only in `config.json`, and the sign-ins were under Services and keys.
+- Settings > Navidrome: links that open the right page of Navidrome, how Navidrome itself is set up as a list you can search with
+  the line that changes each setting, and a warning when one of them stops something in Sonomill, such as playlist files being
+  ignored. The Sonomill plugin is on the same page now, and old links to its own page still work.
+- Admin: the search (Ctrl K) finds single settings by the words you'd use, such as "wifi", "2fa" or "dark mode". Each result
+  shows the setting's value and where it is, and opens the page on that control.
+- Listener page: on an Android phone you can install it as an app (**You > Sonomill on this phone**). Sonomill is then in the Share
+  menu: share a song from YouTube, Spotify, Apple Music or Shazam, and it is ready in Find. Nothing is asked for until you press
+  the button there. Needs an `https://` address, and Chrome, Edge or Samsung Internet.
+- Instant Mix: `python -m sonomill.audio.similar_score` also tries nine extra reasons for a similar song, one at a time, on
+  your own listening: shared genres, slowed with slowed, sung with sung, what you play or skip together, songs you skip a
+  lot, one version of a song, no hour-long video mixes, and a limit per artist and per album. It says which ones help. All
+  of them are off, so the picks stay as they were.
+- Sound data for every install: Settings > AI and Worker > "Sound data" lets Sonomill work out how your songs sound, on the
+  processor, with a 118 MB model. It is off at first. Once it is on, Radio, "New in your rotation", the lists made from your
+  taste, Sonomill's picks in Instant Mix, activity tags that find more songs and Discovery's sound check work on any
+  install, not only on one with its own PyTorch.
+- A look back plays as a story for a month, a half year and all time too, not only the year. A month is a short one with a
+  calendar of covers, one for each day. All time starts with the first song and shows a bar for every year.
+- When a month or half year is over, its card on Home has "Play it". The look back page plays any of them at any time.
+- Look back has "All time" beside Year, Six months and Month, with a list of the years and a playlist of the top songs.
+- Admins can keep the story to the year alone under Settings > People > What people can do.
+- The story has a card for where the music was played, for listeners who added plays from Spotify, YouTube or other apps. Songs without a
+  cover get their place in the top five as a number.
+- Listener page: save a song in the YouTube app and it arrives in your library. **You > Your source playlists** has the three steps:
+  make one playlist, set it to Unlisted, paste its link. A playlist that is still private is told at once, and so are Watch
+  later and Liked videos, which YouTube never shares. A link to a song opened inside a playlist works too.
+
+### Changed
+
+- Signing in as an admin on a new install opens Admin > Settings > Get started. Before, you landed on your own empty music
+  pages and had to find **Admin** first. Once Sonomill has added a song, or you finish or postpone the guide, signing in
+  opens your music pages as before.
+- Opening the admin address (`/sonomill/admin/`) while signed out takes you back there after you sign in.
+- System > Health: the memory alert names the AI model that fills the memory. While a scheduled job is using that model it is only
+  a note; it stays a warning when the model sits idle or something else fills the memory.
+- System > Health: when the fast song path is down but songs still play through Tailscale Funnel, that is a warning now, not a
+  problem, so "problems only" alerts stay quiet about it.
+- Discovery: songs you replayed on YouTube now take at most half of a week's picks, so there are always places for songs you
+  don't know yet. New songs start from each of your tastes instead of only your most played songs, songs that several YouTube
+  Mixes agree on come first, and a song you have already played in the browser or on a connected service no longer counts as
+  new.
+- Discovery: `python -m sonomill.discovery.replay_check` tells whether its picks would have found the songs you started
+  playing in the last weeks. It changes nothing.
+- Instant Mix also looks at genre: among songs that sound alike, those that share genres with the song you started from come
+  first. On a real library this put the songs people played next a little higher. Songs without a genre are treated as before.
+- Library, with no songs in it yet: the page says what to do next (the setup step that's left, or Sync now) and links to
+  the jobs. Before, it showed a row of zeros and "n/a" and empty charts.
+- Settings > Connections: changing the listener page's own port says when the public address still points at the old one, and that
+  the port your router shows doesn't go there.
+- Library's sections are grouped by what you come to do: To check, Add and make, and Tidy up. Its first section is now
+  called Overview (it was Tagging). On a phone, one button under the title opens the same list, so nothing has to be found
+  by scrolling sideways.
+- Navidrome's page moved from Library to System, next to Machines. System and Listeners are in a new order, with what you
+  need most first. Old links still open the right page.
+- A number shows beside Library > Cover review and Listeners > Requests when something waits for you.
+- Sonomill's own Windows scripts (`run-digest.ps1`, `run-discovery.ps1`, `boot-check.ps1`) start the modules in `sonomill/`
+  instead of the old script files in the app folder. Most of those files leave with this version (see Removed). If a Windows task or script of your
+  own runs one by its path, such as `python digest.py`, change it to `python -m sonomill.listening.digest` in the app folder;
+  `sonomill/moved.py` lists every old name with its module. Schedules and `sonomill script <name>.py` keep working as they are.
+- For an old copy of a Sonomill script in a music folder: copy `contrib/windows/old-name.py` over it, under the old name
+  (docs/UPDATING.md).
+- Headings in the admin's menus and lists are written normally ("To check") instead of in capitals, and the groups inside
+  Library stand apart: a line above each one, and its pages stepped in under its heading.
+- The README is half as long: what you get, a quick start with two downloaded files instead of a copy of the repository, and
+  links to the rest. The full feature list moved to `docs/FEATURES.md`.
+- **Settings is one menu now**: 15 rows in five groups, with the everyday ones first and what each is set to beside its name,
+  instead of 18 tabs. Open a row for its settings; each one takes you straight to its switch, with a way back above it. Old
+  addresses and bookmarks still work, and the search finds the old names too.
+- Settings > People holds what counts for everyone: song requests, what people can do on the listener page, what new people
+  get, and multi-user. Listeners > Requests is only the list of requests now. A new install can set its limits before the
+  first request.
+- Settings > Sign-in and security gathers two-step sign-in, who can open the Admin tab, the sign-in rules, your devices and
+  the security checklist. Listeners > Access is gone; its old address opens this page.
+- Settings > Connections shows the fast song path's outside port and its live check beside its other settings.
+- Find: a pasted Spotify link that MusicBrainz doesn't list is now looked up in Wikidata too, so more of them give the song.
+  When a link still doesn't say which song it is, "Type the song's name" empties the box for you. Spotify is still never
+  contacted; docs/PRIVACY.md says what Wikidata sees.
+- Two-step sign-in asks for a code only when both the browser and the network are new for the account, not at every
+  sign-in. A place is remembered once a code worked there with "Don't ask for a code here next time" ticked, and until 30
+  days after its last sign-in. A new password forgets them all, and so does **Ask everywhere again** under You.
+  Settings > Sign-in and security sets the number of days; 0 asks for a code every time, as before.
+
+### Removed
+
+- 44 old script files left the app folder: `activity_tags`, `brain`, `brain_radio`, `cover_ai`, `curator`,
+  `curator_apply`, `daily-mixes`, `deps-check`, `digest`, `diskguard`, `embed-opening`, `embed-songs`, `extsources`,
+  `flow`, `freshness`, `funnelstat`, `gap-notice`, `gym-classify`, `health_alerts`, `lmroom`, `lyrics-align`,
+  `lyrics-embed`, `lyrics-second`, `lyrics-transcribe`, `mix-detect`, `mixlist`, `mixplan`, `mixrefresh`,
+  `model-compare`, `models`, `nowplaying-capture`, `prune-removed`, `radio`, `repair-bad-audio`, `replaygain-scan`,
+  `runlog`, `shared_collections`, `songkey`, `sync`, `talkclass`, `taste`, `tempo_tags`, `worker_settings` and
+  `ytlistens`. Schedules and `sonomill script <name>.py` keep working with every old name. Only a Windows task or script
+  of your own that starts or imports one of these files has to change: use `python -m <module>` in the app folder, with
+  the module from `sonomill/moved.py`. `python -m sonomill.ops.lost_files` names such jobs. For an old copy in a music
+  folder, see "Old copies of Sonomill's scripts" in docs/UPDATING.md.
+
+### Fixed
+
+- Songs requested from an album in Find now arrive as that album, in its order. Each one had its own title as the album, so
+  Navidrome showed them apart. Songs that are already in the library stay as they are.
+- AI covers: a channel's logo in the lower black bar of a video no longer has to keep that bar in the cover. When Sonomill
+  recognises the logo, both bars are cut off before the AI paints. It still misses a bar now and then. A title or a caption in a bar stays. Covers painted
+  before stay as they are until you paint them again.
+- Library > Cover review: every cover now names its song and artist, on the card and in the large view. It showed only the kind
+  of picture and an id. Covers whose song isn't in your library any more are hidden, and no new ones are painted for
+  such songs. Nothing is deleted: when the song comes back, so does its cover.
+- AI covers: fewer blurred bars with a hard line where the picture starts, though a line can still show now and then. The AI was shown the picture lying on a
+  blurred copy of itself and often kept that copy. It now starts from plain grey. Every cover is looked at after it is
+  painted: a small difference in tone, a thin grey line and a band across a plain sky are evened out, a cover where it finds a
+  line is painted once more, and if the line is still found, the cover waits under Library > Cover review.
+- AI covers: a thumbnail that is a sharp picture on its own blurred, enlarged copy is cut to the sharp picture first, so the
+  AI continues the art and not the blur. When that picture is almost square, it becomes the cover as it is, without AI.
+  A title or logo outside the sharp picture, or across its edge, keeps the whole thumbnail.
+- AI covers: lettering close to the edge of the thumbnail is no longer repainted, where the text detector is installed. It is
+  put back over the painted cover too, because the painted colours ran into letters right at the edge.
+- AI covers: cutting a blank white or black margin off a thumbnail no longer takes lettering with it. A title or a figure on
+  plain white or black stays whole; only a margin around a real picture goes.
+- Cover review: "Run checks" looks for a seam exactly where the picture ends, and for blur left beside it. Before, it
+  looked 24 pixels away and missed most of them. The next run checks every waiting cover again.
+- AI covers: when the computer that paints went to sleep or ComfyUI closed during the night, every cover left for
+  that night counted as a failed try, and after three such nights Sonomill gave up on them. Now they stay in the queue. Two cover runs
+  at the same time no longer paint the same song.
+- Discovery: a song isn't picked twice in one week any more when a second upload has the song's name between bars, as in "Edit |
+  Song name (Super Slowed) | Series". Such an upload of a song you already have isn't offered either.
+- Health alerts on the Admin pages say a listener's name instead of "u2". Phone alerts, the event log on disk and the Ask box
+  still get the id only.
+- Library > Overview no longer says "0 songs" or "No songs yet" when all your music sits outside Sonomill's own folder: it shows
+  how many songs Navidrome has.
+- An empty chart says "No data yet" instead of drawing an axis with "1, 1", and the Covers page and "Your week" use plain words.
+- Dashboard on a phone: long page names such as "Sign-in and security" take two short lines instead of three tall ones.
+- System > Navidrome counts every song Navidrome has, in every format, not only the MP3 files in Sonomill's folder.
+- Listening on a new install says that it fills in once there are plays, instead of "Unavailable" on every card.
+- Messages and checks use the names you see on the pages, and say what to press or run on every kind of install.
+- Instant Mix: some songs took up to 15 seconds and could turn up in their own mix. Sonomill sent Navidrome too few songs for
+  them, because it counted songs whose file is gone or had no sound data for the song, and Navidrome then asked Deezer and
+  Last.fm. Every answer is full now.
+- The listener page after a look in a real browser: Top genres uses the genres in your own files when Sonomill hasn't given a song any (it said "(no genre)"), and Navidrome's "[Unknown Album]" and "[Unknown Artist]" no longer show: Home names the song you played last. The picked answer to "Long YouTube mixes" can be read again, long artist names keep their play count on one line, and Preferences and Appearance sit side by side on a PC.
+- The guides, the website and Sonomill's own messages name the Settings rows as they are called now, and "Add someone" points to
+  Settings > Library instead of Navidrome when a library would be shown to every new account.
+- Settings > Navidrome shows Navidrome's own server settings again. It asked at the wrong address, got nothing, and then advised
+  a change in Navidrome that wasn't needed. With the list there, it also says when share links are off in Navidrome.
+- An admin is no longer signed out of the Admin tab when Navidrome happens to restart while Sonomill checks their rights.
+- Health, "old script copies": the warning now clears when you replace an old copy with `contrib/windows/old-name.py`, as
+  docs/UPDATING.md says. It kept naming the replacement as an old copy. An old copy of `lyrics-transcribe.py`, which the
+  check missed, is now named.
+- MusicBrainz: when it is busy it is asked a few more times, a second or two apart. This helps Library > Following, tagging
+  and Release Radar.
+- Forgot password: the sign-in form stays usable while a reset waits for an admin. It used to be hidden, so a password the
+  admin had set in the meantime couldn't be typed.
+- Forgot password: when an admin gives someone a new password, the reset that person had asked for is closed, and their
+  sign-in page tells them to use the new one.
+- Forgot password: a request for a mistyped or blocked username now shows on Listeners > People. Nobody was told before, and
+  the listener waited for nothing. The person asking still can't tell which usernames exist.
+- Forgot password: the Password resets card says when the phone alert didn't go through or no phone alerts are set up, and
+  searching the dashboard for "reset password" goes to the waiting request first.
+- Updates: restarting the listen receiver and the Now Playing poll on Windows also ends the old program when stopping its task
+  leaves it running, however the task starts it. The update only calls it restarted once the old one is gone and the new one
+  stays up.
+- Discovery: a song you turned down stays away when another upload of it turns up, also when its name is in Russian,
+  Korean, Thai, Arabic or another alphabet. Sonomill skipped those letters before, so it couldn't see that two uploads
+  were the same song, and it could take two songs by one artist for one.
+- Plays in the browser go to the right song for names in those alphabets, and for names in fancy small capitals.
+- Settings: Save works on the first click after typing in a box on Connections, Covers, Lyrics and Worker. It took two clicks
+  before, because the form was drawn again at that moment.
+- Settings > Schedule on a server whose jobs are started by Windows scheduled tasks: each job now shows its Windows task, with the
+  time that task really runs. It used to show the times of Sonomill's own scheduler, which mean nothing there. Home no
+  longer says that this scheduler isn't running, since that is normal on such a server.
+- Listeners > Add someone: on a new install nobody could be added without a command line, because Sonomill needs an admin account of
+  its own in Navidrome. **Make it for me** beside that check now makes it, asks first, and keeps its password on your server only.
+- The dashboard's header says "the listener page" when you came in through it, and no longer "tailnet device".
+- Settings on a wide screen: the menu in the middle now stays on screen and scrolls by itself, so the row you picked stays in
+  sight and its page always opens at the top. Going back finds each page where you left it, and on a phone the row you came from.
+  The settings no longer repeat the name of their own screen under every line, or a heading that says the same as the one setting
+  under it. The "My music" button no longer covers the end of a page on a phone.
+- Admin dashboard on a phone: the picked group in Cover review is always fully in sight, "updated 24 s ago" beside a card's title
+  isn't cut off, and Restart Sonomill has room under the text above it.
+- Settings and Library show different numbers of songs when listeners have libraries of their own: Settings counts every library in
+  Navidrome, Library > Overview only yours. Both now say so.
+- Discovery's sound check no longer gives up because the computer is busy at that one moment. When another Sonomill job is
+  running or memory is short, it waits up to 6 minutes for each listener and tries again. If it still can't listen, the
+  Discovery line under Safety on the Home page says that the new songs were ranked without it, and why. Before, it only
+  said that every step had gone well.
+- The lists made from your taste work with fewer than 200 songs, and wait quietly while sound data is still being made.
+- Updates: with Windows scheduled tasks, an update now also restarts the listen receiver and the Now Playing poll. They used to
+  keep running the version from before it, so Instant Mix kept its old, slower answers until the computer was restarted. The
+  first update to this version does it within 15 minutes. If the receiver doesn't answer afterwards, the update goes back by
+  itself. Restart Sonomill restarts them too.
+- Listen receiver: on Linux it starts again at once after a restart. It used to wait up to a minute, and browser plays sent
+  in that time were lost.
+- Welcome steps: when an admin has to OK requests, a new listener reads that their first songs wait for that. Before, the page said they
+  were on the way.
+- Find: a song without an album no longer shows Navidrome's "[Unknown Album]".
+- Covers: the dark side of a picture isn't taken for a black bar any more. In a portrait lit from one side, the unlit part was
+  cut away with some of the face. A black picture between two black bars usually still loses the bars, and so does a wide film whose
+  lower bar holds a logo.
+- Phone alerts on a server that runs Sonomill with Windows scheduled tasks: nothing started the job that sends them. Run
+  `contrib\windows\Register-HealthAlertsTask.ps1` once to add it. Health and Settings > Notifications now say so when alerts are set
+  up and that job doesn't run.
+- Settings > Schedule: "Next run" is in the server's time, like the rest of the page. It was moved into your browser's time zone, so a
+  job set for 03:30 could say 11:30 PM.
+- Docker and Linux: System > Machines no longer asks for a Windows PowerShell command, and an install without Tailscale says so in
+  words instead of "could not read tailscale funnel status (FileNotFoundError)".
+- A new Docker install no longer says "the Sonomill scheduler has no status file (not running?)" in red for its first five minutes, and
+  System > Jobs counts jobs that haven't run yet apart from failed ones.
+
 ## [0.4.0] - 2026-12-24
 
 **What's new, in short**

@@ -13,6 +13,12 @@ The [README](../README.md) has the short version. This is the full list, with a 
 - **Several listeners.** Each person gets their own Navidrome account, their own library and their own playlists. Nobody sees anyone else's songs or plays.
 - **Listener page** (`:4541`). Everyone signs in with their Navidrome login: onboarding, song search and requests (admins
   approve them), and a Home tab with their own stats, mixes and Discovery. Navidrome admins also get the dashboard there.
+- **Look back.** Everyone can look back at a month, half a year, a year or all time: hours, top songs and artists, and what
+  changed. In December the year plays as a story on Home.
+- **Adding a song.** Paste a link from YouTube, Spotify, Apple Music or Shazam in Find, ask for a whole album or single songs
+  from it, save a song to one YouTube playlist, or share it from an Android phone.
+- **Plays from elsewhere.** Listeners can add what they play on Spotify, YouTube and other apps, only for themselves.
+- **Release Radar** (off by default). A playlist of new songs by the artists each person plays.
 - **A dashboard.** It shows today's plays, the health of every scheduled job, backups, and the listeners. It works on a phone too.
 - **Settings in one menu.** Fifteen rows, with what you reach for first at the top and each row's value beside it. The search
   finds a single setting by the words you would use for it. Navidrome's scan, libraries and server settings are there too.
