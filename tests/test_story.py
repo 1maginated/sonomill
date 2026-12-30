@@ -147,7 +147,7 @@ class Wiring(unittest.TestCase):
     def test_the_page_and_the_server(self):
         html, home, look, src = ((ROOT / f).read_text(encoding="utf-8") for f in ("sonoweb/static/index.html", "sonoweb/static/home.js", "sonoweb/static/lookback.js", "sonoweb/server.py"))
         self.assertLess(html.index("static/lookback.js"), html.index("static/story.js"))
-        self.assertIn("home.innerHTML = `${window.SonoStory && d.lookback ? window.SonoStory.banner(d.lookback.story)", home)      # the first thing on Home
+        self.assertIn("const top = `${window.SonoStory && d.lookback ? window.SonoStory.banner(d.lookback.story)", home)      # the first thing on Home
         self.assertIn("data-story=", look)
         self.assertIn('lookbackweb.story_mark(uid, str(body.get("period") or "")[:10]', src)
         story, css = ((ST / f).read_text(encoding="utf-8") for f in ("story.js", "style.css"))

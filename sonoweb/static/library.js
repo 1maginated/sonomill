@@ -65,7 +65,7 @@
   }
   function panel(m, sources) {
     const many = Array.isArray(m) && m.length > 1, now = sortBy();
-    return `<section class="glass thick panel rise" id="hMixes" aria-labelledby="hMixT"><div class="hhead lhead"><h2 id="hMixT">Playlists and mixes</h2>${many
+    return `<section class="lists" id="hMixes" aria-labelledby="hMixT"><div class="hhead lhead"><h2 id="hMixT">Playlists and mixes</h2>${many
       ? `<label class="lsort"><span class="sr">Order</span><select id="lSort">${SORTS.map(([k, l]) => `<option value="${k}"${k === now ? " selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}</div>
       <div id="lBody">${body(m, sources)}</div></section>`;
   }
@@ -73,8 +73,29 @@
     const s = root.querySelector("#lSort"); if (!s) return;
     s.addEventListener("change", () => {
       try { localStorage.setItem(key(), s.value); } catch (e) { /* the order lasts until the page is closed */ }
+      if (window.SonoShell) window.SonoShell.lists(d);                  // the side list keeps the same order
       root.querySelector("#lBody").innerHTML = `<ul class="lrows">${sorted(d.mixes, s.value).map((p) => row(p, d.sources)).join("")}</ul>`;
     });
   }
-  window.SonoLibrary = { panel, wire, what, nameOf, when, songs, cover, _sorted: sorted, _sourceOf: sourceOf, _stateOf: stateOf };
+  // The three things to look after, on top of the Library page. way: how many songs are on their way, null = not known yet
+  const card = (go, ic, name, sub, look) => `<button type="button" class="tdo" data-go="${go}"><span class="glyph" aria-hidden="true">${window.SonoMenu ? window.SonoMenu.icon(ic) : ""}</span>
+      <span class="what"><b>${name}</b><span${look ? ' class="look"' : ""}>${h(sub)}</span></span>${window.SonoMenu ? window.SonoMenu.icon("next") : ""}</button>`;
+  const toTry = (x) => (x && Array.isArray(x.picks) ? x.picks.filter((p) => !p.kept && !p.hidden).length : 0);
+  function tryWords(d) {
+    const x = d.discovery || {}, r = d.radar || {}, n = toTry(x), out = new Set((r.muted || []).map((a) => String(a).toLowerCase()));
+    const fresh = r.allowed && r.on && r.songs ? r.songs.filter((s) => !out.has(String(s.by).toLowerCase())).length : 0;
+    if (n) return `${nf(n)} ${n === 1 ? "pick" : "picks"} to keep or drop`;
+    if (fresh) return `${songs(fresh)} by artists you play`;
+    if (x.error) return "Unavailable right now";
+    return x.on ? "New picks arrive on Monday" : r.allowed && r.on ? "Nothing new right now" : "Off. You can switch it on under You";
+  }
+  function fromWords(s) {
+    if (!Array.isArray(s)) return s && s.loading ? "Loading..." : "Unavailable right now";
+    const bad = s.filter((x) => x.state === "bad").length, n = s.length;
+    return !n ? "No playlists yet" : bad ? `${nf(bad)} of ${nf(n)} ${bad === 1 ? "needs" : "need"} a look` : `${nf(n)} ${n === 1 ? "playlist" : "playlists"} kept in step`;
+  }
+  const wayWords = (n) => (n == null ? "Songs you asked for" : n ? `${songs(n)} you asked for` : "Nothing waiting");
+  const todo = (d) => `<div class="todo" id="libTodo">${card("coming", "down", "On the way", wayWords(d.way))}${card("tryout", "spark", "New songs to try", tryWords(d))}${card("sources", "again", "Where your music comes from", fromWords(d.sources), Array.isArray(d.sources) && d.sources.some((x) => x.state === "bad"))}</div>`;
+
+  window.SonoLibrary = { todo, toTry, sorted: (m) => sorted(m, sortBy()), sourceOf, stateOf, panel, wire, what, nameOf, when, songs, cover, _sorted: sorted, _sourceOf: sourceOf, _stateOf: stateOf };
 })();

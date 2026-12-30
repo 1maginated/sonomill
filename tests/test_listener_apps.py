@@ -378,7 +378,7 @@ class Card(unittest.TestCase):
         html = (st / "index.html").read_text(encoding="utf-8")
         self.assertLess(html.index("static/account.js"), html.index("static/apps.js"))
         self.assertLess(html.index("static/apps.js"), html.index("static/home.js"))
-        self.assertIn("SonoApps.render(el, me)", (st / "account.js").read_text(encoding="utf-8"))
+        self.assertIn('SonoApps.render(document.getElementById("appsSlot") || el, me)', (st / "account.js").read_text(encoding="utf-8"))
         self.assertNotIn("style=", (st / "apps.js").read_text(encoding="utf-8"))
 
 

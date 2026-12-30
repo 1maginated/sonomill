@@ -362,6 +362,17 @@ taste, Describe a playlist) still stand under the lists there; the next step giv
 now (`#/library`, `#/list/<id>`), so Back and a reload stay inside Sonomill. A song can be taken out of a playlist of the listener's own,
 but not out of a mix or a list that follows a playlist elsewhere, since the next run would put it back.
 
+**As built (30 Dec 2026),** the moves and the side list. `static/shell.js` draws the side list and the Add music menu, `shell.css` says
+where things stand, and `home.js` still draws the cards.
+
+1. Library has the three cards on top, each a page of its own (`#/coming`, `#/tryout`, `#/sources`), and `#/describe`. Songs, Artists
+   and Albums are not there yet.
+2. The side list keeps the order picked in Library. From 1200 px it remembers whether it is folded; under that it starts folded each time.
+3. Phones have no bar on top any more: the page's title stands there, and the Admin link is on You.
+4. You has the groups of the table, with a row of buttons that jump to them.
+5. With the player, Home has the station, one line for a song in another app, and Made for you. Your week is on You.
+6. The Requests tab, for servers without the admin dashboard, still stands with the places.
+
 **Built in this order,** each step working by itself: Library as a page and a list's own page, then what moves from Home and You, then
 the computer's layout. Old links and the `/` key keep working. Before it ships, two or three people are asked to find eight things in
 it, as in item 78.

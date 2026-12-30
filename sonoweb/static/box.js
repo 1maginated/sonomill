@@ -16,14 +16,14 @@
   }
   const say = (m) => { const t = q("#toast"); if (!t) return; t.textContent = m; t.classList.add("show"); clearTimeout(say._t); say._t = setTimeout(() => t.classList.remove("show"), 3500); };
 
-  // 8 Dec 2026 (Front room): the box is a card on the Library page (Mixes until 30 Dec 2026) instead of a tab of its own
-  const nav = q("#nav"), host = q("#library");
+  // 30 Dec 2026 (roadmap 79): a page of its own under Library, opened from Add music. The lists it made stand with the others in
+  // Library, and Delete is in the menu of such a list (mixes.js)
+  const nav = q("#nav"), host = q("#describe");
   if (!nav || !host) return;
   const sec = document.createElement("section");
-  sec.id = "box"; sec.className = "glass thick boxcard rise"; sec.hidden = true;
+  sec.id = "box"; sec.className = "glass thick boxcard rise";
   sec.innerHTML = `
-    <div class="hhead"><h2>Describe a playlist</h2><span class="muted small">nothing is saved until you press Save</span></div>
-    <p class="muted small">Describe a mood or occasion, then add genre, tempo, instruments, vocals, era or artists. Sonomill combines your words with sound analysis and the tags in your library.</p>
+    <p class="muted">Describe a mood or occasion, then add genre, tempo, instruments, vocals, era or artists. Sonomill combines your words with sound analysis and the tags in your library. Nothing is saved until you press Save.</p>
     <form id="boxForm">
       <textarea id="boxQ" maxlength="400" rows="3" placeholder="For example: high-energy music for a 30-minute run, fast drums, punchy bass, no lyrics" aria-label="Describe the playlist you want"></textarea>
       <div class="row boxopts">
@@ -34,8 +34,7 @@
       </div>
     </form>
     <p class="muted small" id="boxSound"></p>
-    <div id="boxOut" aria-live="polite"></div>
-    <div id="boxHist"></div>`;
+    <div id="boxOut" aria-live="polite"></div>`;
   host.appendChild(sec);
 
   let job = null, timer = 0, dropped = new Set(), loaded = false, enabled = false;
@@ -45,8 +44,8 @@
   new MutationObserver(() => { if (!host.hidden && enabled) load(); }).observe(host, { attributes: true, attributeFilter: ["hidden"] });
 
   async function probe() {
-    try { const d = await call("/api/box"); enabled = !!d.enabled; sec.hidden = !enabled; if (d.length) q("#boxN").value = d.length; if (enabled && !host.hidden) load(); }
-    catch (e) { sec.hidden = true; }
+    try { const d = await call("/api/box"); enabled = !!d.enabled; window.SonoBox.on = enabled; if (d.length) q("#boxN").value = d.length; if (enabled && !host.hidden) load(); }
+    catch (e) { /* Add music leaves it out */ }
   }
 
   async function load() {
@@ -57,27 +56,11 @@
     q("#boxSound").textContent = !s.up ? "Sound matching is offline right now, so lists use genres and words only."
       : /RUNNING|PROGRESS|STARTED|QUEUED|PENDING/.test(st) ? `The server is still listening to its songs (${Math.round(s.progress || 0)}%). Lists get better as it goes.`
       : /SUCCESS|FINISHED/.test(st) ? "" : "Sound matching isn't ready yet, so lists use genres and words only.";
-    // 30 Nov 2026: the box playlists that exist in Navidrome now (not just the save history), each with Delete (Undo on the toast for a few seconds, 11 Dec 2026)
-    const lists = d.lists || (d.history || []).map((x) => ({ name: x.name, count: x.count }));
-    drawLists(lists);
     if (!job && d.jobs && d.jobs.length) { job = d.jobs[0]; draw(); if (job.state === "running") poll(); }
   }
 
-  function drawLists(lists) {
-    const el = q("#boxHist");
-    el.innerHTML = lists.length ? `<h3 class="section-title">Your box playlists</h3><ul class="list">${lists.map((x) => `<li><div class="what"><b>${h(x.name)}</b><span>${h(x.count)} songs${x.changed ? " · " + h(x.changed) : ""}</span></div>
-      ${x.id ? `<button data-del="${h(x.id)}">Delete</button>` : ""}</li>`).join("")}</ul>` : "";
-    el.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
-      const row = b.closest("li"), name = row.querySelector("b").textContent, id = b.dataset.del;
-      const send = async () => {
-        try { const r = await call("/api/box/delete", { id }, true); drawLists(r.lists || []); }
-        catch (err) { row.hidden = false; say(err.message); }
-      };
-      if (typeof undoable !== "function") { b.disabled = true; send(); return; }
-      row.hidden = true;
-      undoable("Deleted " + name, send, () => { row.hidden = false; b.focus(); });
-    }));
-  }
+  // A list made here is deleted from its own page, with a few seconds of Undo (11 Dec 2026)
+  window.SonoBox = { on: false, remove: (id) => call("/api/box/delete", { id }, true) };
 
   q("#boxForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -106,7 +89,7 @@
       <p class="muted small">${h([...(it.genres || []), ...(it.moods || [])].join(" · "))}</p>
       ${(r.notes || []).map((n) => `<p class="muted small">${h(n)}</p>`).join("")}
       <ol class="list" id="boxList">${r.songs.map((s) => `<li><label><input type="checkbox" data-id="${h(s.id)}" ${dropped.has(s.id) ? "" : "checked"}> ${h(s.artist)} – ${h(s.title)}</label></li>`).join("")}</ol>
-      ${job.saved ? `<p>Saved as <b>${h(job.saved.name)}</b> (${h(job.saved.count)} songs). It's in your playlists now.</p>`
+      ${job.saved ? `<p>Saved as <b>${h(job.saved.name)}</b> (${h(job.saved.count)} songs). It's in your playlists now.</p>${job.saved.id ? `<div class="row"><button type="button" data-mix="${h(job.saved.id)}" data-name="${h(r.name)}">Open it</button></div>` : ""}`
         : r.songs.length ? '<div class="row"><button id="boxSave">Save to my playlists</button></div>' : ""}`;
     out.querySelectorAll("input[data-id]").forEach((cb) => cb.addEventListener("change", () => { if (cb.checked) dropped.delete(cb.dataset.id); else dropped.add(cb.dataset.id); }));
     const b = q("#boxSave"); if (b) b.addEventListener("click", save);
@@ -114,7 +97,7 @@
 
   async function save() {
     const b = q("#boxSave"); b.disabled = true;
-    try { job.saved = await call("/api/box/save", { job: job.id, drop: [...dropped] }); draw(); say("Saved " + job.saved.name); load(); }
+    try { job.saved = await call("/api/box/save", { job: job.id, drop: [...dropped] }); draw(); say("Saved " + job.saved.name); if (window.loadHome) { window.loadHome.stale(); window.loadHome(); } }
     catch (e) { say(e.message); b.disabled = false; }
   }
 })();

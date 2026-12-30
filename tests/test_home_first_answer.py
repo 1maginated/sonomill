@@ -195,7 +195,7 @@ const swapped = {}, calls = [], out = {};
 const el = (html = '') => ({ html, innerHTML: html, textContent: '', dataset: {}, hidden: false, style: {}, classList: { remove() {}, add() {} },
   setAttribute() {}, addEventListener() {}, append() {}, querySelector: () => null, querySelectorAll: () => [] });
 const by = { '#homeBody': el(), '#libraryBody': el(), '#youBody': el(), '#homeHello': el(), '#app': el(), '#srcBody': el() };
-for (const s of ['.nowcard', '.weekcard', '.shelfwrap', '#hMixes', '#hSrcMini']) by[s] = Object.assign(el(), { replaceWith(n) { swapped[s] = n.html; } });
+for (const s of ['.nowcard', '.weekcard', '.shelfwrap', '#hMixes']) by[s] = Object.assign(el(), { replaceWith(n) { swapped[s] = n.html; } });
 const document = { documentElement: { hasAttribute: () => true }, body: { append() {} }, addEventListener() {}, getElementById: () => null,
   querySelector: s => by[s] || null, querySelectorAll: () => [],
   createElement: t => t === 'template' ? { content: {}, set innerHTML(v) { this.content.firstElementChild = el(v); } } : el() };
@@ -234,7 +234,7 @@ class Page(Tmp):
                        "/api/home?late=sources": {"sources": [{"id": "p2", "name": "Gym", "platform_name": "YouTube", "state": "ok", "text": "Last read just now."}]}})
         self.assertIn("skel", r["first"])
         self.assertNotIn("Unavailable", r["first"].split("On the way")[0])
-        self.assertEqual(sorted(r["swapped"]), ["#hMixes", "#hSrcMini", ".nowcard"])     # Library's lists say how each source is doing; the rest is left alone
+        self.assertEqual(sorted(r["swapped"]), ["#hMixes", ".nowcard"])     # Library's lists say how each source is doing; the rest is left alone
         self.assertIn("Tide", r["swapped"][".nowcard"])
         self.assertIn("Gym", r["src"])
 

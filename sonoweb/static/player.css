@@ -34,7 +34,7 @@ input.plrange { --p: 0%; appearance: none; -webkit-appearance: none; flex: 1; wi
 .plrange:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
 
 /* ------------------------------------------------------------------------------------------ the bar */
-.plbar { position: fixed; z-index: 11; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(1240px, calc(100% - 40px)); height: var(--plbar); padding: 0 var(--s4) 0 14px;
+.plbar { position: fixed; z-index: 11; left: 16px; right: 16px; bottom: 16px; height: var(--plbar); padding: 0 var(--s4) 0 14px;
          display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); align-items: center; gap: var(--s5); }
 .plwhat { justify-content: flex-start; gap: 12px; min-width: 0; width: fit-content; max-width: 100%; padding: 0; border: 0; border-radius: 14px; background: transparent; }
 .plwhat:hover:not(:disabled) { background: transparent; transform: none; }
@@ -105,7 +105,10 @@ button.plmoon:hover:not(:disabled), button.plmoon:active:not(:disabled) { backgr
 .plone .plnx { display: flex; }
 
 /* ------------------------------------------------------------------------------------------ the queue */
-.plqueue { position: fixed; z-index: 12; right: max(20px, calc((100vw - 1240px) / 2)); top: 84px; bottom: calc(var(--plbar) + 28px); width: 392px; padding: var(--s4) var(--s5); overflow: auto; overscroll-behavior: contain; }
+/* the side list ends above the bar, and on a wide window the page makes room for the queue */
+@media (min-width: 768px) { html[data-player] .sided .top { bottom: calc(var(--plbar) + 32px); } }
+@media (min-width: 1200px) { html[data-queue] body.sided { padding-right: 380px; } html[data-queue] .plstation { grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: var(--s5); padding: var(--s5); } html[data-queue] .plstack { transform: scale(.66); transform-origin: left center; } }
+.plqueue { position: fixed; z-index: 12; right: 16px; top: 16px; bottom: calc(var(--plbar) + 32px); width: 368px; padding: var(--s4) var(--s5); overflow: auto; overscroll-behavior: contain; }
 .plqueue.infull { z-index: 26; right: 44px; top: 84px; bottom: 44px; }
 .plqh { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
 .plqh h2 { font-size: var(--fs-section); line-height: var(--lh-section); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -154,7 +157,7 @@ button.plmoon:hover:not(:disabled), button.plmoon:active:not(:disabled) { backgr
   :root { --plbar: 64px; }
   html[data-player] main { padding-bottom: 210px; }
   html[data-player] #toast { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 156px); }
-  .plbar { left: 12px; right: 12px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); width: auto; transform: none; display: flex; gap: 2px; padding: 0 8px; border-radius: 22px; overflow: hidden; }
+  .plbar { left: 12px; right: 12px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); display: flex; gap: 2px; padding: 0 8px; border-radius: 22px; overflow: hidden; }
   .plwhat { flex: 1; } .plwhat .plth { width: 48px; height: 48px; border-radius: 14px; } .plwhat .what b { font-size: var(--fs-body); line-height: 20px; }
   .plmid, .plend { display: contents; }
   .plmid .pltime, .plmid [data-pl="prev"], .plend > :not([data-pl="no"]) { display: none; }
