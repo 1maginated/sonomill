@@ -13,10 +13,13 @@ class You(unittest.TestCase):
         self.app = (ST / "app.js").read_text(encoding="utf-8")
         self.html = (ST / "index.html").read_text(encoding="utf-8")
 
-    def test_playlists_first_then_the_rest(self):
-        line = next(x for x in self.home.splitlines() if "you.innerHTML" in x)
-        order = [line.index(k) for k in ("sourcesCard(", "prefsCard(", "tasteCard", "listensCard", "lookCard", "pwCard")]
+    def test_the_groups_in_order(self):
+        """30 Dec 2026 (roadmap 79): numbers first, then the settings in groups; the source playlists moved to Library."""
+        page = self.home[self.home.index("function youPage("):self.home.index("function homePage(")]
+        order = [page.index(k) for k in ('"listening"', "detailCards(", "tasteCard(", '"picks"', "prefsCard(", '"elsewhere"', "listensCard", '"look"', '"signin"', "pwCard", '"apps"', "appsSlot")]
         self.assertEqual(order, sorted(order))
+        self.assertNotIn("sourcesCard(", page)
+        self.assertIn('q("#you-picks .yg").append(picks)', self.home)        # the starting picks stand with what else steers the mixes
 
     def test_starting_picks_have_their_own_card(self):
         head = self.html[self.html.index('class="youhead'):self.html.index('id="youBody"')]

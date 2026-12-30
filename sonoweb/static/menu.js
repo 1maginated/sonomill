@@ -17,6 +17,13 @@
     more: '<path d="m6 14 6-6 6 6"/>', less: '<path d="m6 10 6 6 6-6"/>',
     back: '<path d="m15 5-7 7 7 7"/>', next: '<path d="m9 5 7 7-7 7"/>',
     disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    down: '<path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/>',
+    spark: '<path d="M12 4q1.4 6.6 8 8-6.6 1.4-8 8-1.4-6.6-8-8 6.6-1.4 8-8z"/>',
+    file: '<path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5"/>',
+    words: '<path d="M4 6h16M4 11h10M4 16h7"/><path d="M18 13q.7 3.3 4 4-3.3.7-4 4-.7-3.3-4-4 3.3-.7 4-4z"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    bin: '<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   };
   const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n] || ""}</svg>`;

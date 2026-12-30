@@ -117,7 +117,7 @@
   const allPicks = (d) => (d.picks || []).concat(d.dropped || []);
   function discoveryCard(d) {
     if (!d || d.error) return card("hDisc", "Discovery", "", unavailable(d));
-    if (!d.on) return card("hDisc", "Discovery", "", `<p class="calm">Discovery is off. Turn it on under Preferences to get new songs to try each week.</p>`);
+    if (!d.on) return card("hDisc", "Discovery", "", `<p class="calm">Discovery is off. Turn it on under You, in What Sonomill picks for you, to get new songs to try each week.</p>`);
     const o = d.outcomes || {};
     const counts = [["trial", "on trial"], ["kept", "kept"], ["removed", "dropped"]].filter(([k]) => o[k]).map(([k, l]) => `${nf(o[k])} ${l}`).join(" · ");
     const picks = allPicks(d).filter((p) => !p.hidden), gone = allPicks(d).filter((p) => p.hidden);
@@ -137,10 +137,17 @@
     return `<li><div class="what"><b>${h(s.title)}</b><span>${s.here ? h(day(s.date)) : "On its way"} · ${h(s.artist)}${s.album && s.album !== s.title ? " · " + h(s.album) : ""}</span></div>
       <button type="button" class="small-btn" data-rmute="${h(s.by)}" aria-label="Leave out ${h(s.by)}" title="No more new songs by ${h(s.by)}">Leave out</button></li>`;
   }
+  // Home's short card: the picks that still wait for an answer, with the same buttons. The rest is on the page New songs to try
+  function tryMini(d) {
+    const left = d && d.on ? (d.picks || []).filter((p) => !p.kept && !p.hidden) : [];
+    if (!d || d.error || !d.on) return "";
+    return `<article class="glass thick panel rise" id="hTry" aria-labelledby="hTryT"><div class="hhead"><h2 id="hTryT">New songs to try</h2><span class="muted small">${left.length ? `${nf(left.length)} to keep or drop` : ""}</span><button type="button" class="linkbtn" data-go="tryout">See all ${ICON.arrow}</button></div>
+      ${left.length ? `<ul class="list compact dpicks">${left.slice(0, 3).map(discRow).join("")}</ul>` : `<p class="calm">${(d.picks || []).length ? "You've answered every pick. " : ""}New picks arrive on Monday.</p>`}</article>`;
+  }
   function radarCard(r) {
     if (!r || r.error) return card("hRadar", "Release Radar", "", unavailable(r));
     if (!r.allowed) return "";
-    if (!r.on) return card("hRadar", "Release Radar", "", `<p class="calm">Release Radar is off. Turn it on under Preferences to get new songs by the artists you play.</p>`);
+    if (!r.on) return card("hRadar", "Release Radar", "", `<p class="calm">Release Radar is off. Turn it on under You, in What Sonomill picks for you, to get new songs by the artists you play.</p>`);
     const muted = new Set(r.muted.map((a) => a.toLowerCase())), songs = r.songs.filter((s) => !muted.has(String(s.by).toLowerCase()));
     const weeks = r.weeks === 1 ? "a week" : `${nf(r.weeks)} weeks`;
     return card("hRadar", "Release Radar", r.artists ? `new from ${nf(r.artists)} artist${r.artists === 1 ? "" : "s"} you play` : "",
@@ -200,19 +207,23 @@
   function stopPlay() { const pl = dplayer(); if (pl && DPLAY.id) pl.pause(); DPLAY.id = null; markPlaying(); }
   if (dplayer()) dplayer().addEventListener("ended", () => { DPLAY.id = null; markPlaying(); });
 
-  function wireDiscovery(root, d) {
-    const box = q("#hDisc", root); if (!box) return;
+  function wireDiscovery(root, d) { for (const id of ["hDisc", "hTry"]) wirePicks(root, d, id); }
+  function wirePicks(root, d, where) {
+    const box = q("#" + where, root); if (!box) return;
     markPlaying();
     const redraw = (focusId) => {
-      const old = q("#hDisc"); if (!old) return;
-      const open = ["data-dmore", "data-dgone"].filter((k) => { const el = q(`details[${k}]`, old); return el && el.open; });
       const x = window.scrollX, y = window.scrollY;
-      old.outerHTML = discoveryCard(d.discovery);
-      open.forEach((k) => { const el = q(`#hDisc details[${k}]`); if (el) el.open = true; });
+      for (const [id, draw] of [["hDisc", discoveryCard], ["hTry", tryMini]]) {
+        const old = q("#" + id); if (!old) continue;
+        const open = ["data-dmore", "data-dgone"].filter((k) => { const el = q(`details[${k}]`, old); return el && el.open; });
+        old.outerHTML = draw(d.discovery);
+        open.forEach((k) => { const el = q(`#${id} details[${k}]`); if (el) el.open = true; });
+      }
       window.scrollTo(x, y);
-      wireDiscovery(document, d);
-      const row = focusId && q(`#hDisc [data-dpick="${CSS.escape(focusId)}"] .dacts button`);
-      const to = row || q("#hDisc button"); if (to) to.focus({ preventScroll: true });
+      qa("#hDisc, #hTry").forEach((el) => el.classList.remove("rise"));
+      wireDiscovery(document, d); topOfLibrary(d);
+      const row = focusId && q(`#${where} [data-dpick="${CSS.escape(focusId)}"] .dacts button`);
+      const to = row || q(`#${where} button`); if (to) to.focus({ preventScroll: true });
     };
     box.addEventListener("click", async (e) => {
       const b = e.target.closest("button"); const li = b && b.closest("[data-dpick]");
@@ -299,7 +310,7 @@
         <button class="primary" type="submit">Add playlist</button>
         <p class="small muted">Sonomill reads your playlists every few minutes and downloads a few new songs each time.</p>
       </form>` : `<p class="small muted">Ask the admin to add or remove playlists for you.</p>`;
-    return card("hSrc", "Your source playlists", "where your music comes from", `<div class="srcgrid"><div id="srcBody">${sourcesBody(list)}</div>${form}</div><div id="srcFile"></div>`, "wide");
+    return card("hSrc", "Your source playlists", "", `<div class="srcgrid"><div id="srcBody">${sourcesBody(list)}</div>${form}</div><div id="srcFile"></div>`, "wide");
   }
 
   const TEMPO_LABEL = { mixed: "Mixed in", fewer: "Fewer", none: "None" };
@@ -317,7 +328,7 @@
     if (!p || p.error || p.video_asked) return "";
     return card("hVideo", "Long YouTube mixes", "one video with many songs in it", `<p>Where should mixes like these go? Either way, the songs you hear in one count toward your taste.</p>
       <div class="vchoice">${VIDEO_OPTS.map(([v, l, why]) => `<button type="button" class="${v === p.video_default ? "primary" : "small-btn"}" data-video="${v}">${h(l)}<span class="small muted">${h(why)}</span></button>`).join("")}</div>
-      <p class="small muted">You can change this later in Preferences.</p>`, "wide");
+      <p class="small muted">You can change this later under You, in What Sonomill picks for you.</p>`, "wide");
   }
 
   function prefsCard(p) {
@@ -334,7 +345,7 @@
         ${p.lookback_on ? `<fieldset class="lbprefs"><legend>Look back at</legend>${[["year", "Your year"], ["half", "Every six months"], ["month", "Every month"]].map(([v, l]) =>
           `<label><input class="check" type="checkbox" name="lookback" value="${v}" ${(p.lookback || []).includes(v) ? "checked" : ""}> ${l}</label>`).join("")}</fieldset>` : ""}
         ${p.discovery_locked ? `<p class="small muted">Your own Discovery settings are kept in the server's settings file.</p>` : ""}
-        <p class="small muted">Notifications: none yet. Requests show their progress under Find, in On the way.</p>
+        <p class="small muted">Notifications: none yet. Requests show their progress in Library, under On the way.</p>
         <div class="row end"><button class="primary" type="submit">Save preferences</button></div>
       </form>`);
   }
@@ -342,18 +353,20 @@
   const STATE = { waiting: "Waiting for an admin", queued: "In the queue", downloading: "Downloading", ready: "Ready", failed: "Couldn't get it", denied: "Not approved" };
   const SHORT = { waiting: "waiting for the admin", queued: "in the queue", downloading: "downloading", ready: "ready", failed: "couldn't get it", denied: "not approved" };
   async function requestsCard() {
-    const el = q("#hReqBody"); if (!el) return;
+    const el = q("#hReqBody");
     try {
       const d = await call("/api/requests");
       const mine = d.mine || [];
       const live = mine.filter((r) => ["waiting", "queued", "downloading"].includes(r.state));
+      if (DATA) { DATA.way = live.length; topOfLibrary(DATA); }
+      if (!el) return;
       const shown = (live.length ? live : mine).slice(0, 4);
       const meta = q("#hReqMeta"); if (meta) meta.textContent = live.length ? `${live.length} on the way` : (mine.length ? "nothing waiting" : "");
       el.innerHTML = shown.length ? `<ul class="rows">${shown.map((r) => `<li><span class="glyph" aria-hidden="true">${ICON.down}</span>
           <div class="what"><b>${h(r.title)}</b><span>${h(r.artist)}${r.note ? " · " + h(r.note) : ""}</span>${r.state === "downloading" ? '<span class="bar indet"><i></i></span>' : ""}</div>
           <span class="status ${h(r.state)}">${h(SHORT[r.state] || r.state)}</span></li>`).join("")}</ul>`
         : `<p class="calm">Nothing on the way. Find a song and tap Request.</p>`;
-    } catch (e) { el.innerHTML = unavailable({ error: e.message }); }
+    } catch (e) { if (el) el.innerHTML = unavailable({ error: e.message }); }
   }
 
   // ---------------------------------------------------------------------------------------------- Front room (8 Dec 2026)
@@ -381,7 +394,7 @@
           <h2 class="nowtitle">${h(n.title)}</h2>
           <p class="nowwho">${h(n.artist)}${n.album ? `, from ${h(n.album)}` : ""}</p>
           <div class="acts">${n.id ? `<button class="primary" id="hLove" data-id="${h(n.id)}">${ICON.heart}<span>Love</span></button>` : ""}
-            <button${n.id ? "" : ' class="primary"'} id="hMore" data-q="${h(n.artist || n.title)}">${ICON.search}<span>Find more like this</span></button></div>
+            <button${n.id ? "" : ' class="primary"'} id="hMore" data-q="${h(n.artist || n.title)}">${ICON.search}<span>More like this</span></button></div>
         </div></article>`;
     }
     if (n.song) {
@@ -389,7 +402,7 @@
         ${art(n.cover, "nowart", "")}
         <div class="nowtxt"><span class="live">You played this last${n.where ? " " + h(n.where) : ""}</span>
           <h2 class="nowtitle">${h(n.song)}</h2><p class="nowwho">${h(n.artist)}</p>
-          <div class="acts"><button class="primary" id="hMore" data-q="${h(n.artist || n.song)}">${ICON.search}<span>Find more like this</span></button></div>
+          <div class="acts"><button class="primary" id="hMore" data-q="${h(n.artist || n.song)}">${ICON.search}<span>More like this</span></button></div>
         </div></article>`;
     }
     if (n.album) {
@@ -397,7 +410,7 @@
         ${art(n.cover, "nowart", "Cover of " + n.album)}
         <div class="nowtxt"><span class="live">You played this last</span>
           <h2 class="nowtitle">${h(n.album)}</h2><p class="nowwho">${h(n.artist)}</p>
-          <div class="acts"><button class="primary" id="hMore" data-q="${h(n.artist || n.album)}">${ICON.search}<span>Find more like this</span></button></div>
+          <div class="acts"><button class="primary" id="hMore" data-q="${h(n.artist || n.album)}">${ICON.search}<span>More like this</span></button></div>
         </div></article>`;
     }
     return `<article class="nowcard glass rise" aria-label="Welcome">
@@ -406,6 +419,15 @@
         <p class="nowwho">Play something in your music app, or find a song to ask for.</p>
         <div class="acts"><button class="primary" data-go="find">${ICON.search}<span>Find a song</span></button></div></div></article>`;
   }
+
+  // With a player on the page the bar shows what plays here, so Home keeps one line for a song in another app
+  function elsewhereLine(n) {
+    if (!n || !n.playing || /^sonomill/i.test(n.player || "")) return `<p class="nowcard nowline" hidden></p>`;
+    return `<article class="nowcard nowline glass" aria-label="Playing now">${art(n.cover, "nowsmall")}<div class="what"><b>${h(n.title)}</b><span class="muted">${h(n.artist)}. Playing now${n.player ? " on " + h(n.player) : ""}</span></div>
+      ${n.id ? `<button type="button" id="hLove" data-id="${h(n.id)}">${ICON.heart}<span>Love</span></button>` : ""}<button type="button" id="hMore" data-q="${h(n.artist || n.title)}">${ICON.search}<span>More like this</span></button></article>`;
+  }
+  const plays = () => { const p = window.SonoPlaying && window.SonoPlaying.get(); return !!(p && p.on); };
+  const nowPart = (d) => (plays() ? elsewhereLine(d.now) : heroCard(d.now));
 
   function weekCard(n, s) {
     const ok = n && !n.error && !loading(n), sr = s && !s.error && s.ready ? s : null;
@@ -460,17 +482,18 @@
     </section>`;
   }
 
-  function sourcesMini(list, own = true) {
-    const body = Array.isArray(list) ? (list.length ? `<ul class="rows said">${list.slice(0, 4).map((s) => `<li><span class="glyph" aria-hidden="true">${/sound/i.test(s.platform_name || "") ? ICON.cloud : /band|deezer/i.test(s.platform_name || "") ? ICON.list : ICON.yt}</span>
-        <div class="what"><b>${h(s.name)}</b><span>${h(s.platform_name)}${s.songs != null ? " · " + nf(s.songs) + " songs" : ""}</span></div>
-        <span class="status ${h(s.state)}"><span class="dot ${h(s.state)}" aria-hidden="true"></span>${h(s.text)}</span></li>`).join("")}</ul>`
-      : `<p class="calm">${own ? "No playlists yet. Add one from YouTube under You, and every song you save to it arrives here." : "No playlists yet. The admin adds them for you."}</p>`) : unavailable(list);
-    return `<article class="glass thick panel rise" id="hSrcMini" aria-labelledby="hSrcT"><div class="hhead"><h2 id="hSrcT">Where your music comes from</h2><button class="linkbtn" data-go="you">Manage ${ICON.arrow}</button></div>${body}</article>`;
-  }
-
-  // 30 Dec 2026 (roadmap 79): Mixes became Library. Its lists are drawn by library.js; the cards under them move in the next step
+  // 30 Dec 2026 (roadmap 79): Library is everything that is yours: what to look after on top, then every playlist and mix (library.js)
   const listsPanel = (d) => (window.SonoLibrary ? window.SonoLibrary.panel(d.mixes, d.sources) : "");
-  const libraryPage = (d) => listsPanel(d) + radarCard(d.radar) + discoveryCard(d.discovery) + tasteCard(d.taste);
+  const libraryPage = (d) => (window.SonoLibrary && window.SonoLibrary.todo ? window.SonoLibrary.todo(d) : "") + listsPanel(d);
+  // the three cards and the number on Library, after a pick was answered or a late part came in
+  function topOfLibrary(d) {
+    const lib = window.SonoLibrary; if (!lib || !lib.todo) return;
+    if (window.SonoShell) window.SonoShell.count(lib.toTry(d.discovery));
+    const old = q("#libTodo"); if (!old) return;
+    const at = old.contains(document.activeElement) && document.activeElement.dataset.go;
+    old.outerHTML = lib.todo(d);
+    if (at) q(`#libTodo [data-go="${at}"]`).focus({ preventScroll: true });
+  }
 
   // numbers count up once when they first appear
   function countUp(root) {
@@ -492,7 +515,6 @@
     }));
   }
   function wireCard(root) {
-    qa("[data-go]", root).forEach((b) => b.addEventListener("click", () => { const t = q(`.tab[data-view="${b.dataset.go}"]`); if (t) t.click(); }));
     const more = q("#hMore", root);
     if (more) more.addEventListener("click", () => { const t = q('.tab[data-view="find"]'); if (t) t.click(); const i = q("#q"); if (i) { i.value = more.dataset.q; i.dispatchEvent(new Event("input")); } });
     const love = q("#hLove", root);
@@ -503,6 +525,7 @@
       catch (e) { say(e.message); } finally { love.disabled = false; }
     });
   }
+  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-go]"); if (b && b.dataset.go) show(b.dataset.go); });
   function wireSpotify(sf) {
     const steps = q("#srcSpotify", sf), yt = q("#srcYouTube", sf), label = q("#srcLinkL", sf);
     const paint = () => {
@@ -618,29 +641,54 @@
       hbars(s.genres, (g) => g.genre, (g) => g.plays, (g) => `${nf(g.plays)}${g.lift ? "  ×" + g.lift : ""}`), !!s.review === !!(s.artists || []).length ? "wide" : "") : "";    // alone in its row it takes all of it
     const arts = (s.artists || []).length ? card("hArtists", "Top artists", "plays, all time",
       `<ol class="ranked">${s.artists.map((a) => `<li><span>${h(a.artist)}</span><span class="muted small">${nf(a.plays)} plays</span></li>`).join("")}</ol>`) : "";
-    return `<div class="sect rise"><h2>More about your listening</h2><span class="muted small">charts updated ${s.age_s != null ? ago(s.age_s) : "nightly"}</span>${look && look.any ? `<button type="button" class="linkbtn" data-lookback="">Look back ${ICON.arrow}</button>` : ""}</div>
+    return `<div class="sect rise"><span class="muted small">Charts updated ${s.age_s != null ? ago(s.age_s) : "nightly"}</span>${look && look.any ? `<button type="button" class="linkbtn" data-lookback="">Look back ${ICON.arrow}</button>` : ""}</div>
       <div class="detail">${perDay}${monthCard(s.review)}${arts}${perHour}${genres}</div>`;
   }
 
+  // You, in groups with a way to jump to each: your numbers first, then the settings (the table in docs/designs/browser-player-79.md)
+  const GROUPS = [["listening", "Your listening"], ["picks", "What Sonomill picks for you"], ["elsewhere", "Music you play elsewhere"], ["look", "Appearance"], ["signin", "Sign-in and password"], ["apps", "Your music apps"]];
+  const group = (id, body) => {        // a group whose card already says its name doesn't say it twice
+    const name = GROUPS.find((g) => g[0] === id)[1], own = ["elsewhere", "look", "apps"].includes(id);
+    return `<section class="yougroup" id="you-${id}" aria-label="${name}" tabindex="-1">${own ? "" : `<h2 class="grouph onwall">${name}</h2>`}<div class="yg">${body}</div></section>`;
+  };
+  function youPage(d) {
+    const week = plays() ? weekCard(d.numbers, d.stats) : "";
+    return `<nav class="youjump" aria-label="On this page">${GROUPS.map(([id, l]) => `<button type="button" class="chip" data-group="${id}">${l}</button>`).join("")}</nav>
+      ${group("listening", week + detailCards(d.stats, d.lookback) + tasteCard(d.taste))}${group("picks", prefsCard(d.prefs))}${group("elsewhere", '<section id="tasteCard"></section><section id="listensCard"></section>')}
+      ${group("look", '<section class="glass thick panel rise" id="lookCard"></section>')}${group("signin", '<section id="pwCard"></section>')}${group("apps", '<span id="appsSlot" hidden></span>')}`;
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-group]"), to = b && q("#you-" + b.dataset.group); if (!to) return;
+    to.scrollIntoView({ block: "start", behavior: typeof calm === "function" && calm() ? "instant" : "smooth" }); to.focus({ preventScroll: true });
+  });
+  function homePage(d) {
+    const top = `${window.SonoStory && d.lookback ? window.SonoStory.banner(d.lookback.story) : ""}${videoAsk(d.prefs)}`;
+    if (plays()) return `${top}${nowPart(d)}${lookCard(d.lookback)}${shelf(d.mixes)}`;
+    const mini = tryMini(d.discovery);
+    return `${top}<div class="hero">${nowPart(d)}${weekCard(d.numbers, d.stats)}</div>${lookCard(d.lookback)}${shelf(d.mixes)}
+      <div class="pair${mini ? "" : " alone"}"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button type="button" class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${mini}</div>`;
+  }
+
   function render(d) {
-    const home = q("#homeBody"), lib = q("#libraryBody"), you = q("#youBody");
-    home.innerHTML = `${window.SonoStory && d.lookback ? window.SonoStory.banner(d.lookback.story) : ""}${videoAsk(d.prefs)}<div class="hero">${heroCard(d.now)}${weekCard(d.numbers, d.stats)}</div>${lookCard(d.lookback)}${shelf(d.mixes)}
-      <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${sourcesMini(d.sources, d.self_sources)}</div>
-      ${detailCards(d.stats, d.lookback)}`;
+    const home = q("#homeBody"), lib = q("#libraryBody"), you = q("#youBody"), tryout = q("#tryoutBody"), src = q("#sourcesBody"), picks = q("#startPicks");
+    home.innerHTML = homePage(d);
     lib.innerHTML = libraryPage(d);
-    // 24 Dec 2026 (roadmap 86): what a listener comes here for first, then the rest. Your playlists and preferences come before
-    // how the page looks and the once-only setup; the starting picks have their own card under this list (index.html), away from Sign out.
-    // 25 Dec 2026 (roadmap 83c): what you play elsewhere comes right after them, with counting YouTube in a browser beside it.
-    you.innerHTML = `${sourcesCard(d.sources, d)}${prefsCard(d.prefs)}<section id="tasteCard"></section><section id="listensCard"></section><section class="glass thick panel rise" id="lookCard"></section><section id="pwCard"></section>`;
+    if (tryout) tryout.innerHTML = discoveryCard(d.discovery) + radarCard(d.radar);
+    if (src) src.innerHTML = sourcesCard(d.sources, d);
+    if (picks) you.before(picks);                          // its buttons are wired once (app.js): it is moved, never drawn again
+    you.innerHTML = youPage(d);
+    if (picks && q("#you-picks .yg")) q("#you-picks .yg").append(picks);
+    if (window.SonoShell) window.SonoShell.lists(d);
     if (window.SonoLook) window.SonoLook.render(q("#lookCard"));
     if (window.SonoAccount && typeof ME !== "undefined") window.SonoAccount.render(q("#pwCard"), ME);   // 10 Dec 2026: Password card
     if (d.playlist_files && window.SonoPlaylistFile) window.SonoPlaylistFile.render(q("#srcFile"), (r) => { d.sources = r.sources; render(d); });
     if (window.SonoTaste) window.SonoTaste.render(q("#tasteCard"));   // 15 Dec 2026 (item 42a): Music you play elsewhere
     if (window.SonoListens) window.SonoListens.render(q("#listensCard"));   // 23 Dec 2026 (roadmap 81): count YouTube plays
-    for (const root of [home, lib, you]) wire(root, d);
+    for (const root of [home, lib, you, tryout, src]) if (root) wire(root, d);
     if (window.SonoLibrary) window.SonoLibrary.wire(lib, d);
     wireCard(document);
     countUp(home);
+    topOfLibrary(d);
     requestsCard();
     const view = q("#app").dataset.view;
     if (window.replay && !d._replayed) { d._replayed = true; window.replay(q("#" + view)); }
@@ -655,13 +703,13 @@
     old.replaceWith(el);
     applySizes(el); wireTips(el); wireCard(el); countUp(el);
   }
-  const lists = (d) => { swap("#hMixes", listsPanel(d)); if (window.SonoLibrary && q("#libraryBody")) window.SonoLibrary.wire(q("#libraryBody"), d); };
+  const lists = (d) => { swap("#hMixes", listsPanel(d)); topOfLibrary(d); if (window.SonoShell) window.SonoShell.lists(d); if (window.SonoLibrary && q("#libraryBody")) window.SonoLibrary.wire(q("#libraryBody"), d); };
   const REDRAW = {
-    now: (d) => swap(".nowcard", heroCard(d.now)),
+    now: (d) => swap(".nowcard", nowPart(d)),
     numbers: (d) => swap(".weekcard", weekCard(d.numbers, d.stats)),
     mixes: (d) => { swap(".shelfwrap", shelf(d.mixes)); lists(d); },
     sources: (d) => {
-      swap("#hSrcMini", sourcesMini(d.sources, d.self_sources)); lists(d);
+      lists(d);
       const el = q("#srcBody"); if (el) { el.innerHTML = sourcesBody(d.sources); wireRemove(el, d); }
     },
   };
@@ -681,20 +729,27 @@
   window.loadHome = async function (view) {
     const root = q("#homeBody"); if (!root) return;
     if (DATA && Date.now() - at < 60000) return;          // switching between Home, Library and You within a minute reuses the data
-    if (!root.dataset.drawn) for (const id of ["#homeBody", "#libraryBody", "#youBody"]) q(id).innerHTML = `<div class="glass thick panel">${typeof skel === "function" ? skel(4) : ""}</div>`;
+    if (!root.dataset.drawn) {
+      const wait = typeof skel === "function" ? skel(4) : "";
+      for (const id of ["#homeBody", "#youBody", "#tryoutBody", "#sourcesBody"]) { const el = q(id); if (el) el.innerHTML = `<div class="glass thick panel">${wait}</div>`; }
+      q("#libraryBody").innerHTML = wait;
+    }
     if (busy) return busy;
     busy = (async () => {
       try {
         const d = await call("/api/home");
         if (!d.enabled) { root.innerHTML = "<p class='calm glass thick panel'>The Home page is switched off on this server.</p>"; return; }
-        q("#homeHello").textContent = "Home for " + (d.name || "");
+        q("#homeHello").innerHTML = `Home<span class="sr"> for ${h(d.name || "")}</span>`;
         DATA = d; at = Date.now(); render(d); root.dataset.drawn = "1"; fetchLate(d);
       } catch (e) { root.innerHTML = `<p class="err glass thick panel">${h(e.message)}</p>`; }
       finally { busy = null; }
     })();
     return busy;
   };
+  window.loadHome.redraw = () => { if (DATA) render(DATA); };       // the listener switched the player on or off (playing.js)
+  // A list that was deleted here (mixes.js) and may still come back with Undo
+  window.loadHome.gone = (id, out) => { if (!DATA || !Array.isArray(DATA.mixes)) return; const all = DATA.all || DATA.mixes; DATA.all = out ? all : null; DATA.mixes = out ? all.filter((p) => p.id !== id) : all; render(DATA); };
   window.loadHome.stale = () => { at = 0; };             // the plays that count changed (taste.js): Home asks again when it is opened next
   // app.js may have opened Home before this file finished loading: draw it now in that case
-  for (const id of ["#home", "#library", "#you"]) { const sec = q(id); if (sec && !sec.hidden) { window.loadHome(); break; } }
+  for (const id of ["#home", "#library", "#you", "#tryout", "#sources", "#find", "#list"]) { const sec = q(id); if (sec && !sec.hidden && typeof ME !== "undefined" && ME && ME.user.listener) { window.loadHome(); break; } }
 })();

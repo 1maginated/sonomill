@@ -85,7 +85,7 @@
           <button type="button" data-vote="more" aria-pressed="${m.vote === "more"}">More like this</button>
           <button type="button" data-vote="less" aria-pressed="${m.vote === "less"}">Less like this</button></div>` : ""}
         ${nav ? `<a class="as-btn wideonly" href="${e2(nav)}" target="_blank" rel="noopener">Open in Navidrome</a>` : ""}
-        ${mix || nav ? `<button type="button" class="dots phoneonly" data-listmenu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${e2(L().nameOf(m))}">${icon("dots")}</button>` : ""}</div>`;
+        ${mix || nav || m.kind === "box" ? `<button type="button" class="dots${m.kind === "box" ? "" : " phoneonly"}" data-listmenu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${e2(L().nameOf(m))}">${icon("dots")}</button>` : ""}</div>`;
     el.innerHTML = top(L().nameOf(m), e2(about(m)), m.cover, acts) + `
       ${m.refresh ? `<p class="muted small" data-refresh-note>${e2(refreshNote(m.refresh))}</p>` : ""}
       ${m.synced && m.kind === "other" ? `<p class="muted small">This list follows a playlist somewhere else. Take a song out there and it leaves here too.</p>` : ""}
@@ -158,7 +158,17 @@
     const nav = navidromeLink(m.id), mix = m.kind !== "other" && m.kind !== "box", items = [];
     if (mix) for (const v of ["more", "less"]) items.push({ icon: v, label: v === "more" ? "More like this" : "Less like this", on: m.vote === v, run: () => vote(m, v) });
     if (nav) items.push(null, { icon: "link", label: "Open in Navidrome", run: () => window.open(nav, "_blank", "noopener") });
+    if (m.kind === "box" && window.SonoBox) items.push(null, { icon: "bin", label: "Delete this playlist", run: () => binned(m) });
     window.SonoMenu.open(opener, { title: L().nameOf(m), sub: about(m), cover: m.cover ? url("/api/cover/") + encodeURIComponent(m.cover) : "", items });
+  }
+
+  // A list made with Describe a playlist. It goes when Undo has gone; meanwhile Library doesn't show it
+  function binned(m) {
+    const name = L().nameOf(m), home = window.loadHome;
+    const send = async () => { try { await window.SonoBox.remove(m.id); if (home) home.stale(); } catch (x) { say(x.message); if (home) home.gone(m.id, false); } };
+    if (home) home.gone(m.id, true);
+    goBack("library");
+    if (typeof undoable === "function") undoable(`Deleted ${name}`, send, () => { if (home) home.gone(m.id, false); }); else send();
   }
 
   function wireKeep(d, m) {

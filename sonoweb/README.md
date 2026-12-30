@@ -22,6 +22,9 @@ Design: `reports/New user onboarding and song search.md` in the project files.
 - **Player** (off until an admin switches it on, then each listener chooses under You): `static/playing.js` is always loaded,
   `player.js`, `playerview.js` and `player.css` only for a listener who plays music here. `playweb.py` sends songs and counts plays,
   `stationweb.py` picks the next ones (`sonomill/mixes/station.py`). Plan: `docs/designs/browser-player-79.md`.
+- **The page's layout**: Home, Find, Library and You, with the listener's playlists, in a side list on computers and a tab bar on
+  phones (`static/shell.js`, `static/shell.css`). Library's own pages: On the way, New songs to try, Where your music comes from,
+  Describe a playlist, and one for each list. The table of what is where is in the same plan.
 - **Nightly "growing your library"** (`grow.py`, run from run-digest.ps1): a few songs a night per listener who finished
   onboarding (8 in their first 14 days, then 5), from their top artists, into a **New for you** playlist.
 

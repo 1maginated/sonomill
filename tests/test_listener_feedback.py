@@ -50,9 +50,8 @@ class SkeletonTest(unittest.TestCase):
 
 class UndoTest(unittest.TestCase):
     def test_box_delete_offers_undo_instead_of_tap_twice(self):
-        js = read("box.js")
-        self.assertNotIn("Tap again to delete", js)
-        self.assertIn("undoable(", js)
+        self.assertNotIn("Tap again to delete", read("box.js"))
+        self.assertRegex(read("mixes.js"), r"undoable\(`Deleted")       # 30 Dec 2026: from the list's own page
 
     def test_pending_delete_is_sent_when_the_page_closes(self):
         self.assertIn("pagehide", read("app.js"))

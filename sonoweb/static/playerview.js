@@ -220,6 +220,7 @@
   addEventListener("popstate", () => closeFull(false));
   function showQueue(on, focus = true) {
     queue.hidden = !on; queue.classList.toggle("infull", !full.hidden); full.classList.toggle("withq", on);
+    document.documentElement.toggleAttribute("data-queue", on && full.hidden);          // a wide page makes room for it (player.css)
     each('[data-pl="queue"]', (b) => { if (!b.classList.contains("plnx")) b.setAttribute("aria-expanded", String(on)); });
     if (on) drawLists();
     if (on && focus) queue.querySelector('[data-pl="closeq"]').focus({ preventScroll: true });

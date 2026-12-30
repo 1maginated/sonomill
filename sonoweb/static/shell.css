@@ -1,0 +1,135 @@
+/* shell.css - where things stand on the listener page (30 Dec 2026, roadmap 79): a side list on computers, a tab bar on phones, and the
+   pages under Library and You. Colours, type, glass and radii are the page's own (tokens.css, glass.css, style.css).
+   body.sided = somebody is signed in (shell.js). Without it, at the sign-in form, the header is only the name on top. */
+
+/* ---------------------------------------------------------------------------------------------------- the side list */
+.foldbtn, .sidelists, .sideme, .tab kbd { display: none; }
+.bdg { flex: none; min-width: 22px; padding: 0 7px; border-radius: var(--r-pill); background: var(--ink); color: var(--on-ink); font-size: var(--fs-caption); line-height: 22px;
+       font-weight: var(--fw-heading); text-align: center; font-variant-numeric: tabular-nums; transition: background .25s, color .25s; }
+.tab.on .bdg { background: var(--on-ink); color: var(--ink); }
+@media (min-width: 768px) {
+  body.sided { --side: 272px; padding-left: calc(var(--side) + 16px); }
+  :root[data-side="fold"] body.sided { --side: 76px; }
+  :root:has(body.sided) { scroll-padding-top: 24px; }
+  .sided .top { position: fixed; inset: 16px auto 16px 16px; width: var(--side); max-width: none; margin: 0; padding: var(--s3); border-radius: var(--r-side);
+                display: flex; flex-direction: column; align-items: stretch; gap: var(--s2); }
+  .sided main { max-width: 1440px; padding: 16px 20px 40px 16px; }
+  .sided .brand { height: 44px; padding-left: var(--s3); }
+  .sided .foldbtn { position: absolute; top: var(--s3); right: var(--s3); display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: var(--r-row); background: transparent; color: var(--text-2); }
+  .sided .foldbtn .ic { width: 20px; height: 20px; }
+  .sided .foldbtn:hover:not(:disabled), .sideh button:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); transform: none; }
+  .sided .nav { flex: none; flex-direction: column; gap: 2px; margin: 0; }
+  .sided .nav .pill { inset: 0 0 auto; width: auto; height: var(--h, 44px); transform: translateY(var(--y, 0)); border-radius: var(--r-row); transition: transform .45s var(--spring), opacity .2s; }
+  :root[data-calm] .sided .nav .pill { transition: none; }
+  .sided .tab { width: 100%; justify-content: flex-start; gap: var(--s3); padding: 0 var(--s3); border-radius: var(--r-row); color: var(--text); }
+  .sided .tab.on { color: var(--on-ink); }
+  .sided .tab .ic { display: block; width: 20px; height: 20px; }
+  .sided .tab > span:not(.bdg) { flex: 1; text-align: left; }
+  .sided .tab kbd { display: block; font: var(--fw-strong) var(--fs-caption)/var(--lh-caption) var(--font); border: 1px solid var(--line-strong); border-radius: 6px; padding: 1px 6px; color: var(--text-2); }
+  .sided .tab.on kbd { border-color: currentColor; color: inherit; opacity: .7; }
+
+  .sided .sidelists:not([hidden]) { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--line-strong); padding-top: var(--s2); }
+  .sideh { display: flex; align-items: center; justify-content: space-between; padding-left: var(--s3); }
+  .sideh h2 { font-size: var(--fs-body); line-height: var(--lh-body); }
+  .sideh button { width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: var(--r-row); background: transparent; }
+  .sideh button .ic { width: 20px; height: 20px; }
+  #sideUl { flex: 1 1 0; min-height: 0; list-style: none; margin: 0; padding: 0 0 var(--s5); overflow: auto; overscroll-behavior: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+  #sideUl::-webkit-scrollbar { display: none; }
+  .sidelist { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: var(--s3); width: 100%; min-height: 52px; padding: 6px var(--s3); border: 0; border-radius: var(--r-row); background: transparent; text-align: left; }
+  .sidelist:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 7%, transparent); transform: none; }
+  .sidelist[aria-current] { background: color-mix(in srgb, var(--text) 13%, transparent); }
+  .sidelist:focus-visible, .sided .tab:focus-visible { outline-offset: -2px; }
+  .sidelist .cover { width: 40px; height: 40px; border-radius: 9px; }
+  .sidelist .what { display: grid; min-width: 0; }
+  .sidelist .what > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sidelist .what b { font-size: var(--fs-body); line-height: var(--lh-body); }
+  .sidelist .what > span { color: var(--text-2); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-regular); }
+  .sidenone { padding: var(--s2) var(--s3); }
+  .sided .sideme { flex: none; margin-top: auto; display: flex; align-items: center; gap: var(--s3); min-height: 52px; padding: var(--s2) 0 0 var(--s3); border-top: 1px solid var(--line-strong); }
+  .sideme .avatar { width: 32px; height: 32px; font-size: 15px; flex: none; }
+  .sideme b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); }
+  .sideme .adminlink { padding: 0 var(--s3); border-radius: var(--r-row); color: var(--text-2); font-size: var(--fs-small); }
+  .sideme .adminlink:hover { color: var(--text); }
+  .sideme .adminlink .ic { display: none; }
+
+  /* folded to pictures */
+  :root[data-side="fold"] .sided :is(.brand, .sideh h2, .sidelist .what, .sidelist .dot, .sideme b, .sideme .avatar, .tab kbd) { display: none; }
+  :root[data-side="fold"] .sided .foldbtn { position: static; width: 100%; }
+  :root[data-side="fold"] .sided .tab { justify-content: center; padding: 0; }
+  :root[data-side="fold"] .sided .tab > span:not(.bdg), :root[data-side="fold"] .sided .adminlink span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :root[data-side="fold"] .sided .bdg { position: absolute; top: 3px; left: calc(50% + 5px); min-width: 18px; padding: 0 5px; line-height: 18px; }
+  :root[data-side="fold"] .sided .sideh { justify-content: center; padding: 0; }
+  :root[data-side="fold"] .sidelist { grid-template-columns: 40px; justify-content: center; padding: 6px 0; }
+  :root[data-side="fold"] .sided .sideme { justify-content: center; padding: var(--s2) 0 0; }
+  :root[data-side="fold"] .sided .sideme:not(:has(.adminlink:not([hidden]))) { display: none; }
+  :root[data-side="fold"] .sided .adminlink .ic { display: block; width: 20px; height: 20px; }
+}
+/* a low window: the places stay, and the lists scroll in what is left */
+@media (min-width: 768px) and (max-height: 560px) { .sided .sideme { display: none; } }
+
+/* ---------------------------------------------------------------------------------------------------- phones: no bar on top, the page has it all */
+@media (max-width: 767px) {
+  .sided .top { position: static; width: auto; height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  .sided .brand { display: none; }
+  .sided .nav { z-index: 10; }
+  .sided main { padding-top: calc(max(12px, env(safe-area-inset-top)) + 8px); }
+  .tab .bdg { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 18px; padding: 0 5px; line-height: 18px; }
+  .phonetitle { margin: 0 4px var(--s3); }
+}
+@media (min-width: 768px) { a.as-btn.phoneonly { display: none; } .phonetitle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+/* ---------------------------------------------------------------------------------------------------- Library */
+.libpage { padding: var(--s6); border-radius: 32px; }
+.libh { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); margin-bottom: var(--s5); }
+#libraryBody { gap: var(--s6); }
+.todo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
+.tdo { display: grid; grid-template-columns: 44px minmax(0, 1fr) 20px; gap: var(--s3); min-height: 72px; padding: var(--s3) var(--s4) var(--s3) var(--s3); border: 0; border-radius: var(--r-tile);
+       background: color-mix(in srgb, var(--text) 7%, transparent); text-align: left; }
+.tdo:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 11%, transparent); transform: none; }
+.tdo .glyph { border-radius: 10px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.tdo .glyph .ic { width: 20px; height: 20px; } .tdo > .ic { color: var(--text-2); }
+.tdo .what { display: grid; min-width: 0; }
+.tdo .what b { font-size: var(--fs-body); line-height: var(--lh-body); }
+.tdo .what span { color: var(--text-2); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-regular); }
+.tdo .what .look { color: var(--text); font-weight: var(--fw-strong); }
+.subtop { display: grid; justify-items: start; gap: 2px; }
+.subtop .backbtn { margin: 0; color: var(--on-wall); text-shadow: 0 1px 2px var(--wall-halo); }
+:root[data-wall-read] .subtop .backbtn { background: rgb(var(--word-bg) / var(--word-now)); padding-inline: 10px 14px; margin-left: -12px; }
+#tryoutBody, #homeBody { display: grid; gap: var(--gap); }
+.pair.alone { grid-template-columns: minmax(0, 1fr); }
+/* one line on Home for what plays in another app, with a player on this page */
+.nowcard.nowline { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4) var(--s3) var(--s3); border-radius: var(--r-card); }
+.nowline .nowsmall { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex: none; }
+.nowline .what { flex: 1; min-width: 0; display: grid; } .nowline .what > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nowline .what span { font-size: var(--fs-body); line-height: var(--lh-body); }
+
+/* ---------------------------------------------------------------------------------------------------- You, in groups */
+#youBody { grid-template-columns: minmax(0, 1fr); }
+.youjump { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.youjump .chip { background: var(--g-fill-2); }
+.yougroup:focus { outline: 0; }
+.yougroup { display: grid; gap: var(--s3); }
+.yougroup:not(:first-of-type) { margin-top: var(--s4); }
+.grouph { font-size: var(--fs-dialog); line-height: var(--lh-dialog); font-weight: var(--fw-heading); margin: 0 4px; justify-self: start; }
+:root[data-wall-read] .grouph { background: rgb(var(--word-bg) / var(--word-now)); border-radius: var(--r-pill); padding: 3px 12px; margin-left: -8px; }
+.yg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); align-items: start; grid-auto-flow: dense; }
+.yg > :is(.wide, .detail, .sect, .weekcard, :only-child, #lookCard) { grid-column: 1 / -1; }
+
+@media (max-width: 1199px) { .todo { gap: var(--s2); } .tdo { grid-template-columns: 40px minmax(0, 1fr); } .tdo > .ic { display: none; } .tdo .glyph { width: 40px; height: 40px; } }
+@media (max-width: 1023px) { .yg { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 899px) { .todo { grid-template-columns: minmax(0, 1fr); } .tdo { grid-template-columns: 44px minmax(0, 1fr) 20px; min-height: 60px; } .tdo > .ic { display: block; } }
+@media (max-width: 767px) {
+  /* on a phone the title stands on the wallpaper, then the three to look after, then the lists, each on its own sheet of glass */
+  .libpage { padding: 0; border: 0; border-radius: 0; box-shadow: none; animation: none !important; }     /* an animated parent would take the blur from the glass inside it */
+  .libpage.glass.thick { background: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .libh { margin: 0 4px var(--s3); } .libh h1 { color: var(--on-wall); text-shadow: 0 1px 2px var(--wall-halo), 0 0 10px color-mix(in srgb, var(--wall-halo) 75%, transparent); }
+  :root[data-wall-read] .libh h1 { background: rgb(var(--word-bg) / var(--word-now)); border-radius: var(--r-pill); padding: 3px 12px; margin-left: -8px; }
+  .todo, .lists { background: var(--g-fill-2); border: 1px solid var(--g-edge); border-radius: var(--r-card); -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
+  #libraryBody { gap: var(--s4); }
+  .todo { gap: 0; padding: 4px var(--s4); } .lists { padding: var(--s3) var(--s4); }
+  .tdo { min-height: 64px; padding: var(--s2) 0; border-radius: 0; background: none; } .tdo + .tdo { border-top: 1px solid var(--line-strong); }
+  .tdo:hover:not(:disabled) { background: none; }
+  .youjump { flex-wrap: nowrap; overflow-x: auto; margin: 0 -12px; padding: 0 12px; scrollbar-width: none; } .youjump .chip { flex: none; }
+  .nowline { flex-wrap: wrap; } .nowline > button { flex: 1; }
+}
+.yg .sect { margin: 0; } .yg .sect .muted { display: inline; }

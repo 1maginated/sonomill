@@ -31,6 +31,7 @@
     follow();
   }
   function follow() {
+    if (window.loadHome && window.loadHome.redraw) window.loadHome.redraw();      // Home and You hold other cards with a player on the page
     const on = document.getElementById("plOn"), orbit = document.getElementById("plOrbit");
     if (on) { on.checked = mine.on; orbit.checked = mine.orbit; orbit.closest("label").hidden = !mine.on; }
     if (!window.SonoPlayer) return;
