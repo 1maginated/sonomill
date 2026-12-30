@@ -40,6 +40,7 @@ export function rulesHtml(d, draft) {
     <div class="cs-block"><h4>Signing in</h4>
       <div class="cx-grid">
         ${textRow(d, draft, 'listener_web.session_hours', { num: true })}
+        ${textRow(d, draft, 'listener_web.keep_days', { num: true })}
         ${textRow(d, draft, 'listener_web.two_step_days', { num: true })}
         ${textRow(d, draft, 'listener_web.login_fails_per_10min', { num: true })}
         ${textRow(d, draft, 'listener_web.blocked_logins')}

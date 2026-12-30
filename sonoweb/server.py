@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from sonoweb import catalog, listenweb, ndclient, onboarding, places, reqqueue, settings as S, songsearch, twostep   # noqa: E402
+from sonoweb import catalog, listenweb, ndclient, onboarding, places, reqqueue, settings as S, songsearch, staying, twostep   # noqa: E402
 from sonomill.core import safepath   # noqa: E402  (11 Dec 2026, code scanning: static files go through safepath.inside)
 from sonomill.core.durable import replace_retry  # noqa: E402
 
@@ -86,6 +86,21 @@ def uid_for(nd_id):
         return uid if users.get(uid).get("enabled", True) else None
     except Exception:
         return None
+
+
+def listener_now(user):
+    """Keep a session's listener right while it lasts. 15 Dec 2026 (roadmap 44b): an admin who links their login to Owner from Get
+    started is a listener from their next request. 30 Dec 2026: and somebody the admin took off the list or paused no longer is,
+    now that a kept sign-in can last half a year. A users.json that can't be read changes nothing."""
+    if not user.get("id"):
+        return
+    uid = uid_for(user["id"])
+    if uid:
+        user["uid"] = uid
+    elif user.get("uid"):
+        from sonomill.core import users
+        if users.load_error() is None:
+            user["uid"] = None
 
 
 def not_listener_note(nd_id):
@@ -168,7 +183,8 @@ def _save_sessions_locked():
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         data = json.dumps({"v": 2, "sessions": {
-            k: {"user": {f: x for f, x in v["user"].items() if f not in SECRET_FIELDS}, "t": v["t"], "sealed": v["sealed"]}
+            k: {"user": {f: x for f, x in v["user"].items() if f not in SECRET_FIELDS}, "t": v["t"], "sealed": v["sealed"],
+                "kept": v["kept"], "seen": v["seen"], "device": v["device"], "pid": v["pid"]}
             for k, v in SESSIONS.items() if v.get("sealed")}})
         fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -192,12 +208,15 @@ def load_sessions():
         raw = (doc.get("sessions") or {}) if doc.get("v") == 2 else {}
     except (OSError, ValueError, AttributeError):
         raw = {}
-    now, expiry = time.time(), S.web()["session_hours"] * 3600
-    keep = {}
+    now, keep = time.time(), {}
     for k, v in raw.items() if isinstance(raw, dict) else ():
         try:
             user, t, sealed = dict(v["user"]), float(v["t"]), str(v["sealed"])
-            if not re.fullmatch(r"[0-9a-f]{64}", k) or now - t > expiry or not user.get("id") or not user.get("username"):
+            # 30 Dec 2026: a file from before then has no "kept": those sign-ins end as they always did. checked 0 = tried with
+            # Navidrome on the first request, like admin_checked below
+            stay = dict(staying.fields(v.get("kept") is True, str(v.get("device") or ""), min(now, float(v.get("seen") or t)),
+                                       v["pid"] if re.fullmatch(r"[0-9a-f]{12}", str(v.get("pid"))) else secrets.token_hex(6)), checked=0)
+            if not re.fullmatch(r"[0-9a-f]{64}", k) or staying.over(dict(stay, t=t), now) or not user.get("id") or not user.get("username"):
                 continue
         except (KeyError, TypeError, ValueError):
             continue
@@ -207,7 +226,7 @@ def load_sessions():
         # "locked": the Subsonic pair is still sealed; get_session() opens it with the cookie on the first request
         # admin_checked 0: an admin session read back from disk is re-checked with Navidrome on its first admin request, so
         # an entry written into the file by someone else (LOGIN-06) cannot open the Admin tab with a made-up login
-        keep[k] = {"user": user, "t": t, "offers": {}, "previews": {}, "sealed": sealed, "locked": True, "admin_checked": 0}
+        keep[k] = {"user": user, "t": t, "offers": {}, "previews": {}, "sealed": sealed, "locked": True, "admin_checked": 0, **stay}
     keep = dict(sorted(keep.items(), key=lambda kv: kv[1]["t"])[-MAX_SESSIONS:])
     with _SLOCK:
         SESSIONS.clear()
@@ -222,17 +241,18 @@ def drop_session(sid):
             _save_sessions_locked()
 
 
-def new_session(nd_user):
+def new_session(nd_user, kept=False, device=""):
     sid = secrets.token_urlsafe(32)
     user = dict(nd_user, uid=uid_for(nd_user["id"]))
     now = time.time()
     with _SLOCK:
         _sweep_state_locked(now)
         while len(SESSIONS) >= MAX_SESSIONS:
-            oldest = min(SESSIONS, key=lambda key: SESSIONS[key]["t"])
+            oldest = min(SESSIONS, key=lambda key: SESSIONS[key]["seen"])
             SESSIONS.pop(oldest, None)
         SESSIONS[_key(sid)] = {"user": user, "t": now, "offers": {}, "previews": {},
-                               "sealed": seal(sid, {f: nd_user.get(f) for f in SECRET_FIELDS})}
+                               "sealed": seal(sid, {f: nd_user.get(f) for f in SECRET_FIELDS}),
+                               **staying.fields(kept, device, now, secrets.token_hex(6))}
         _save_sessions_locked()
     return sid
 
@@ -243,9 +263,8 @@ def _sweep_state_locked(now):
     if now - _LAST_STATE_SWEEP < 60:
         return
     _LAST_STATE_SWEEP = now
-    expiry = S.web()["session_hours"] * 3600
     for sid, session in list(SESSIONS.items()):
-        if now - session["t"] > expiry:
+        if staying.over(session, now):
             SESSIONS.pop(sid, None)
             continue
         previews = session["previews"]
@@ -256,7 +275,6 @@ def _sweep_state_locked(now):
 
 
 def get_session(sid):
-    hours = S.web()["session_hours"]
     now = time.time()
     with _SLOCK:
         _sweep_state_locked(now)
@@ -265,7 +283,7 @@ def get_session(sid):
         s = SESSIONS.get(_key(sid))
         if not s:
             return None
-        if now - s["t"] > hours * 3600:
+        if staying.over(s, now):
             SESSIONS.pop(_key(sid), None)
             _save_sessions_locked()
             return None
@@ -279,7 +297,20 @@ def get_session(sid):
             s.pop("locked", None)
         if s.get("revoked"):
             return None
+        if now - s["seen"] > staying.SEEN_EVERY:
+            s["seen"] = now
+            _save_sessions_locked()
         return s
+
+
+def signed_in_as(sid):
+    """The session of a browser's cookie, or None. 30 Dec 2026: a kept sign-in whose login no longer works ends here."""
+    s = get_session(sid)
+    if s and not staying.welcome(s, time.time(), is_blocked_login):
+        log("kept sign-in of %s ended: that login no longer works" % s["user"].get("username"))
+        drop_session(sid)
+        return None
+    return s
 
 
 def offer(sess, item):
@@ -338,7 +369,7 @@ def _thash(t):
     return hashlib.sha256(("sonomill-2step-ticket:" + (t or "")).encode("utf-8")).hexdigest()
 
 
-def ticket_new(user, ip, now=None, pwkey=None):
+def ticket_new(user, ip, now=None, pwkey=None, kept=False):
     """pwkey: places.password_key() of the password just typed, for remembering the place once the code is right too."""
     now = time.time() if now is None else now
     t = secrets.token_urlsafe(32)
@@ -346,7 +377,7 @@ def ticket_new(user, ip, now=None, pwkey=None):
         for k, v in list(TICKETS.items()):
             if now - v["t"] > TICKET_SECONDS:
                 TICKETS.pop(k, None)
-        TICKETS[_thash(t)] = {"user": user, "t": now, "ip": ip, "tries": 0, "pwkey": pwkey}
+        TICKETS[_thash(t)] = {"user": user, "t": now, "ip": ip, "tries": 0, "pwkey": pwkey, "kept": kept}
     return t
 
 
@@ -658,9 +689,9 @@ def admins_see_titles() -> bool:
     return not (isinstance(raw, dict) and raw.get("hide_listener_titles") is True)
 
 class ApiError(Exception):
-    def __init__(self, code, msg):
+    def __init__(self, code, msg, **more):
         super().__init__(msg)
-        self.code, self.msg = code, msg
+        self.code, self.msg, self.more = code, msg, more        # more: extra fields for the page
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -802,7 +833,9 @@ class Handler(BaseHTTPRequestHandler):
         page = method == "GET" and sub in ("/", "/index.html")
         if not self._admin_reach_ok():                 # 7 Dec 2026 (SEC-10): admin_web.access
             raise ApiError(403, "The admin dashboard can't be opened from this address. Use the server's Tailscale address.")
-        s = get_session(self._sid())
+        s = signed_in_as(self._sid())
+        if s and reqqueue.role(s["user"]) == "admin" and staying.stale(s, time.time()):
+            s = None                                   # 30 Dec 2026: the password again, as when an ordinary sign-in is over
         if not s:
             if page:                                   # ?admin: the page comes back here after the sign-in (app.js signedIn)
                 self.send_response(303); self.send_header("Location", header_value(self.prefix_used + "/?admin"))
@@ -896,17 +929,34 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             raise ApiError(400, "Bad request.")
 
+    def _typed_lately(self, s):
+        if staying.stale(s, time.time()):
+            raise ApiError(403, staying.AGAIN)
+
+    def _devices(self, body=None):
+        """30 Dec 2026: You > Where you're signed in. body: end one or all others (sonoweb/staying.py)."""
+        s = self._session()
+        with _SLOCK:
+            if body is not None:
+                gone = staying.leaving(SESSIONS.values(), s, body, ApiError)
+                for k in [k for k, v in SESSIONS.items() if any(v is x for x in gone)]:
+                    SESSIONS.pop(k, None)
+                if gone:
+                    _save_sessions_locked()
+            out = {"devices": staying.devices(SESSIONS.values(), s, time.time())}
+        if body is not None:
+            log("%s signed out on %d other device(s) from %s" % (s["user"]["username"], len(gone), self._ip()))
+            out["message"] = "Signed out on %d device%s." % (len(gone), "" if len(gone) == 1 else "s") if gone else "That device was signed out already."
+        return out
+
     def _session(self, admin=False, listener=False):
-        s = get_session(self._sid())
+        s = signed_in_as(self._sid())
         if not s:
-            raise ApiError(401, "Please sign in.")
+            raise ApiError(401, "Please sign in.", keep_days=S.web()["keep_days"])
         u = s["user"]
-        if not u.get("uid") and u.get("id"):
-            # 15 Dec 2026 (roadmap 44b): an admin who links their login to Owner from the Admin tab's Get started is a listener
-            # from their next request, without signing out and back in. uid_for() reads users.json (cached by its mtime).
-            uid = uid_for(u["id"])
-            if uid:
-                u["uid"] = uid
+        listener_now(u)                                # uid_for() reads users.json (cached by its mtime)
+        if admin and reqqueue.role(u) == "admin":
+            self._typed_lately(s)
         if admin and (reqqueue.role(u) != "admin" or not still_admin(s)):
             raise ApiError(403, "Only admins can do that.")
         if admin and needs_two_step(u):
@@ -944,7 +994,7 @@ class Handler(BaseHTTPRequestHandler):
         except ApiError as e:
             if path and path.startswith("/admin"):          # 30 Nov 2026: why the Admin tab stays on "Loading the dashboard"
                 log("admin %s %d %s (%s)" % (self.command, e.code, path[:100], e.msg))
-            return self._send(e.code, {"error": e.msg})
+            return self._send(e.code, dict(e.more, error=e.msg))
         except _Streamed:
             return
         except _Ping:
@@ -987,6 +1037,8 @@ class Handler(BaseHTTPRequestHandler):
             body = self._body()
             if path == "/api/login":
                 return self._login(body)
+            if path == "/api/me/devices":
+                return self._send(200, self._devices(body))
             if path == "/api/me/password":
                 return self._password(body)
             if path == "/api/login/code":                             # 21 Dec 2026 (roadmap 56): the second step
@@ -1004,7 +1056,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, res, extra=extra)
             if path == "/api/me/reset/answer":
                 from sonoweb import resetweb
-                return self._send(200, resetweb.answer(self, sys.modules[__name__], self._session(), body, ApiError))
+                s = self._session()
+                if body.get("mine") is True:
+                    self._typed_lately(s)
+                return self._send(200, resetweb.answer(self, sys.modules[__name__], s, body, ApiError))
             if path == "/api/logout":
                 drop_session(self._sid())
                 return self._send(200, {"ok": True}, extra={"Set-Cookie": "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict%s" % (
@@ -1013,7 +1068,7 @@ class Handler(BaseHTTPRequestHandler):
         except ApiError as e:
             if path and path.startswith("/admin"):          # 30 Nov 2026: why the Admin tab stays on "Loading the dashboard"
                 log("admin %s %d %s (%s)" % (self.command, e.code, path[:100], e.msg))
-            return self._send(e.code, {"error": e.msg})
+            return self._send(e.code, dict(e.more, error=e.msg))
         except Exception as e:
             log("POST %s: %s\n%s" % (path, e, traceback.format_exc()))
             return self._send(500, {"error": "Something went wrong on the server."})
@@ -1090,10 +1145,15 @@ class Handler(BaseHTTPRequestHandler):
                 log("two-step: could not look up familiar places (%s)" % type(e).__name__)
             if known:
                 log("sign-in %s from %s: no code asked, a familiar %s" % (u["username"], ip, known))
-                return self._signed_in(u, ip, self._known_cookie(u["id"], self._known_secret(u["id"]), days) if known == "browser" else None)
+                return self._signed_in(u, ip, self._known_cookie(u["id"], self._known_secret(u["id"]), days) if known == "browser" else None,
+                                       kept=self._keep(body))
             log("sign-in %s from %s: password ok, waiting for the second step" % (u["username"], ip))
-            return self._send(200, {"step": "code", "two_step": True, "ticket": ticket_new(u, ip, pwkey=pwkey), "remember_days": days})
-        return self._signed_in(u, ip)
+            return self._send(200, {"step": "code", "two_step": True, "ticket": ticket_new(u, ip, pwkey=pwkey, kept=self._keep(body)), "remember_days": days})
+        return self._signed_in(u, ip, kept=self._keep(body))
+
+    @staticmethod
+    def _keep(body):
+        return body.get("keep") is True and S.web()["keep_days"] > 0
 
     def _network(self):
         """This visitor's network for sonoweb/places.py, or None when the address may not be their own."""
@@ -1140,16 +1200,18 @@ class Handler(BaseHTTPRequestHandler):
                 cookie = self._known_cookie(uid, secret, days) if secret else None
             except Exception as x:                     # the sign-in is right either way; the next one asks again
                 log("two-step: could not remember this place (%s)" % type(x).__name__)
-        return self._signed_in(e["user"], ip, cookie)
+        return self._signed_in(e["user"], ip, cookie, kept=e["kept"])
 
-    def _signed_in(self, u, ip, known_cookie=None):
+    def _cookie(self, sid, kept):
+        return "%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Strict%s" % (COOKIE, sid, staying.cookie_age(kept), "; Secure" if self._secure() else "")
+
+    def _signed_in(self, u, ip, known_cookie=None, kept=False):
         old = self._sid()
         if old:                                        # a new sign-in replaces the session this browser had
             drop_session(old)
-        sid = new_session(u)
-        log("sign-in %s from %s" % (u["username"], ip))
-        cookie = "%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Strict%s" % (
-            COOKIE, sid, S.web()["session_hours"] * 3600, "; Secure" if self._secure() else "")
+        sid = new_session(u, kept, staying.browser(self.headers.get("User-Agent")))
+        log("sign-in %s from %s%s" % (u["username"], ip, ", kept on this device" if kept else ""))
+        cookie = self._cookie(sid, kept)
         sess = get_session(sid)
         me = self._me(sess)
         # 24 Dec 2026 (roadmap 86): on a new install an admin starts in Admin > Get started, not on their own empty pages
@@ -1211,10 +1273,9 @@ class Handler(BaseHTTPRequestHandler):
         n = drop_user_sessions(u["id"])
         forget_places(u["id"])
         fail_clear(acct)
-        sid = new_session(nu)
+        sid = new_session(nu, s["kept"], s["device"])
         log("password changed for %s from %s; %d other session(s) signed out" % (u["username"], ip, max(0, n - 1)))
-        cookie = "%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Strict%s" % (
-            COOKIE, sid, S.web()["session_hours"] * 3600, "; Secure" if self._secure() else "")
+        cookie = self._cookie(sid, s["kept"])
         others = max(0, n - 1)
         msg = "Password changed. Sign in to your music apps with the new one." + (
             " You were signed out on %d other device%s." % (others, "" if others == 1 else "s") if others else "")
@@ -1231,6 +1292,7 @@ class Handler(BaseHTTPRequestHandler):
         u = s["user"]
         uid, ip, acct = str(u["id"]), self._ip(), "2s:" + str(u["id"])
         if action == "start":
+            self._typed_lately(s)                      # or whoever holds an old kept sign-in could lock its owner out
             if twostep.is_on(uid):
                 raise ApiError(400, "Two-step sign-in is already on.")
             key = twostep.new_secret()
@@ -1326,6 +1388,8 @@ class Handler(BaseHTTPRequestHandler):
         done = st["done"] or (not st.get("started") and onboarding.has_history(u))
         req = S.requests()
         return {"user": public_user(u), "admin_dashboard": bool(S.admin()["enabled"] and reqqueue.role(u) == "admin"),
+                "admin_again": reqqueue.role(u) == "admin" and staying.stale(s, time.time()),   # 30 Dec 2026: Admin asks for the password
+                "keep_days": S.web()["keep_days"],
                 "admin_two_step": needs_two_step(u),         # 22 Dec 2026 (roadmap 56): the You page's card says so
                  "onboarding": {"enabled": S.onboarding()["enabled"], "done": done},
                 "admins_see_titles": admins_see_titles(),     # 20 Dec 2026 (roadmap 67): the You page says so
@@ -1389,6 +1453,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/me/listens":                                 # 23 Dec 2026 (roadmap 81): count YouTube plays
             s = self._session(listener=True)
             return listenweb.view(self, s, S.web(), reqqueue.role(s["user"]) == "admin")
+        if path == "/api/me/devices":                                 # 30 Dec 2026 (roadmap 79d): where you're signed in
+            return self._devices()
         if path == "/api/me/apps":                                    # 25 Dec 2026 (roadmap 78j): your music apps
             from sonoweb import appsweb
             return appsweb.get(self, sys.modules[__name__], ApiError)

@@ -37,11 +37,15 @@
 <main id="app">
   <section id="login" class="card glass thick narrow" hidden>
     <h1>Sign in</h1>
-    <p class="muted">Use the same username and password as your music app.</p>
+    <p class="muted" id="loginWhy">Use the same username and password as your music app.</p>
     <div id="resetNote" class="callout" role="status" hidden></div>
     <form id="loginForm">
       <label>Username <input name="username" autocomplete="username" required></label>
       <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <div id="keepBox" hidden>
+        <label class="tskeep"><input type="checkbox" name="keep" aria-describedby="keepT"> <span>Keep me signed in on this device</span></label>
+        <p class="small muted" id="keepT"></p>
+      </div>
       <button class="primary" type="submit">Sign in</button>
       <p class="err" id="loginErr" role="alert"></p>
     </form>
@@ -57,7 +61,7 @@
       <p class="small muted">Lost your phone? Type one of your recovery codes instead.</p>
       <div class="row end"><button class="linkbtn" type="button" id="codeBack">Back to the password</button></div>
     </form>
-    <div class="row end"><button class="linkbtn" type="button" id="forgotBtn">Forgot password?</button></div>
+    <div class="row end"><button class="linkbtn" type="button" id="forgotBtn">Forgot password?</button><button class="linkbtn" type="button" id="againBack" hidden>Back to my pages</button></div>
     <div id="resetBox" hidden></div>
   </section>
 
@@ -144,6 +148,7 @@
 <script src="static/app.js"></script>
 <script src="static/box.js"></script>
 <script src="static/account.js"></script>
+<script src="static/devices.js"></script>
 <script src="static/apps.js"></script>
 <script src="static/qrcode.js"></script>
 <script src="static/twostep.js"></script>
