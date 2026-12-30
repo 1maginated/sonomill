@@ -56,28 +56,31 @@ function skel(lines = 3, tag = "div") {
 function fmtTime(s) { s = Math.round(+s || 0); return s ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : ""; }
 
 // 8 Dec 2026 (Front room): four places. Old view names still work: search and onway open Find, me opens You, box and mixes open Library.
-const VIEWS = ["login", "onb", "home", "lookback", "find", "library", "list", "coming", "tryout", "sources", "describe", "admin", "you"];
+const VIEWS = ["login", "onb", "home", "lookback", "find", "library", "list", "artist", "album", "coming", "tryout", "sources", "describe", "admin", "you"];
 const ALIAS = { search: "find", onway: "find", me: "you", box: "library", mixes: "library" };
-const UNDER = { lookback: "home", list: "library", coming: "library", tryout: "library", sources: "library", describe: "library" };      // the tab that is lit on a page without one of its own
+const UNDER = { lookback: "home", list: "library", artist: "library", album: "library", coming: "library", tryout: "library", sources: "library", describe: "library" };      // the tab that is lit on a page without one of its own
 let VIEW = "", AT = "";                                       // the page on screen, and which list when it is a list
 // places:start
 // 30 Dec 2026 (roadmap 79): every page has an address (#/library, #/list/<id>), so a phone's Back goes one page back instead of
 // leaving Sonomill, and a reload stays where it was. The address says where, never who: a list opens only for its owner.
-const PLACES = ["home", "find", "library", "list", "coming", "tryout", "sources", "describe", "lookback", "admin", "you"];
+const PLACES = ["home", "find", "library", "list", "artist", "album", "coming", "tryout", "sources", "describe", "lookback", "admin", "you"];
+const OF_ONE = ["list", "artist", "album"], LIB_PARTS = ["songs", "artists", "albums"];      // pages of one thing; #/library is Lists, #/library/songs another part
 function placeOf(hash) {
   const m = /^#\/([a-z]+)(?:\/([A-Za-z0-9_-]{1,80}))?$/.exec(hash || ""), v = m && (ALIAS[m[1]] || m[1]);
-  return v && PLACES.includes(v) && (v !== "list" || m[2]) ? { view: v, id: v === "list" ? m[2] : "" } : null;
+  if (!v || !PLACES.includes(v) || (OF_ONE.includes(v) && !m[2])) return null;
+  return { view: v, id: OF_ONE.includes(v) || (v === "library" && LIB_PARTS.includes(m[2])) ? m[2] : "" };
 }
 let STEPS = (history.state && history.state.step) || 0;       // pages opened here before this one: is there one to go back to? It outlasts a reload
-function putPlace(view, id) {
+function putPlace(view, id, turn) {
   if (!PLACES.includes(view)) return;
   const to = "#/" + view + (id ? "/" + id : ""), now = placeOf(location.hash);
   if (location.hash === to) return;
-  if (now) STEPS++;
-  history[now ? "pushState" : "replaceState"]({ step: STEPS }, "", location.pathname + location.search + to);
+  if (now && !turn) STEPS++;
+  history[now && !turn ? "pushState" : "replaceState"]({ step: STEPS }, "", location.pathname + location.search + to);
 }
 // The button at the top of a page under another: the same as Back when that is where it came from, so Back never goes round in circles
-function goBack(view) { if (STEPS > 0) { goBack.to = view; history.back(); } else show(view); }
+// Without a view it is just one page back, or Library
+function goBack(view) { if (STEPS > 0) { goBack.to = view || ""; history.back(); } else show(view || "library"); }
 // Where an address may lead for the one signed in; false = open the usual first page
 function openPlace(p) {
   if (!p) return false;
@@ -105,24 +108,27 @@ function show(view, opts = {}) {
   view = ALIAS[view] || view;
   if (window.SonoPreview && view !== "onb") return window.SonoPreview.end();
   const id = opts.id || "", first = VIEW !== view || AT !== id, from = AT, left = VIEW;
+  const turn = first && view === "library" && left === view, spot = (v, i) => v + i;       // another part of Library: the same page, so nothing moves but the rows
   const go = () => {
     for (const v of VIEWS) $("#" + v).hidden = v !== view;
     $("#app").dataset.view = view;
     $("#nav").hidden = !ME || view === "login" || view === "onb";
-    if (window.SonoShell) window.SonoShell.at(!$("#nav").hidden, id);
+    if (window.SonoShell) window.SonoShell.at(!$("#nav").hidden, view === "list" ? id : "");
     $$(".tab").forEach((b) => { const on = b.dataset.view === (UNDER[view] || view); b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     movePill();
-    if (!first) return;
+    if (view === "library" && first && window.SonoShelf) window.SonoShelf.part(id, !!opts.back);
+    if (!first || turn) return;
+    if ((view === "artist" || view === "album") && window.SonoShelf) window.SonoShelf.load(view, id, opts.name);
     if (view === "list" && window.SonoMixes) window.SonoMixes.load(id, opts.name);       // in here, so its title can take the focus
     replay($("#" + view));
-    window.scrollTo({ top: opts.back ? SCROLLED[view] || 0 : 0, behavior: "instant" });
-    if (opts.back && view === "library") { const row = $(from ? `#library [data-mix="${CSS.escape(from)}"]` : `#library [data-go="${left}"]`); if (row) row.focus({ preventScroll: true }); }
-    else if (UNDER[view] === "library" && view !== "list" && opts.focus !== false) $("h1", $("#" + view)).focus({ preventScroll: true });
+    window.scrollTo({ top: opts.back ? SCROLLED[spot(view, id)] || 0 : 0, behavior: "instant" });
+    if (opts.back && view === "library") { const row = $(from ? `#library [data-${left === "list" ? "mix" : left}="${CSS.escape(from)}"]` : `#library [data-go="${left}"]`); if (row) row.focus({ preventScroll: true }); }
+    else if (UNDER[view] === "library" && !OF_ONE.includes(view) && opts.focus !== false) $("h1", $("#" + view)).focus({ preventScroll: true });
   };
-  if (first && VIEW) SCROLLED[VIEW] = window.scrollY;
+  if (first && VIEW) SCROLLED[spot(left, from)] = window.scrollY;
   VIEW = view; AT = id;
-  if (!opts.back) putPlace(view, id);
-  if (first && document.startViewTransition && !calm()) document.startViewTransition(go); else go();
+  if (!opts.back) putPlace(view, id, turn);
+  if (first && !turn && document.startViewTransition && !calm()) document.startViewTransition(go); else go();
   // 8 Dec 2026 (PRE-08): only listeners have Home data; an admin without a listener login got "Loading..." forever on You
   if (!["login", "onb"].includes(view) && ME && ME.user.listener && window.loadHome) window.loadHome(view);       // the side list needs it on every page
   if (view === "coming") loadOnway();

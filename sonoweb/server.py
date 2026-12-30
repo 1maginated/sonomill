@@ -1487,6 +1487,9 @@ class Handler(BaseHTTPRequestHandler):
                     ext = []
             names = {catalog._fold(a["artist"]) for a in local}
             return {"server": local, "online": [a for a in ext if catalog._fold(a["artist"]) not in names]}
+        if path.startswith("/api/library/"):                          # 30 Dec 2026 (roadmap 79): songs, artists and albums
+            from sonoweb import shelf
+            return shelf.route_get(self._session(listener=True)["user"], path, one, ApiError)
         if path.startswith("/api/play/"):                             # 29 Dec 2026 (roadmap 79d): the player
             from sonoweb import playweb, stationweb
             s = self._session(listener=True)
@@ -1710,6 +1713,8 @@ class Handler(BaseHTTPRequestHandler):
                         ndclient.Subsonic(s["user"]).call("unstar.view" if body.get("on") is False else "star.view", id=sid)
                     except ndclient.NDError:
                         raise ApiError(503, "The music server isn't answering. Try again in a minute.")
+                    from sonoweb import shelf
+                    shelf.loved(s["user"], sid, body.get("on") is not False)
                     return {"ok": True, "message": "Removed from your loved songs." if body.get("on") is False else "Loved."}
                 if path == "/api/home/discovery/choose":             # 20 Dec 2026 (item 68): Keep / Not for me on a pick
                     choice = str(body.get("choice") or "")

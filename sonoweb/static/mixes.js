@@ -4,6 +4,7 @@
 // open the list there. On Sonomill's own mixes, "More like this" / "Less like this" steer the next mixes (item 28b,
 // sonoweb/mixfeedback.py), and "Refresh now" asks for a new draw of a Daily mix today (item 28c, mixrefresh.py). On a playlist of
 // your own a song can be taken out. Everything runs with your own login.
+// The rows of songs are drawn here for Library's songs, artists and albums too (shelf.js): <ol class="songs">, whose songsOf says what list it is.
 // With the player on (playing.js), a song pressed plays, and the rest of the list after it. html[data-plays] shows what only makes sense then.
 "use strict";
 (() => {
@@ -101,46 +102,58 @@
     wireKeep(el, m);
     if (mix) wireVote(el, m);
     wireRefresh(el, m);
-    playing();
+    own(el, m); playing();
     focusTitle();
     if (window.replay) window.replay(el);
   }
   function songList(m) {
     if (!m.songs.length) return `<p class="calm">${m.kind === "other" || m.kind === "box" ? "No songs in here yet. Press Add to on a song and pick this playlist." : "This mix is empty right now. It fills again on Sonomill's next run."}</p>`;
-    return `<ol class="songs">${m.songs.map((s, i) => `<li data-menu data-at="${i}"${s.out ? " hidden" : ""} data-song="${e2(s.id)}">
-        <button type="button" class="srow playonly" data-playsong aria-label="${e2(playWords(s))}"></button>
-        <span class="snum" aria-hidden="true">${i + 1}</span><span class="sart">${L().cover(s.cover)}<span class="smark" aria-hidden="true">${icon("play")}${icon("pause")}</span></span>
-        <span class="what"><b>${e2(s.title)}</b><span>${e2(s.artist)}</span></span>
-        <span class="splayed">${e2(lastPlayed(s.played))}</span><span class="stime">${mmss(s.duration)}</span>
-        <button type="button" class="heart" aria-pressed="${!!s.loved}" aria-label="Love ${e2(s.title)}">${icon("heart")}</button>
-        <button type="button" class="dots" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${e2(s.title)}">${icon("dots")}</button></li>`).join("")}</ol>`;
+    return `<ol class="songs">${m.songs.map((s, i) => songRow(s, i)).join("")}</ol>`;
   }
+  // fact: the quiet words in the middle; n: the number in front, "" for none
+  function songRow(s, i, fact = lastPlayed(s.played), n = i + 1) {
+    return `<li data-menu data-at="${i}"${s.out ? " hidden" : ""} data-song="${e2(s.id)}">
+        <button type="button" class="srow playonly" data-playsong aria-label="${e2(playWords(s))}"></button>
+        <span class="snum" aria-hidden="true">${n}</span><span class="sart">${L().cover(s.cover)}<span class="smark" aria-hidden="true">${icon("play")}${icon("pause")}</span></span>
+        <span class="what"><b>${e2(s.title)}</b><span>${e2(s.artist)}</span></span>
+        <span class="splayed">${e2(fact)}</span><span class="stime">${mmss(s.duration)}</span>
+        <button type="button" class="heart" aria-pressed="${!!s.loved}" aria-label="Love ${e2(s.title)}">${icon("heart")}</button>
+        <button type="button" class="dots" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${e2(s.title)}">${icon("dots")}</button></li>`;
+  }
+  // The list a row or a page's button belongs to: {id, name, kind, songs}. It hangs on the <ol>, so rows that are kept or moved keep it
+  const own = (root, m) => { const ol = $l(".songs", root); if (ol) ol.songsOf = m; };
+  const listOf = (node) => { const ol = node.closest(".songs") || $l(".songs", node.closest(".listpage") || document); return ol && ol.songsOf; };
 
   // ------------------------------------------------------------------------------------------ playing it (player.js)
   const player = () => { const p = window.SonoPlayer; return p && p.get().live ? p : null; };
   const playWords = (s, on) => `${on ? "Pause" : "Play"} ${s.title}${s.artist ? " by " + s.artist : ""}`;
-  const here = (st) => !!(NOW && st && st.of && st.of.id === NOW.id && st.now);       // is it this list that plays?
+  const here = (st, m) => !!(st && st.of && st.of.id === m.id && st.now);       // is it this list that plays?
   // at: the song that was pressed, null = the whole list. A press on what plays from here pauses it
-  function play(at) {
-    const m = NOW; if (!m || !window.SonoPlaying) return;
+  function play(m, at) {
+    if (!m || !window.SonoPlaying) return;
     window.SonoPlaying.press(() => {
-      const p = player(), st = p && p.get(); if (!p || m !== NOW) return;
-      if (here(st) && (at == null || m.songs[at].id === st.now.id)) return p.toggle();
+      const p = player(), st = p && p.get(); if (!p) return;
+      if (here(st, m) && (at == null || m.songs[at].id === st.now.id)) return p.toggle();
       const songs = m.songs.filter((s) => !s.out), i = at == null ? 0 : songs.indexOf(m.songs[at]);
-      if (songs[i]) p.playList(songs, i, { id: m.id, name: L().nameOf(m) });
+      if (!songs[i]) return;
+      const mark = p.playList(songs, i, { id: m.id, name: L().nameOf(m) });
+      if (m.rest) m.rest((more) => p.listMore(mark, more));          // Songs in Library: the page holds only the rows it has shown
     });
   }
   // playerview.js, when another song plays, or it stopped or went on: the row that sounds, and the button on top
   function playing() {
-    const el = body(); if (!el || !NOW) return;
-    const p = player(), st = p && p.get(), on = here(st), now = st && st.now ? st.now.id : "";
+    document.querySelectorAll(".songs").forEach((ol) => { if (ol.songsOf) mark1(ol, ol.songsOf); });
+  }
+  function mark1(ol, m) {
+    const el = ol.closest(".listpage") || ol;
+    const p = player(), st = p && p.get(), on = here(st, m), now = st && st.now ? st.now.id : "";
     const mark = (li, yes, sound) => {
-      const s = NOW.songs[+li.dataset.at], b = $l("[data-playsong]", li);
+      const s = m.songs[+li.dataset.at], b = $l("[data-playsong]", li);
       li.toggleAttribute("data-on", yes); li.toggleAttribute("data-sound", sound);
       if (s && b) b.setAttribute("aria-label", playWords(s, sound));
     };
-    el.querySelectorAll("[data-on]").forEach((li) => { if (li.dataset.song !== now) mark(li, false, false); });
-    if (now) el.querySelectorAll(`[data-song="${CSS.escape(now)}"]`).forEach((li) => mark(li, true, on && st.playing));
+    ol.querySelectorAll("[data-on]").forEach((li) => { if (li.dataset.song !== now) mark(li, false, false); });
+    if (now) ol.querySelectorAll(`[data-song="${CSS.escape(now)}"]`).forEach((li) => mark(li, true, on && st.playing));
     const b = $l("[data-playlist]", el), k = $l("[data-keep]", el), words = on && st.playing ? "Pause" : "Play";
     if (k) k.classList.toggle("primary", !p);
     if (b && $l("span", b).textContent !== words) b.innerHTML = `${icon(words.toLowerCase())}<span>${words}</span>`;
@@ -149,9 +162,10 @@
   // ------------------------------------------------------------------------------------------ a song: heart, menu, out of the list
   async function love(s, li) {
     const on = !s.loved, b = $l(".heart", li);
-    s.loved = on; if (b) b.setAttribute("aria-pressed", String(on));                   // at once; back when the server says no
+    const show1 = (yes) => { s.loved = yes; if (b) b.setAttribute("aria-pressed", String(yes)); if (window.SonoShelf) window.SonoShelf.loved(s.id, yes); };
+    show1(on);                                              // at once; back when the server says no
     try { await call("/api/home/love", { id: s.id, on }); }
-    catch (x) { s.loved = !on; if (b) b.setAttribute("aria-pressed", String(!on)); say(x.message); }
+    catch (x) { show1(!on); say(x.message); }
   }
   function takeOut(m, s, at) {
     const paint = (out) => { s.out = out; if (NOW !== m) return; const li = $l(`#listSongs [data-at="${at}"]`); if (li) li.hidden = out; count(m); return li; };
@@ -175,13 +189,17 @@
   }
 
   function songMenu(li) {
-    const m = NOW, at = +li.dataset.at, s = m && m.songs[at]; if (!s) return null;
-    const p = player(), items = p ? [{ icon: "play", label: "Play", run: () => { const st = p.get(); if (here(st) && st.now.id === s.id && st.playing) return; play(at); } },
+    const m = listOf(li), at = +li.dataset.at, s = m && m.songs[at]; if (!s) return null;
+    const p = player(), items = p ? [{ icon: "play", label: "Play", run: () => { const st = p.get(); if (here(st, m) && st.now.id === s.id && st.playing) return; play(m, at); } },
       { icon: "after", label: "Play next", run: () => { const first = !p.get().now; p.playNext({ id: s.id, title: s.title, artist: s.artist, duration: s.duration, cover: s.cover }); if (!first) say(`${s.title} plays next.`); } }] : [];
     items.push({ icon: "add", label: "Add to a playlist", run: () => window.SonoAddTo.open(s.id, s.title + (s.artist ? " - " + s.artist : ""), $l(".dots", li)) },
       { icon: "heart", label: s.loved ? "Take the heart away" : "Love", run: () => love(s, li) });
     if (p) items.push({ icon: "orbit", label: "Start a station from this", run: () => p.playStation({ song: s.id, label: s.title }, s) });
-    if (s.artist) items.push(null, { icon: "person", label: `Find more by ${s.artist}`, run: () => findMore(s.artist) });
+    const who = (s.people || []).slice(0, 3).filter((a) => m.id !== "artist/" + a.id), album = s.album_id && m.id !== "album/" + s.album_id;
+    if (who.length || album || s.artist) items.push(null);
+    for (const a of who) items.push({ icon: "person", label: `Go to ${a.name}`, run: () => show("artist", { id: a.id, name: a.name }) });
+    if (album) items.push({ icon: "disc", label: "Go to the album", run: () => show("album", { id: s.album_id, name: s.album }) });
+    if (!(s.people || []).length && s.artist) items.push({ icon: "person", label: `Find more by ${s.artist}`, run: () => findMore(s.artist) });
     if (m.editable) items.push(null, { icon: "out", label: "Take out of this list", run: () => takeOut(m, s, at) });
     return { title: s.title, sub: s.artist, cover: s.cover ? url("/api/cover/") + encodeURIComponent(s.cover) : "", items };
   }
@@ -272,25 +290,26 @@
     if (b.hasAttribute("data-mix")) { ev.preventDefault(); show("list", { id: b.dataset.mix, name: b.dataset.name || "" }); }
     else if (b.hasAttribute("data-listback")) { if (typeof goBack === "function") goBack("library"); }
     else if (b.hasAttribute("data-listmenu")) listMenu(b);
-    else if (b.hasAttribute("data-playlist")) play(null);
-    else if (b.hasAttribute("data-playsong")) play(+b.closest("[data-at]").dataset.at);
-    else if (b.classList.contains("heart")) { const li = b.closest("[data-at]"); if (li && NOW) love(NOW.songs[+li.dataset.at], li); }
+    else if (b.hasAttribute("data-playlist")) play(listOf(b), null);
+    else if (b.hasAttribute("data-playsong")) play(listOf(b), +b.closest("[data-at]").dataset.at);
+    else if (b.classList.contains("heart")) { const li = b.closest("[data-at]"); const m = li && listOf(li); if (m) love(m.songs[+li.dataset.at], li); }
   });
-  if (body()) {
-    window.SonoMenu.rows(body(), songMenu);
+  for (const root of ["listBody", "library", "artist", "album"].map((id) => document.getElementById(id))) {
+    if (!root) continue;
+    window.SonoMenu.rows(root, songMenu);
     // Without the player a row has no button, so the keyboard isn't led past 2,000 of them, but a press still says how to play here
-    body().addEventListener("click", (ev) => {
+    root.addEventListener("click", (ev) => {
       const li = !player() && !ev.target.closest("button, a") && ev.target.closest(".songs [data-at]");
-      if (li && !String(getSelection())) play(+li.dataset.at);
+      if (li && !String(getSelection())) play(listOf(li), +li.dataset.at);
     });
     // the arrows go from song to song, on whatever button of the row the keyboard is
-    body().addEventListener("keydown", (ev) => {
+    root.addEventListener("keydown", (ev) => {
       const dir = { ArrowDown: "nextElementSibling", ArrowUp: "previousElementSibling" }[ev.key], b = ev.target.closest(".songs button"); if (!dir || !b) return;
       const li = nextShown(b.closest("li"), dir), to = li && $l("." + b.classList[0], li); ev.preventDefault();
       if (to) { to.focus({ preventScroll: true }); li.scrollIntoView({ block: "nearest" }); }
     });
   }
-  window.SonoMixes = { load, playing, _call: call, _lastPlayed: lastPlayed, _long: long, _songs: songList, _about: about };
+  window.SonoMixes = { load, playing, row: songRow, own, call, findMore, long, _call: call, _lastPlayed: lastPlayed, _long: long, _songs: songList, _about: about };
   // app.js may have opened a list from the address before this file was there
   const sec = document.getElementById("list");
   if (sec && !sec.hidden && typeof AT === "string" && AT) load(AT);
