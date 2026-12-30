@@ -17,7 +17,7 @@
     albums: { title: "Albums", count: (n) => count(n, "album", "albums"), none: "No albums yet. Songs that belong to one show up here.", orders: [["new", "Newest first"], ["name", "By name"], ["artist", "By artist"]] },
   };
   let open = "";                                            // the part on the page, "" = Lists
-  const state = {};                                         // {part: {el, how, items, total, at, busy}}
+  const state = new Map();                                  // part: {el, how, items, total, at, busy}
   const key = (part) => `sono.${part}.` + (typeof ME !== "undefined" && ME ? ME.user.username : "");
   function order(part) {
     const all = PARTS[part].orders;
@@ -37,22 +37,23 @@
 
   function fresh(part) {
     const el = document.createElement("div"); el.dataset.part = part; el.className = "shpart";
-    return (state[part] = { el, how: order(part), items: [], total: null, at: Date.now(), busy: false });
+    const s = { el, how: order(part), items: [], total: null, at: Date.now(), busy: false };
+    state.set(part, s); return s;
   }
   async function more(part) {
-    const s = state[part]; if (!s || s.busy || (s.total != null && s.from >= s.total)) return;
+    const s = state.get(part); if (!s || s.busy || (s.total != null && s.from >= s.total)) return;
     s.busy = true;
     const first = s.total == null, from = s.from || 0; let d;
     if (first) s.el.innerHTML = waiting();
     try { d = await M().call(`/api/library/${part}?sort=${s.how}&from=${from}`); }
     catch (e) {
-      if (state[part] !== s) return;
+      if (state.get(part) !== s) return;
       s.busy = false; s.el.querySelectorAll(".shmore, .shbad").forEach((x) => x.remove());
       if (first) s.el.innerHTML = "";
       s.el.insertAdjacentHTML("beforeend", `<div class="shbad"><p class="err" role="alert">${h(e.message)}</p><button type="button" data-shmore>Try again</button></div>`);
       return;
     }
-    if (state[part] !== s) return;                          // another order was picked meanwhile
+    if (state.get(part) !== s) return;                          // another order was picked meanwhile
     s.busy = false;
     if (first) s.el.innerHTML = d.total ? box(part) : `<p class="calm">${h(PARTS[part].none)}</p>`;
     s.el.querySelectorAll(".shmore, .shbad").forEach((x) => x.remove());
@@ -82,27 +83,27 @@
   }
   // a heart given or taken on one page shows on the others that are kept
   function loved(id, on) {
-    const songs = state.songs; for (const x of [...(songs ? songs.items : []), ...[...KEPT.values()].flatMap((k) => k.d.songs)]) if (x.id === id) x.loved = on;
+    const songs = state.get("songs"); for (const x of [...(songs ? songs.items : []), ...[...KEPT.values()].flatMap((k) => k.d.songs)]) if (x.id === id) x.loved = on;
     if (songs) songs.el.querySelectorAll(`[data-song="${CSS.escape(id)}"] .heart`).forEach((b) => b.setAttribute("aria-pressed", String(on)));
   }
 
   // what stands above the part: how many there are
   function head() {
-    const n = document.getElementById("lCount"), s = state[open];
+    const n = document.getElementById("lCount"), s = state.get(open);
     if (n && open) n.textContent = s && s.total != null ? PARTS[open].count(s.total) : "";
   }
   // library.js has drawn the head for the part that is open: its rows go under it
   function mount(root) {
     const to = root && root.querySelector("#lBody"); if (!to || !open) return;
-    const s = state[open] || fresh(open);
+    const s = state.get(open) || fresh(open);
     if (s.el.parentNode !== to) to.replaceChildren(s.el);
     if (s.total == null && !s.busy && !s.el.firstChild) more(open);
     head();
   }
   // app.js, when Library is opened or another part is chosen. back: it was left a moment ago, so it stays as it was
   function part(name, back) {
-    const other = open !== name; open = PARTS[name] ? name : "";
-    if (open && !back && state[open] && Date.now() - state[open].at > OLD) fresh(open);
+    const other = open !== name; open = Object.hasOwn(PARTS, name) ? name : "";
+    if (open && !back && state.get(open) && Date.now() - state.get(open).at > OLD) fresh(open);
     if (other || !back) L().redraw(open);
   }
   function sort(how) {
