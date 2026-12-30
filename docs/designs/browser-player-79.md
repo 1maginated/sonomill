@@ -258,6 +258,21 @@ plain picker for four weeks, inside the same sessions, so the two can be compare
   motion, and the ring stays readable on busy covers.
 - **Home:** at most five rows, the station first, no empty rows.
 
+**As built (30 Dec 2026),** the bar, the queue, the full view and the station. `static/playing.js` is on every page and holds the
+listener's two switches; `player.js` (the playing), `playerview.js` (the look) and `player.css` are fetched only for a listener who
+plays music here. `sonoweb/stationweb.py` feeds `station.py` and answers `/api/play/*`.
+
+1. The admin's switch is in Settings > Connections and starts off. With it on, a card on You asks "Use Sonomill as a player" and
+   "Songs in orbit". The question at the first sign-in comes later.
+2. The station's card stands on top of Home. It can start from the whole library, a song or an artist. What was played before a new
+   start still counts as heard, but doesn't steer.
+3. Not for me skips at once and is told to the server when Undo has gone. It holds until it is taken back; a page to take it back
+   later is still missing.
+4. The queue, the song and the second are kept in the browser, not on the account, so another device starts its own.
+5. Songs can be played from Find and the station. Play buttons on a list's page and in a song's menu come after the Library page.
+   Up next can't be put in another order yet.
+6. Tried in WebKit on Linux with made-up songs. Not tried: a real phone, a lock screen, a real library.
+
 ### One app for playing and managing: the dash's layout
 
 30 Dec 2026. The owner asked for the dash to be laid out like the existing music apps, where the player and the library live in

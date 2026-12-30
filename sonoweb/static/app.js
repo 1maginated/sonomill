@@ -172,6 +172,7 @@ function start() {
   $("#homeTab").hidden = !ME.user.listener;        // 30 Nov 2026 (#17): the listener's own dashboard is the first page
   $("#mixesTab").hidden = !ME.user.listener;
   findWords();
+  if (window.SonoPlaying) window.SonoPlaying.start(ME);     // 30 Dec 2026 (roadmap 79d): nothing while the admin has the player off
   if (window.SonoReset) window.SonoReset.signedIn();   // 14 Dec 2026 (item 27): "Was it you?" for an open reset request
   if (window.SonoTwoStep && window.SonoTwoStep.wanted(ME)) return show("you", { focus: false });   // 22 Dec 2026 (roadmap 56)
   if (ME.user.listener && ME.onboarding.enabled && !ME.onboarding.done) return onbStart();
@@ -384,7 +385,7 @@ function serverRow(s) {
   // 14 Dec 2026 (item 40): "Add to" one of your playlists, a new one or your liked songs (static/addto.js)
   return `<li>${s.cover ? `<img class="cover" alt="" src="${U("/api/cover/")}${encodeURIComponent(s.cover)}">` : '<span class="cover"></span>'}
     <div class="what"><b>${esc(s.title)}</b><span>${esc(s.artist)}${s.album ? " · " + esc(s.album) : ""}</span></div><span class="muted small">${fmtTime(s.duration)}</span>
-    ${s.id ? `<button type="button" class="addto" data-addto="${esc(s.id)}" data-title="${esc(s.title)}" aria-label="Add ${esc(s.title)} to a playlist">Add to</button>` : ""}</li>`;
+    ${window.SonoPlayer ? window.SonoPlayer.buttons(s) : ""}${s.id ? `<button type="button" class="addto" data-addto="${esc(s.id)}" data-title="${esc(s.title)}" aria-label="Add ${esc(s.title)} to a playlist">Add to</button>` : ""}</li>`;
 }
 function onlineRow(r) {
   const long = r.duration > ME.requests.max_minutes * 60;
@@ -683,3 +684,5 @@ function onbPreview() {
   if (await goDirect()) return;
   try { ME = await me; if (ME) start(); else show("login"); } catch (e) { show("login"); }
 })();
+// 30 Dec 2026: with moving pages a view shows a moment after show(), so home.js could look too early and leave Home empty until another tab
+addEventListener("load", () => { if (window.loadHome && ME && ME.user.listener && VIEW && !["login", "onb"].includes(VIEW)) window.loadHome(VIEW); });

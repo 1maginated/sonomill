@@ -327,7 +327,7 @@ def _pool(songs, taste, session, ok, share, pools):
     at = np.flatnonzero(ok)
     familiar = at[taste.familiar[at]]
     if taste.is_new:
-        if not session.finished_any and len(session.recent) < 10:   # one genre after the other until something is finished
+        if not session.finished_any and not session.start and len(session.recent) < 10:     # one genre after the other until something is finished
             other = at[~np.isin(songs.group[at], songs.group[session.recent])]
             return (other if len(other) else at), "all"
         return at, "all"

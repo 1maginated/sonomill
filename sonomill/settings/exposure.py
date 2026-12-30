@@ -56,6 +56,9 @@ EDITABLE = {
                                            "0 = a code at every sign-in."},
     "listener_web.login_fails_per_10min": {"kind": "int", "range": (3, 100), "default": 8,
                                            "label": "Wrong passwords allowed per address in 10 minutes"},
+    "listener_web.player": {"kind": "bool", "default": False, "label": "Play music on the listener page",
+                            "help": "Sonomill's own player, still being tried out. On: each listener can switch it on for themselves under You. "
+                                    "Songs are sent as they are, through this page."},
     "listener_web.direct_page": {"kind": "bool", "default": True, "label": "Move visitors to the fast song path when it is up",
                                  "help": "Only for Tailscale Funnel addresses with the fast song path set up."},
     "admin_web.access": {"kind": "choice", "choices": ("any", "tailnet", "local"), "default": "any",

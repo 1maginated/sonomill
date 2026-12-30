@@ -397,6 +397,15 @@ def two_step_status(uid):
     return dict(st, remember_days=days, places=places.count(uid, days) if st["on"] and days else {"browsers": 0, "networks": 0})
 
 
+def player_choice(user):
+    """The listener's player choices, or None while the admin has the player off: then nothing of it is loaded."""
+    from sonoweb import playweb
+    if not playweb.on(S.web()):
+        return None
+    from sonoweb import stationweb
+    return stationweb.me(user, S.web())
+
+
 def scripts_login():
     """The Navidrome login saved for Sonomill's own scripts (nd_admin's navidrome-login.key, the owner's), or ''."""
     try:
@@ -1334,6 +1343,7 @@ class Handler(BaseHTTPRequestHandler):
                              "max_minutes": req["max_minutes"]},
                 "two_step": two_step_status(u["id"]) if u.get("id") else {"on": False},   # 21 Dec 2026 (roadmap 56)
                 "listener_note": "" if u.get("uid") else not_listener_note(u.get("id")),
+                "player": player_choice(u),                   # 30 Dec 2026 (roadmap 79d): None while the player is off
                 "password_change": {"enabled": S.dash()["password_change"], "min_length": S.dash()["password_min_length"],
                                     "scripts_login": bool(u["username"]) and scripts_login().strip().lower() == u["username"].strip().lower()}}
 
@@ -1411,11 +1421,13 @@ class Handler(BaseHTTPRequestHandler):
                     ext = []
             names = {catalog._fold(a["artist"]) for a in local}
             return {"server": local, "online": [a for a in ext if catalog._fold(a["artist"]) not in names]}
-        if path.startswith("/api/play/song/"):                        # 29 Dec 2026 (roadmap 79d): a full song for the player
-            from sonoweb import playweb
+        if path.startswith("/api/play/"):                             # 29 Dec 2026 (roadmap 79d): the player
+            from sonoweb import playweb, stationweb
             s = self._session(listener=True)
             if not playweb.on(S.web()):
                 raise ApiError(404, "The player is off.")
+            if not path.startswith("/api/play/song/"):                # what the station can choose from
+                return stationweb.route_get(s["user"], path, ApiError)
             playweb.send_song(self, s["user"], path.rsplit("/", 1)[1], ApiError, header_value)
             raise _Streamed()
         if path.startswith("/api/preview/"):
@@ -1669,11 +1681,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/onboarding/artists":
             s = self._session(listener=True)
             return onboarding.artists(s["user"], [str(g) for g in (body.get("genres") or [])][:30])
-        if path == "/api/play/report":                                # 29 Dec 2026 (roadmap 79d): how a play in the player went
-            from sonoweb import playweb
+        if path.startswith("/api/play/"):                             # 29 Dec 2026 (roadmap 79d): the player's reports, station and choices
+            from sonoweb import playweb, stationweb
             if not playweb.on(S.web()):
                 raise ApiError(404, "The player is off.")
-            return playweb.report(self._session(listener=True)["user"], body, ApiError)
+            return stationweb.route_post(self._session(listener=True)["user"], path, body, ApiError)
         if path == "/api/onboarding/previews":
             s = self._session(listener=True)
             items = onboarding.previews(s["user"], [str(g) for g in (body.get("genres") or [])][:30],

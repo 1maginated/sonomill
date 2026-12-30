@@ -109,6 +109,9 @@ function formHtml(d, draft) {
       </div>
       ${d.docker ? '<p class="sx-foot">Docker install: the listen address and ports are <code>SONO_BIND_IP</code>, <code>SONO_PAGE_PORT</code> and <code>SONO_ND_PORT</code> in <code>.env</code>; run <code>docker compose up -d</code> after changing them.</p>' : ''}
     </div>
+    <div class="cs-block"><h4>Player</h4>
+      ${checkRow(d, draft, 'listener_web.player')}
+    </div>
     <div class="cs-block"><h4>Fast song path</h4>
       <p class="muted cx-fast">${esc(fastLine(d.fast))}</p>
       ${checkRow(d, draft, 'fast_path.enabled', fastOn

@@ -1,0 +1,2 @@
+- Listener page: Home could stay empty after signing in until you opened another tab and came back.
+- `python -m sonomill.mixes.station_score --save` can save its result; it stopped with an error.
