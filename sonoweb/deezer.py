@@ -7,7 +7,7 @@ Deezer's catalogue needs no key and no account. sonomill/discovery/neighbours.py
   ask(path, **q)                 one answer as a dict, {} when Deezer doesn't have it; NoAnswer when it didn't answer
   find(artist, dz)               the Deezer id of an artist (radar.artists() makes them), None when Deezer can't tell
   released(aid, since, today, dz)  their albums, EPs and singles with a day in that time, newest first
-  songs(album, dz)               [{"title", "artist", "duration"}]
+  songs(album, dz)               [{"title", "artist", "duration", "made"}]
 
 dz: ask, or a stand-in in tests. What Deezer sees: the names of the artists people play most and the titles of up to three
 songs by each, never who plays them. Deezer allows 50 requests in 5 seconds; this asks at most 5 a second.
@@ -93,6 +93,17 @@ def released(aid, since, today, dz=ask):
     return sorted(out, key=lambda r: r["release_date"], reverse=True)
 
 
+def year_made(code, this_year=None):
+    """The year in a recording's own code (ISRC, "QZES72212345": 2022), 0 without one. An album's day says nothing about its
+    songs: an artist can collect the songs of four years on a new album, and they keep their codes (30 Dec 2026)."""
+    m = re.match(r"^[A-Z]{2}[A-Z0-9]{3}(\d{2})\d{5}$", str(code or "").replace("-", "").strip().upper())
+    if not m:
+        return 0
+    y = 2000 + int(m.group(1))
+    return y if y <= (this_year or time.localtime().tm_year) + 1 else y - 100
+
+
 def songs(album, dz=ask):
+    """made: the year the recording got its code, 0 when Deezer doesn't say."""
     return [{"title": str(t.get("title") or ""), "artist": str((t.get("artist") or {}).get("name") or ""),
-             "duration": int(t.get("duration") or 0)} for t in _rows(dz("album/%d/tracks" % int(album), limit=MAX_TRACKS)) if t.get("title")]
+             "duration": int(t.get("duration") or 0), "made": year_made(t.get("isrc"))} for t in _rows(dz("album/%d/tracks" % int(album), limit=MAX_TRACKS)) if t.get("title")]
