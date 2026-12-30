@@ -1,8 +1,9 @@
 // player.js - playing music on this page: one <audio> element, three lists and an honest report of every play (30 Dec 2026, roadmap
 // 79d). It draws nothing; playerview.js does, and listens to SonoPlayer.on(). Server side: sonoweb/playweb.py and stationweb.py.
 //
-// Three lists that are never mixed: the song playing (now), Up next (next: what the listener put there) and the station (station).
-// Only the last is ever refilled, and only while keep, the "Keep playing" switch, is on. Pressing a song never starts a station.
+// Four lists that are never mixed: the song playing (now), Up next (next: what the listener put there), the rest of the playlist or mix a
+// song was pressed in (list), and the station (station). They play in that order. Only the last is ever refilled, and only while keep, the
+// "Keep playing" switch, is on: with it off, music stops where the list ends. Pressing a song never starts a station.
 //
 // One <audio> element for everything: a phone allows sound only on the element that was touched. No Web Audio, which an iPhone
 // stops in the background. A play has a name of its own and is reported when it starts to sound, every half minute, and at its end
@@ -12,7 +13,7 @@
 (() => {
   const WANT = 6, KEPT = 50, EVERY = 30, OLD = 12 * 3600e3, SAME_PLAY = 3600e3, GIVE_UP = 3, AGAIN = [1, 2, 4, 8, 15, 15, 15], NO_ANSWER = 60e3, MORE_WAIT = 2000, MORE_TRIES = 30;
   const audio = new Audio(); audio.preload = "auto";
-  const empty = () => ({ now: null, at: 0, from: "", next: [], station: [], keep: false, start: null, begun: 0, ask: [], state: "", play: "", heard: 0, past: [], t: 0 });
+  const empty = () => ({ now: null, at: 0, from: "", next: [], list: [], of: null, station: [], keep: false, start: null, begun: 0, ask: [], state: "", play: "", heard: 0, past: [], t: 0 });
   let S = empty(), who = "", mine = { orbit: true, share: "balanced" }, live = false;
   let loaded = false, want = false, waiting = false, told = 0, last = 0, clock = 0, tries = 0, failed = 0, since = 0, filling = null, round = 0, sleep = 0, sent = Promise.resolve();
   let vol = 1, muted = false;
@@ -31,7 +32,7 @@
     let d = null;
     try { d = JSON.parse(localStorage.getItem(key())); const v = JSON.parse(localStorage.getItem("sono.volume")); if (v) { vol = v.vol; muted = v.muted; } } catch (e) { /* nothing kept */ }
     S = Object.assign(empty(), d && typeof d === "object" ? d : {});
-    for (const l of ["next", "station", "past", "ask"]) if (!Array.isArray(S[l])) S[l] = [];
+    for (const l of ["next", "list", "station", "past", "ask"]) if (!Array.isArray(S[l])) S[l] = [];
     if (Date.now() - S.t > OLD) { S.station = []; if (!S.now) S.start = null, S.begun = 0; }    // picked for another day
     if (Date.now() - S.t > SAME_PLAY) S.play = "", S.heard = 0;
     S.state = "";
@@ -88,10 +89,12 @@
   function toggle() { if (want) pause(); else if (S.now) start(); else playStation(); }
   function clear(reason) { if (S.now) { report(current(), reason); S.past.push(S.now); S.past = S.past.slice(-KEPT); } }
 
-  // the next song: what the listener put there first, then the station's, then nothing
+  // the next song: what the listener put there first, then the list's, then the station's, then nothing
   function advance() {
     const n = S.next.shift();
     if (n) return begin(n, "next");
+    if (S.list.length) return begin(S.list.shift(), "list");
+    S.of = null;
     if (S.keep && S.station.length) return begin(S.station.shift(), "station");
     if (S.past[S.past.length - 1] === S.now) S.past.pop();          // it stays on the bar, so it isn't behind itself
     S.at = 0; S.play = ""; S.heard = 0; loaded = false; audio.removeAttribute("src"); audio.load();
@@ -103,44 +106,54 @@
     if (!S.now) return;
     if (S.at > 3 || !S.past.length) { seek(0); if (!want) start(); return; }
     const back = S.past.pop();
-    report(current(), "chosen"); (S.from === "station" ? S.station : S.next).unshift(S.now);
+    report(current(), "chosen"); putBack();
     begin(back, "back");
   }
+  // the song that has to wait after all goes in front of the list it came from
+  function putBack() { (S.from === "station" ? S.station : S.from === "list" ? S.list : S.next).unshift(S.now); }
   function seek(s) { S.at = Math.max(0, s); last = S.at; if (loaded && audio.readyState) audio.currentTime = S.at; tellAll("time"); media(true); save(); }
 
-  // a song pressed somewhere. The lists stay as they are
+  // a song pressed in Find. The lists stay as they are
   const drop = (song) => { S.station = S.station.filter((s) => s.id !== song.id); };         // not once from the listener and again from the station
   function play(song) { clear("chosen"); drop(song); begin(song, "chosen"); }
+  // a song pressed in a playlist or mix, and the ones after it. of: {id, name} of that list. Up next stays, and goes first
+  function playList(songs, i, of) {
+    clear("chosen"); S.station = []; round++; filling = null; S.list = songs.slice(i + 1).map(({ id, title, artist, duration, cover }) => ({ id, title, artist, duration, cover })); S.of = of;
+    begin(songs[i], "list");
+  }
   function playNext(song) { drop(song); S.next.unshift(song); if (!S.now) advance(); else { tellAll("lists"); save(); } }
-  function jump(list, i) { const s = S[list][i]; if (!s) return; clear("chosen"); S[list].splice(0, i + 1); begin(s, list === "station" ? "station" : "next"); }
+  function jump(list, i) { const s = S[list][i]; if (!s) return; clear("chosen"); S[list].splice(0, i + 1); if (list === "station") leaveList(); begin(s, list); }
+  function leaveList() { S.list = []; S.of = null; }
   function take(list, i) { S[list].splice(i, 1); tellAll("lists"); save(); fill(); }
+  function clearList() { leaveList(); tellAll("lists"); save(); fill(); }
   function clearNext() { S.next = []; tellAll("lists"); save(); }
 
   // ------------------------------------------------------------------------------------------ the station
   // from: null = the whole library; {song, label} or {artist, label}. first: the song itself, when it is known, so sound starts with the press
   function playStation(from = null, first = null) {
     const same = !from && !S.start && S.station.length;
-    S.keep = true; S.ask = [];
+    S.keep = true; S.ask = []; leaveList();
     if (!same) { S.start = from; S.begun = 0; S.station = []; S.state = ""; round++; filling = null; }
     if (first) { clear("chosen"); S.begun = Date.now() / 1000; begin(first, "station"); return; }
     if (same) { clear("chosen"); begin(S.station.shift(), "station"); return; }
     clear("chosen"); audio.load();                                  // touched by this press, so it may play when the songs arrive
     S.now = null; waiting = true; want = true; loaded = false; tellAll("song"); fill();
   }
-  const short = () => (S.keep || !S.now) && S.station.length < WANT && !S.ask.length && S.state !== "empty";
+  // while a list plays, the station waits until it is nearly over: what it picks now would be old by then
+  const short = () => (S.keep || !S.now) && S.list.length < 3 && S.station.length < WANT && !S.ask.length && S.state !== "empty";
   async function fill() {
     if (!live || filling || !short()) return;
     const mark = round, me = (filling = {});
     try {
       await sent;
       for (let i = 0; i < MORE_TRIES; i++) {
-        const queue = [S.now, ...S.next, ...S.station].filter(Boolean).map((s) => s.id);
+        const queue = [S.now, ...S.next, ...S.station, ...S.list].filter(Boolean).map((s) => s.id);
         const d = await call("/api/play/more", { queue, n: WANT - S.station.length, share: mine.share, start: S.start && { song: S.start.song, artist: S.start.artist }, begun: S.begun });
         if (mark !== round || !live) return;
         S.state = d.state; S.message = d.message || "";
         if (d.state !== "loading") {
           S.begun = S.start ? d.begun : 0; S.ask = d.ask || [];
-          const have = new Set([S.now, ...S.next, ...S.station].filter(Boolean).map((s) => s.id));
+          const have = new Set([S.now, ...S.next, ...S.list, ...S.station].filter(Boolean).map((s) => s.id));
           S.station.push(...d.songs.filter((s) => !have.has(s.id)));
           break;
         }
@@ -161,7 +174,7 @@
   function notForMe() {
     if (!S.now) return;
     const was = current(), song = S.now;
-    S.past = S.past.filter((s) => s.id !== song.id);
+    S.past = S.past.filter((s) => s.id !== song.id); S.list = S.list.filter((s) => s.id !== song.id);
     advance();
     if (S.now === song) { S.now = null; tellAll("song"); save(); }  // nothing came after it
     undoable(`${song.title} won't play again.`, async () => {
@@ -169,7 +182,7 @@
       try { await call("/api/play/mark", { song: song.id, kind: "no", on: true }, true); } catch (e) { toast(e.message); }
       fill();
     }, () => {
-      if (S.now && S.now !== song) { report(current(), "chosen"); (S.from === "station" ? S.station : S.next).unshift(S.now); }
+      if (S.now && S.now !== song) { report(current(), "chosen"); putBack(); }
       begin(song, was.from, { at: was.at, play: was.play, heard: was.heard });
     });
   }
@@ -266,9 +279,9 @@
     },
     choose(c) { const other = c.share !== mine.share; mine = Object.assign({}, c); if (!live) return; tellAll("choice"); if (other) again(0); },
     on(f) { listeners.push(f); if (live) f("start"); },
-    get: () => ({ now: S.now, at: S.at, length: (loaded && isFinite(audio.duration) && audio.duration) || (S.now && S.now.duration) || 0, next: S.next, station: S.station, keep: S.keep, start: S.start, ask: S.ask,
+    get: () => ({ now: S.now, at: S.at, length: (loaded && isFinite(audio.duration) && audio.duration) || (S.now && S.now.duration) || 0, next: S.next, list: S.list, of: S.of, station: S.station, keep: S.keep, start: S.start, ask: S.ask,
       state: S.state, message: S.message || "", playing: want, busy: want && (waiting || (loaded && audio.readyState < 3)), thinking: !!filling, from: S.from, past: S.past.length, orbit: mine.orbit, share: mine.share, vol, muted, sleep, live }),
-    toggle, start_: start, pause, skip, prev, seek, play, playNext, jump, take, clearNext, playStation, setKeep, notForMe, moreLike, volume, setSleep, retry: () => { S.state = ""; fill(); },
+    toggle, start_: start, pause, skip, prev, seek, play, playList, playNext, jump, take, clearNext, clearList, playStation, setKeep, notForMe, moreLike, volume, setSleep, retry: () => { S.state = ""; fill(); },
     _audio: audio, _step: step,
   };
 })();

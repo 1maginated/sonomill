@@ -1,6 +1,7 @@
 // playing.js - whether this page plays music (30 Dec 2026, roadmap 79d). Always loaded, and small: the player itself (player.js,
 // playerview.js, player.css) is fetched only for a listener who switched it on, on a server where the admin allows it.
 // The two switches are a card on the You page and are kept with the listener's account (sonoweb/stationweb.py).
+// A song pressed where the page doesn't play music says why, and where to change that (press).
 "use strict";
 (() => {
   const FILES = ["player.js", "playerview.js"];
@@ -20,6 +21,7 @@
     loading.catch(() => { loading = null; });
     return loading;
   }
+  const live = () => !!(window.SonoPlayer && window.SonoPlayer.get().live);
   async function run() { await load(); if (mine && mine.on) window.SonoPlayer.start(mine, ME.user.username); }
 
   // changes: {on, orbit, share}. The page follows at once and goes back if the server says no
@@ -52,10 +54,34 @@
     el.querySelector("#plOrbit").onchange = (e) => set({ orbit: e.target.checked });
   }
 
+  // A song was pressed: play() does it, at once when the player is there. Without it the listener is asked, or told who can switch it on
+  async function press(play) {
+    if (live()) return play();
+    try {
+      if (!mine) window.SonoPlaying.start(await api("/api/me"));      // the admin may have switched it on since this page was opened
+      if (mine && mine.on) { await run(); return play(); }
+    } catch (e) { return toast(e.message); }
+    if (mine) return ask("Play music on this page?", "The songs you press here then play here, with a player at the bottom of every page. You can change it any time under You.",
+      `<button type="button" data-shut>Not now</button><button type="button" class="primary" data-yes>Switch it on</button>`, async () => { await set({ on: true }); if (live()) play(); });
+    const admin = ME.user.is_admin, open = admin && ME.admin_dashboard;
+    ask("Playing here is switched off", admin ? "You can switch it on for this server in Admin, under Settings > Connections: Play music on the listener page. After that, each listener chooses for themselves under You."
+      : "The admin of this server hasn't switched it on. Until then, play this in your own music app.",
+    `<button type="button" data-shut>Close</button>${open ? `<a class="as-btn primary" href="${U("admin/#/settings/connect")}">Open the setting</a>` : ""}`);
+  }
+  function ask(title, words, buttons, yes) {
+    const from = document.activeElement;
+    let d = document.getElementById("plAsk");
+    if (!d) { d = document.createElement("dialog"); d.id = "plAsk"; d.className = "glass thick addsheet"; d.setAttribute("aria-labelledby", "plAskT"); document.body.append(d); }
+    d.innerHTML = `<h2 id="plAskT">${esc(title)}</h2><p class="muted">${esc(words)}</p><div class="row end">${buttons}</div>`;
+    d.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; d.close(); if (b.hasAttribute("data-yes")) yes(); };
+    d.onclose = () => { if (from && document.contains(from)) from.focus({ preventScroll: true }); };
+    if (!d.open) d.showModal();
+  }
+
   window.SonoPlaying = {
     // app.js, once someone is signed in. me.player is null while the admin has the player off
     start(me) { if (mine) return; mine = me.player || null; if (!mine) return; card(); follow(); if (mine.on) run().catch((e) => toast(e.message)); },
-    set, get: () => mine,
+    set, press, get: () => mine,
   };
   if (ME) window.SonoPlaying.start(ME);       // app.js was ready before this file
 })();

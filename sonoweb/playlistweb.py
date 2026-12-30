@@ -34,7 +34,7 @@ LIST_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 NAME_MAX = 60
 MAX_LISTS = 200
 CHUNK = 100          # song ids per Subsonic call: keeps each request URL a few KB long, under proxy limits
-MAX_SONGS = 2000
+MAX_SONGS = 5000
 
 
 def _kind(name):
