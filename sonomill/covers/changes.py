@@ -40,7 +40,7 @@ GONE = "The song wasn't found in the library."
 
 _lock = threading.Lock()
 _read = {"key": None, "rows": {}}
-_names = {"t": 0.0, "rel": {}, "stem": {}}
+_names = {"t": 0.0, "rel": {}, "stem": {}, "ids": None, "tried": 0.0, "why": ""}      # see _load_names()
 _tags = {}                                    # (path, time) -> (title, artist), for songs Navidrome's database doesn't name
 _writes = [0]
 
@@ -174,13 +174,19 @@ def _files(folder):
 
 # ------------------------------------------------------------------------------------------------- names
 NAMES_TTL = 300
+NAMES_RETRY = 30
 
 
 def _load_names():
-    """Title and artist of every song, from Navidrome's database: by path in the library, and by file name without ending."""
-    if time.time() - _names["t"] < NAMES_TTL:
+    """Title and artist of every song, from Navidrome's database: by path in the library ("rel"), and by file name without ending
+    ("stem"). "t" is when they were last read well.
+    "ids": the file names, without ending, of every song Navidrome has a file for, in everyone's libraries; None when the last try
+    didn't read them all, so nobody takes a song for gone because of it (30 Dec 2026: 54 covers of listeners' songs were hidden).
+    After a bad read the names from before stay, "why" says what went wrong, and it is tried again after NAMES_RETRY seconds."""
+    now = time.time()
+    if now - _names["t"] < NAMES_TTL and _names["ids"] is not None or now - _names["tried"] < NAMES_RETRY:
         return _names
-    rel, stem = {}, {}
+    rel, stem, ids = {}, {}, set()
     try:
         from sonomill.core import ndread, users
         try:
@@ -190,16 +196,24 @@ def _load_names():
             hide = False
         con = ndread.connect(row_factory=None)
         try:
-            # 67: admins see every song by name, unless "Hide listeners' song titles from admins" is on
+            # 67: admins see every song by name, unless "Hide listeners' song titles from admins" is on. That switch hides the
+            # names of listeners' songs, never that the songs are there.
             only, args = ndread.lib_sql("", None, con) if hide else (" 1 = 1", [])
-            for path, title, artist in con.execute("select path, title, artist from media_file where missing = 0 and" + only, args):
+            for path, title, artist, shown in con.execute(
+                    "select path, title, artist, (" + only + ") from media_file where missing = 0", args):       # all-libraries: is it there
                 path = str(path).replace("\\", "/")
-                rel[path.lower()] = stem[path.rsplit("/", 1)[-1].rsplit(".", 1)[0]] = (str(title or ""), str(artist or ""))
+                name = path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+                ids.add(name)
+                if shown:
+                    rel[path.lower()] = stem[name] = (str(title or ""), str(artist or ""))
         finally:
             con.close()
-    except Exception:                                           # no Navidrome database here: the page shows the file's own tags
-        pass
-    _names.update(t=time.time(), rel=rel, stem=stem)
+        if not ids:
+            raise ValueError("Navidrome's database has no song in it")
+    except Exception as e:                                      # the page shows the file's own tags where there is no name
+        _names.update(ids=None, tried=time.time(), why="%s: %s" % (type(e).__name__, str(e)[:200]))
+        return _names
+    _names.update(t=time.time(), rel=rel, stem=stem, ids=ids, tried=0.0, why="")
     return _names
 
 
