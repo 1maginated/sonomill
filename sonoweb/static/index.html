@@ -17,7 +17,7 @@
 </head>
 <body>
 <!-- Front room (8 Dec 2026, owner pick): four places instead of six tabs. Home, Find (search, requests and what is on the
-     way), Mixes (your mixes, Discovery and the playlist box) and You (preferences, sources, appearance). On phones the
+     way), Library (your playlists and mixes, Discovery and the playlist box; Mixes until 30 Dec 2026) and You (preferences, sources, appearance). On phones the
      same nav becomes a tab bar at the bottom of the screen. -->
 <div class="wall" aria-hidden="true"></div>
 <header class="top glass" id="top">
@@ -26,7 +26,7 @@
     <span class="pill" aria-hidden="true"></span>
     <button class="tab" data-view="home" id="homeTab" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
     <button class="tab" data-view="find"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Find</span></button>
-    <button class="tab" data-view="mixes" id="mixesTab" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg><span>Mixes</span></button>
+    <button class="tab" data-view="library" id="libraryTab" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M10 4v16M15 4.5l4.5 15"/></svg><span>Library</span></button>
     <button class="tab" data-view="admin" id="adminTab" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg><span>Requests</span></button>
     <button class="tab" data-view="you"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>You</span></button>
   </nav>
@@ -63,7 +63,7 @@
 
   <section id="resetAsk" class="card glass thick narrow" hidden aria-live="polite"></section>
   <dialog id="addDlg" class="glass thick addsheet" aria-labelledby="addDlgT"></dialog>
-  <dialog id="mixDlg" class="glass thick addsheet mixsheet" aria-labelledby="mixDlgT"></dialog>
+  <dialog id="menuDlg" class="glass thick addsheet menusheet"></dialog>
 
   <section id="onb" class="card glass thick" hidden>
     <ol class="steps" id="onbSteps"><li>Genres</li><li>Artists</li><li>History</li><li>Keep or skip</li><li>Done</li></ol>
@@ -103,9 +103,13 @@
     </div>
   </section>
 
-  <section id="mixes" class="view" hidden>
-    <h1 class="ptitle onwall rise">Mixes</h1>
-    <div id="mixesBody"></div>
+  <section id="library" class="view" hidden>
+    <h1 class="ptitle onwall rise">Library</h1>
+    <div id="libraryBody"></div>
+  </section>
+
+  <section id="list" class="view" hidden>
+    <div id="listBody"></div>
   </section>
 
   <section id="admin" class="view" hidden>
@@ -152,6 +156,8 @@
 <script src="static/reset.js"></script>
 <script src="static/sheets.js"></script>
 <script src="static/addto.js"></script>
+<script src="static/menu.js"></script>
+<script src="static/library.js"></script>
 <script src="static/mixes.js"></script>
 <script src="static/playlistfile.js"></script>
 <script src="static/home.js"></script>

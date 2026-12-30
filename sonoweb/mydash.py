@@ -310,7 +310,7 @@ def mixes(user, sub):
             continue
         name = str(p.get("name") or "")
         out.append({"id": str(p.get("id") or ""), "name": name, "songs": int(p.get("songCount") or 0), "kind": _kind(name),
-                    "changed": str(p.get("changed") or "")[:10], "cover": p.get("coverArt") or None})
+                    "changed": str(p.get("changed") or "")[:10], "at": str(p.get("changed") or ""), "cover": p.get("coverArt") or None})
     order = {"rotation": 0, "daily": 1, "discovery": 2, "sonomill": 3, "box": 4, "other": 5}
     out.sort(key=lambda p: (order[p["kind"]], p["name"].lower()))
     return out

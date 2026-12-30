@@ -91,7 +91,6 @@
        <p class="small muted">Based on ${nf(ev.plays)} plays, ${nf(ev.likes)} hearts and ${nf(ev.skips)} skips.</p>`, "wide");
   }
 
-  const KIND = { rotation: "New in your rotation", daily: "Daily mixes", discovery: "Discovery", sonomill: "From Sonomill", box: "Playlist box", other: "Your other playlists" };
   // 20 Dec 2026 (roadmap 68): each pick can be played here, kept for good, or dropped ("Not for me") with Undo on the
   // toast. A dropped pick leaves the card and the listener's lists now; the weekly judge settles both choices, and the
   // next week's picks take them into account (sonomill/discovery/choices.py). Until then the card lists the dropped ones
@@ -455,7 +454,7 @@
     if (!m.length) return `<section class="shelfwrap rise"><div class="sect"><h2>Made for you</h2></div><p class="calm onwall">Your Daily mixes appear after your first few days of listening.</p></section>`;
     const pick = m.filter((p) => p.kind !== "other").concat(m.filter((p) => p.kind === "other")).slice(0, 10);
     return `<section class="shelfwrap rise" aria-labelledby="hShelfT">
-      <div class="sect"><h2 id="hShelfT">Made for you</h2><span class="muted small">tap one to see its songs</span><button class="linkbtn" data-go="mixes">All mixes ${ICON.arrow}</button></div>
+      <div class="sect"><h2 id="hShelfT">Made for you</h2><span class="muted small">tap one to see its songs</span><button class="linkbtn" data-go="library">All playlists and mixes ${ICON.arrow}</button></div>
       <div class="shelf" tabindex="0" aria-label="Your mixes">${pick.map((p) => mixCard(p, "mix glass", `${nf(p.songs)} songs`)).join("")}</div>
     </section>`;
   }
@@ -468,14 +467,9 @@
     return `<article class="glass thick panel rise" id="hSrcMini" aria-labelledby="hSrcT"><div class="hhead"><h2 id="hSrcT">Where your music comes from</h2><button class="linkbtn" data-go="you">Manage ${ICON.arrow}</button></div>${body}</article>`;
   }
 
-  function mixesPanel(m) {
-    let grid;
-    if (!m || m.error) grid = unavailable(m);
-    else if (!m.length) grid = `<p class="calm">No playlists yet. Your Daily mixes appear after your first few days of listening.</p>`;
-    else grid = `<div class="mixgrid">${m.map((p) => mixCard(p, "mix", `${h(KIND[p.kind])} · ${nf(p.songs)} songs${p.changed ? " · " + h(day(p.changed)) : ""}`)).join("")}</div>`;
-    return `<section class="glass thick panel rise" id="hMixes" aria-labelledby="hMixT"><div class="hhead"><h2 id="hMixT">Your mixes</h2><span class="muted small">tap one to see its songs or keep a copy</span></div>${grid}</section>`;
-  }
-  const mixesPage = (m, disc, taste, radar) => mixesPanel(m) + radarCard(radar) + discoveryCard(disc) + tasteCard(taste);
+  // 30 Dec 2026 (roadmap 79): Mixes became Library. Its lists are drawn by library.js; the cards under them move in the next step
+  const listsPanel = (d) => (window.SonoLibrary ? window.SonoLibrary.panel(d.mixes, d.sources) : "");
+  const libraryPage = (d) => listsPanel(d) + radarCard(d.radar) + discoveryCard(d.discovery) + tasteCard(d.taste);
 
   // numbers count up once when they first appear
   function countUp(root) {
@@ -628,11 +622,11 @@
   }
 
   function render(d) {
-    const home = q("#homeBody"), mix = q("#mixesBody"), you = q("#youBody");
+    const home = q("#homeBody"), lib = q("#libraryBody"), you = q("#youBody");
     home.innerHTML = `${window.SonoStory && d.lookback ? window.SonoStory.banner(d.lookback.story) : ""}${videoAsk(d.prefs)}<div class="hero">${heroCard(d.now)}${weekCard(d.numbers, d.stats)}</div>${lookCard(d.lookback)}${shelf(d.mixes)}
       <div class="pair"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${sourcesMini(d.sources, d.self_sources)}</div>
       ${detailCards(d.stats, d.lookback)}`;
-    mix.innerHTML = mixesPage(d.mixes, d.discovery, d.taste, d.radar);
+    lib.innerHTML = libraryPage(d);
     // 24 Dec 2026 (roadmap 86): what a listener comes here for first, then the rest. Your playlists and preferences come before
     // how the page looks and the once-only setup; the starting picks have their own card under this list (index.html), away from Sign out.
     // 25 Dec 2026 (roadmap 83c): what you play elsewhere comes right after them, with counting YouTube in a browser beside it.
@@ -642,7 +636,8 @@
     if (d.playlist_files && window.SonoPlaylistFile) window.SonoPlaylistFile.render(q("#srcFile"), (r) => { d.sources = r.sources; render(d); });
     if (window.SonoTaste) window.SonoTaste.render(q("#tasteCard"));   // 15 Dec 2026 (item 42a): Music you play elsewhere
     if (window.SonoListens) window.SonoListens.render(q("#listensCard"));   // 23 Dec 2026 (roadmap 81): count YouTube plays
-    for (const root of [home, mix, you]) wire(root, d);
+    for (const root of [home, lib, you]) wire(root, d);
+    if (window.SonoLibrary) window.SonoLibrary.wire(lib, d);
     wireCard(document);
     countUp(home);
     requestsCard();
@@ -659,12 +654,13 @@
     old.replaceWith(el);
     applySizes(el); wireTips(el); wireCard(el); countUp(el);
   }
+  const lists = (d) => { swap("#hMixes", listsPanel(d)); if (window.SonoLibrary && q("#libraryBody")) window.SonoLibrary.wire(q("#libraryBody"), d); };
   const REDRAW = {
     now: (d) => swap(".nowcard", heroCard(d.now)),
     numbers: (d) => swap(".weekcard", weekCard(d.numbers, d.stats)),
-    mixes: (d) => { swap(".shelfwrap", shelf(d.mixes)); swap("#hMixes", mixesPanel(d.mixes)); },
+    mixes: (d) => { swap(".shelfwrap", shelf(d.mixes)); lists(d); },
     sources: (d) => {
-      swap("#hSrcMini", sourcesMini(d.sources, d.self_sources));
+      swap("#hSrcMini", sourcesMini(d.sources, d.self_sources)); lists(d);
       const el = q("#srcBody"); if (el) { el.innerHTML = sourcesBody(d.sources); wireRemove(el, d); }
     },
   };
@@ -683,8 +679,8 @@
   let DATA = null, at = 0, busy = null;
   window.loadHome = async function (view) {
     const root = q("#homeBody"); if (!root) return;
-    if (DATA && Date.now() - at < 60000) return;          // switching between Home, Mixes and You within a minute reuses the data
-    if (!root.dataset.drawn) for (const id of ["#homeBody", "#mixesBody", "#youBody"]) q(id).innerHTML = `<div class="glass thick panel">${typeof skel === "function" ? skel(4) : ""}</div>`;
+    if (DATA && Date.now() - at < 60000) return;          // switching between Home, Library and You within a minute reuses the data
+    if (!root.dataset.drawn) for (const id of ["#homeBody", "#libraryBody", "#youBody"]) q(id).innerHTML = `<div class="glass thick panel">${typeof skel === "function" ? skel(4) : ""}</div>`;
     if (busy) return busy;
     busy = (async () => {
       try {
@@ -699,5 +695,5 @@
   };
   window.loadHome.stale = () => { at = 0; };             // the plays that count changed (taste.js): Home asks again when it is opened next
   // app.js may have opened Home before this file finished loading: draw it now in that case
-  for (const id of ["#home", "#mixes", "#you"]) { const sec = q(id); if (sec && !sec.hidden) { window.loadHome(); break; } }
+  for (const id of ["#home", "#library", "#you"]) { const sec = q(id); if (sec && !sec.hidden) { window.loadHome(); break; } }
 })();

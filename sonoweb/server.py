@@ -1595,6 +1595,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/playlists/copy":                             # 14 Dec 2026 (item 28): "Keep a copy" of a mix, own login
             from sonoweb import playlistweb
             return playlistweb.copy(self._session(), body, ApiError, log)
+        if path == "/api/playlists/takeout":                          # 30 Dec 2026 (roadmap 79): a song out of a list of your own
+            from sonoweb import playlistweb
+            return playlistweb.takeout(self._session(), body, ApiError, log)
         if path == "/api/playlists/feedback":                         # 14 Dec 2026 (item 28b): more or less like this mix
             from sonoweb import playlistweb
             return playlistweb.feedback(self._session(), body, ApiError, log)
