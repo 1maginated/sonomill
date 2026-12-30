@@ -170,7 +170,7 @@ Supersonic and others), papers on skips and repeats, and what their users ask fo
 | 4 | The player: bar, full view, queue and the station (79d), with each listener's own choice to have it | 1, 2 |
 | 5 | Home's rows (79e) | 4 |
 | 6 | Windows: installed, media keys (79f) | 4 |
-| 7 | The dash's new layout: Library in place of Mixes, and what moves (below) | the owner's pick |
+| 7 | The dash's new layout: Library in place of Mixes, the side list on computers, and what moves (below) | |
 | Later | New songs inside the station | the listening test (79c) |
 
 Everything sits behind one admin setting, `listener_web.player`, that starts off. With it off the listener page is as it was and
@@ -247,8 +247,8 @@ plain picker for four weeks, inside the same sessions, so the two can be compare
 ### One app for playing and managing: the dash's layout
 
 30 Dec 2026. The owner asked for the dash to be laid out like the existing music apps, where the player and the library live in
-one place. The colours, cards and wallpaper stay; only the structure changes. **The computer layout waits for the owner's pick**
-between a side list and today's top bar. Everything else here is the same for both.
+one place. The colours, cards and wallpaper stay; only the structure changes. **On a computer the places and the playlists stand in a side list on the left** (picked by the owner
+the same day, over keeping today's top bar).
 
 **What the existing apps do**
 
@@ -276,7 +276,9 @@ player on or off never moves a page: it adds or takes away the bar, the queue, t
   window. One **Add music** button holds all the ways in.
 - **You** is your numbers and your settings. The number on Library counts only what waits for an answer from the listener.
 - **A song's menu** is the same everywhere, on a right click, the three dots, or a long press.
-- **The player bar** is at the bottom on every page: full width on a computer, above the tabs on a phone.
+- **The side list** (computers) holds the four places, then playlists and mixes with a + to add one, then the listener's name and the
+  Admin link. It folds to icons and remembers that. On a narrow window it starts folded, and phones have the tabs instead.
+- **The player bar** is at the bottom on every page: full width on a computer, above the tabs on a phone. The queue opens on the right.
 
 **Where everything goes.** Every card and action of the dash on 30 Dec 2026:
 
