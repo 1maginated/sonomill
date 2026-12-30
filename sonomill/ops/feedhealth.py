@@ -310,7 +310,9 @@ def _alerts_row(d=None, t=None):
 
 def _discovery_row():
     """24 Nov 2026 (DSC-03 e): the weekly Discovery run (Sunday 03:05, run-discovery.ps1) had no health row. Reads each run.log:
-    bad when a step of the latest run exited non-zero, warn when the newest run is over 8 days old."""
+    bad when a step of the latest run exited non-zero, warn when the newest run is over 8 days old.
+    30 Dec 2026: it said "every step exit 0" while the songs of all three listeners had been ranked without the sound check. The
+    plan now leaves a note beside each run.log (engine.LAST_PLAN), and the row says so. Nothing is broken then: no push."""
     import datetime
     from sonomill.core import users as _u
     logs = {_u.OWNER_UID: DIGEST / "discovery" / "run.log"}
@@ -318,8 +320,13 @@ def _discovery_row():
         if uid != _u.OWNER_UID:
             logs[uid] = DIGEST / "users" / uid / "discovery" / "run.log"
     step = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (.+?) exit (-?\d+):", re.M)
-    newest, failed = None, []
+    newest, failed, plans = None, [], []
     for uid, p in logs.items():
+        try:
+            plan = json.loads((p.parent / "last-plan.json").read_text(encoding="utf-8"))
+            plans.append((datetime.datetime.fromtimestamp(plan["t"]), plan))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
         try:
             steps = step.findall(p.read_text(encoding="utf-8", errors="replace"))
         except OSError:
@@ -331,6 +338,9 @@ def _discovery_row():
         run = [s for s in steps if (last - datetime.datetime.strptime(s[0], "%Y-%m-%d %H:%M:%S")).total_seconds() < 3 * 3600]
         failed += ["%s %s" % (uid, name) for _, name, code in run if code != "0"]
     row = {"key": "feed:discovery", "name": "Discovery"}
+    logged, planned = newest is not None, max((t for t, _p in plans), default=None)
+    if planned and (not logged or planned - newest > datetime.timedelta(hours=3)):    # Docker and others keep no run.log
+        newest, failed, logged = planned, [], False
     if newest is None:
         return dict(row, level="info", text="no Discovery run logged yet")
     age_d = (datetime.datetime.now() - newest).total_seconds() / 86400
@@ -338,7 +348,15 @@ def _discovery_row():
         return dict(row, level="bad", text="last run %s: failed step(s) %s (digest\\discovery\\run.log)" % (newest.strftime("%d %b"), ", ".join(failed[:4])))
     if age_d > 8:
         return dict(row, level="warn", text="no Discovery run for %.0f days (weekly task)" % age_d)
-    return dict(row, level="ok", text="last run %s, every step exit 0" % newest.strftime("%d %b %H:%M"))
+    text = "last run %s" % newest.strftime("%d %b %H:%M") + (", every step exit 0" if logged else "")
+    now = [p for t, p in plans if abs((newest - t).total_seconds()) < 3 * 3600 and p.get("planned")]
+    deaf = [p for p in now if p.get("why")]
+    if not deaf:
+        return dict(row, level="ok", text=text)
+    whose = "" if len(now) == 1 else " of all %d people" % len(now) if len(deaf) == len(now) else " of %d of %d people" % (len(deaf), len(now))
+    return dict(row, level="info" if any(p.get("moment") for p in deaf) else "ok",
+                text="%s. The new songs%s were ranked without the sound check, by YouTube's Mixes alone: %s"
+                     % (text, whose, "; ".join(dict.fromkeys(str(p["why"]) for p in deaf))))
 
 
 def _own_backup_age_h():

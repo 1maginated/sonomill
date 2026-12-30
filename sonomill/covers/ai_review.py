@@ -123,14 +123,19 @@ def _mp3(vid, lib=None):
 def gone(songs, lib=None):
     """songs: {id: when it was queued or painted}. -> the ids whose song isn't in the library any more, wherever it was moved to
     there (a song on trial is in the library too). Nobody is gone when that can't be told: the library's drive is away or a
-    folder of it can't be read, no song is found at all, or most of these seem gone."""
+    folder of it can't be read, no song is found at all, Navidrome's list of songs can't be read (listeners' own songs may be
+    in no other place), the song is newer than that list, or most of these seem gone."""
     have = mp3_index(lib)
     if any(v not in have and t > _MP3["t"] for v, t in songs.items()):                  # queued since the last walk
         have = mp3_index(lib, fresh=True)
     if not have or _MP3["whole"] is not have:
         return set()
-    known, other = C._load_names()["stem"], _MP3["other"]                               # Navidrome may read a folder this doesn't
-    out = {v for v in songs if v not in have and v not in other and v not in known}
+    from sonomill.core import ndread
+    nd, other = C._load_names(), _MP3["other"]                                          # Navidrome may read a folder this doesn't
+    known, upto = nd["ids"], nd["t"] - ndread.DEFAULT_MAX_AGE                           # its list can come from a copy this old
+    if known is None:
+        return set()
+    out = {v for v, t in songs.items() if v not in have and v not in other and v not in known and t <= upto}
     return set() if len(out) > 20 and len(out) * 2 > len(songs) else out
 
 

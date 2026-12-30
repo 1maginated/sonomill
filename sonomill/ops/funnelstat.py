@@ -23,6 +23,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from urllib.parse import urlsplit
 
 ND_TARGET = "http://127.0.0.1:4533"
 # 24 Nov 2026 (MU-08 stable address): Funnel may point at the Caddy front site instead, which serves Navidrome and sends
@@ -66,6 +67,20 @@ def _page_target(tgt):
         port = 4541
     t = str(tgt).rstrip("/")
     return any(t in ("http://%s:%d" % (h, port), "http://%s:%d%s" % (h, port, PAGE_PATH)) for h in ("127.0.0.1", "localhost", _TS))
+
+
+def page_port(path=PAGE_PATH):
+    """The port on this computer that Tailscale (Funnel or Serve) sends the listener page's address to, or None when it doesn't
+    publish it or can't be asked."""
+    try:
+        p = subprocess.run([TAILSCALE, "funnel", "status", "--json"], capture_output=True, text=True, timeout=15, creationflags=NO_WIN)
+        for site in (json.loads(p.stdout or "{}").get("Web") or {}).values():
+            for at, h in (site.get("Handlers") or {}).items():
+                if at.rstrip("/") == path.rstrip("/") and h.get("Proxy"):
+                    return urlsplit(h["Proxy"]).port
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        pass
+    return None
 
 
 def status():

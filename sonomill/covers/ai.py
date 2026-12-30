@@ -358,15 +358,15 @@ def grey_start(pic, side, x, y):
     return base
 
 
-def place(img, method, info, side=SIDE, panels=True, bars=True):
+def place(img, method, info, side=SIDE, panels=True, bars=common.RULE):
     """The picture or panel scaled to fit the square, and its corner there. -> (picture, x, y)
     A sharp panel on a blurred copy of itself is cut out first (panel.py), whatever the method: with some of the uploader's
     blur still beside it, the model would carry on the blur. A panel that is almost square is cropped to the square.
     The router's own inset box goes by sharpness alone and can be half of a dark scene, so its edges have to show too.
     A black bar with a channel's logo in it goes too (common.trim_logo_bars).
-    panels=False: where covers painted before 24 Dec 2026 have their picture; bars=False: those before 28 Dec 2026."""
+    panels=False: where covers painted before 24 Dec 2026 have their picture; bars: the rule their bars were cut by (common.RULE)."""
     im = R._rgb(img)
-    content = common.trim_logo_bars(im, info["content"]) if bars else info["content"]
+    content = common.trim_logo_bars(im, info["content"], bars) if bars else info["content"]
     whole = im.crop(content)
     found = panel.find(whole) if panels else None
     if found:
@@ -440,7 +440,7 @@ def put_letters(out, pic, x, y):
     return Image.fromarray(a)
 
 
-def canvas(img, method, info, side=SIDE, panels=True, bars=True):
+def canvas(img, method, info, side=SIDE, panels=True, bars=common.RULE):
     """(canvas RGB, mask L) for one picture: the picture or panel scaled to fit, centred, the rest pre-filled with a blur
     fill and white in the mask (white = paint here)."""
     pic, x, y = place(img, method, info, side, panels, bars)
@@ -572,22 +572,23 @@ def comfy_url(cfg, raw=None):
 
 
 # --------------------------------------------------------------------------------------------------- one song
-def _source(vid, row, covers):
+def _source(vid, row, covers, rule=common.RULE):
     """(shape, info, the original picture) for one queued song."""
     src = R.original_path(vid, covers)
     if src is None:
         raise FileNotFoundError("no original kept")
     im = R._rgb(src)
-    shape, info = R.classify(im, has_title=row.get("shape") == "wide_title", text_only=row.get("shape") == "text_card")
+    shape, info = R.classify(im, has_title=row.get("shape") == "wide_title", text_only=row.get("shape") == "text_card",
+                             rule=rule)
     return shape, info, im
 
 
 def _old_place(vid, row, covers, state):
     """(canvas picture, x, y, mask) for a cover painted earlier. Its state has "box" when it was painted with panels cut out, and
-    "bars" when bars with a logo in them were cut off as well."""
-    _, info, im = _source(vid, row or {}, covers)
+    "bars" says by which rule its bars were cut (common.RULE; True is rule 1)."""
     method, state = (row or {}).get("method") or "ai_outpaint", state or {}
-    how_cut = {"panels": bool(state.get("box")), "bars": bool(state.get("bars"))}
+    how_cut = {"panels": bool(state.get("box")), "bars": int(state.get("bars") or 0)}
+    _, info, im = _source(vid, row or {}, covers, how_cut["bars"])
     return place(im, method, info, **how_cut) + (canvas(im, method, info, **how_cut)[1],)
 
 
@@ -628,7 +629,7 @@ def _best(tries, box):
     box: where the kept picture sits
     -> (picture, what to note). A cover that still shows one is kept too, and flagged: it waits for a look."""
     start, out, m = min(tries, key=lambda t: t[2]["score"])
-    return out, {"start": start, "tries": len(tries), "seam": m, "box": list(box), "bars": True}
+    return out, {"start": start, "tries": len(tries), "seam": m, "box": list(box), "bars": common.RULE}
 
 
 def paint_cloud(vid, row, cfg, service, covers, note=None):

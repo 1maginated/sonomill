@@ -117,7 +117,7 @@ docker compose ps        # wait until navidrome, scheduler, dashboard and receiv
 
 The first start downloads the images. `SONO_IMAGE` in `.env` says which Sonomill you get:
 `SONO_IMAGE=ghcr.io/1maginated/sonomill:latest` is the newest release, `:beta` the Beta channel, and a version like
-`:0.4.0` stays on that version. The [Releases page](https://github.com/1maginated/sonomill/releases) lists what changed in
+`:0.5.0` stays on that version. The [Releases page](https://github.com/1maginated/sonomill/releases) lists what changed in
 each one.
 
 **4. Create the Navidrome admin.** Open `http://localhost:4533` and create the first account; it is the server's admin.
@@ -169,7 +169,7 @@ cp .env.example .env     # Windows PowerShell: Copy-Item .env.example .env
 
 Set your folders in `.env` as in step 2 and leave `SONO_IMAGE` empty. The first `docker compose up -d` then builds the image,
 which takes a few minutes. This gets the newest code on `main`; for a tested release add its tag to the clone:
-`git clone --branch v0.4.0 https://github.com/1maginated/sonomill`. The
+`git clone --branch v0.5.0 https://github.com/1maginated/sonomill`. The
 [updater](docs/UPDATING.md#the-updater-since-14-dec-2026) also needs this kind of install.
 
 ## B. pipx (no Docker)
@@ -207,7 +207,7 @@ sonomill setup
 MISSING. The home folder is `%USERPROFILE%\Sonomill` on Windows and `~/sonomill-home` on Linux and macOS (installs made before
 9 Dec 2026 keep `~/sonomill`), so it never clashes with a `git clone` of this repository. `sonomill home` prints it, and
 `SONO_HOME` changes it. For a tested release instead of the newest code, put its tag at the end:
-`pipx install git+https://github.com/1maginated/sonomill@v0.4.0`.
+`pipx install git+https://github.com/1maginated/sonomill@v0.5.0`.
 
 **3. Run Navidrome** with these two folders, and Sonomill finds everything by itself:
 

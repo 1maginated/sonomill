@@ -73,11 +73,11 @@ def find_inset(img):
     return l, t, r, b
 
 
-def classify(img, has_title=None, text_only=None):
+def classify(img, has_title=None, text_only=None, rule=covers_common.RULE):
     """-> (shape, info). info: {"content": box after bars, "inset": box or None, "aspect"}.
-    has_title / text_only: hints from the taxonomy labels or a vision model (None = unknown)."""
+    has_title / text_only: hints from the taxonomy labels or a vision model (None = unknown). rule: see covers_common.RULE."""
     im = _rgb(img)
-    box, _ = covers_common.trim_bars(im)
+    box, _ = covers_common.trim_bars(im, rule)
     inner = im.crop(box)
     inset = find_inset(inner)
     if inset:

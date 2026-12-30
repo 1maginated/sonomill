@@ -40,6 +40,8 @@ function Invoke-Py([string[]]$argList, [int]$TimeoutSec = 0) {
 }
 # 23 Nov 2026: the sound check may unload LM Studio's idle 17 GB model (lmroom.py); keep it unloaded across listeners, restore once at the end.
 $env:DISCOVERY_KEEP_ROOM = '1'
+# 30 Dec 2026: a sound check waits for a busy computer (engine.LISTEN_WAIT_S), but not once this run is 35 minutes old: the task ends at 1 h.
+$env:DISCOVERY_WAIT_UNTIL = [string]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 2100)
 function Step($name, $argList, [int]$TimeoutSec = 0) {
     $o = Invoke-Py (@('-m', 'sonomill.discovery.engine') + $argList) $TimeoutSec
     [System.IO.File]::AppendAllText($log, ('[{0}] {1} exit {2}: {3}{4}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $name, $LASTEXITCODE, $o.Trim(), [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))

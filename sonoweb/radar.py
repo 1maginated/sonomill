@@ -10,6 +10,8 @@ listener who didn't switch their own off under You > Preferences:
   3. Their new songs: releases that came out in the last few weeks, read from the artist's page on YouTube Music. When an
      artist isn't found there, Deezer is asked (deezer.py), then MusicBrainz, as Library > Following does
      (sonomill/ops/follow.py, roadmap 53). Their songs are then looked up on YouTube.
+     The day of an album isn't the day of its songs, so each song is checked by itself: when it came to YouTube, and the
+     year in its recording code where Deezer has one. An old song on a new album is left out, and so is one nobody can date.
      From an album only a few songs; live, karaoke and instrumental versions and songs the listener has are left out.
   4. The songs go through the request queue (kind "radar"), so the server's hourly limit, storage cap, blocked words and "is it
      here already" hold. They land in the playlist "Release Radar", newest first. They get no heart and use up none of the
@@ -60,6 +62,7 @@ MB_BUSY = 6                # ... or this many it refused at once because it is b
 DZ_GIVE_UP = 2             # the same for Deezer
 YT_BARE = 5                # YouTube Music isn't asked any more tonight after this many artists in a row whose page shows no releases
 LATE_DAYS = 10             # a release whose songs still aren't on YouTube after this many days isn't looked for any more
+MORE = 3                   # songs of one release looked at beyond radar_per_release, when the first ones turn out to be old
 YT_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 NOT_ARTISTS = {"", "various artists", "unknown artist", "unknown", "va"}
 _TAIL = r"(?:[\(\[][^\)\]]*\b(?:%s)\b[^\)\]]*[\)\]]|\s[-\u2013]\s[^-\u2013]*\b(?:%s)\b[^-\u2013]*$)"
@@ -159,17 +162,20 @@ def artists(songs, weights, limit=MAX_ARTISTS):
 def identify(artist, yt, mb, dz=None):
     """"yt:<channel>", "dz:<id>" or "mb:<id>" for this artist, or None when nobody can say which one it is. Raises when one of
     them couldn't be asked and the others don't know, so a bad night isn't remembered as "not found"."""
-    broke = []
-    for ask, service in ((_identify_yt, yt), (_identify_dz, dz), (_identify_mb, mb)):
+    broke, answered, page = [], False, False
+    for name, ask, service in (("YouTube Music", _identify_yt, yt), ("Deezer", _identify_dz, dz), ("MusicBrainz", _identify_mb, mb)):
         if service is None:
             continue
         try:
             got = ask(artist, service)
             if got:
                 return got
+            answered = True
         except Exception as e:                       # noqa: BLE001  YouTube Music's pages change; the next one is asked
-            broke.append(type(e).__name__)
-    if broke:
+            broke.append("%s: %s" % (name, type(e).__name__))
+            page = page or (ask is _identify_yt and isinstance(e, LookupError))
+    # YouTube Music answered with a page that isn't an artist's: that is no bad night, so what the others say counts
+    if broke and not (page and answered and len(broke) == 1):
         raise RuntimeError("couldn't be looked up (%s)" % ", ".join(broke))
     return None
 
@@ -247,12 +253,32 @@ def _published(yt, vid):
     return d[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", d) else ""
 
 
+def video_day(vid):
+    """The same from YouTube itself (yt-dlp), for where YouTube Music doesn't say. "" when it can't be read."""
+    try:
+        d = str(songsearch._ytdlp_json(["--no-playlist", "--ignore-no-formats-error", "--",
+                                        "https://www.youtube.com/watch?v=" + vid]).get("upload_date") or "")
+    except Exception:                                # noqa: BLE001  too slow, not to be had: nobody knows
+        return ""
+    return "%s-%s-%s" % (d[:4], d[4:6], d[6:]) if re.match(r"^\d{8}$", d) else ""
+
+
+def is_new(day, made, since, released):
+    """Is a song on a release of that day (released) new itself? day: when its video came out, or "". made: the year in its
+    recording code, or 0. None when nobody can tell. Last year's code is fine on a video that is new: a song is often recorded
+    in one year and comes out in the next."""
+    year = int(released[:4])
+    if (day and day < since) or (made and made < year - 1):
+        return False
+    return True if day or made >= year or (made and released[5:7] == "01") else None
+
+
 def _track(t, artist):
     names = ", ".join(a.get("name") or "" for a in t.get("artists") or [] if a.get("name")) or artist
     return {"vid": t["videoId"], "title": t.get("title") or "", "artist": names, "duration": int(t.get("duration_seconds") or 0)}
 
 
-def read_yt(aid, name, known, yt, today, since):
+def read_yt(aid, name, known, yt, today, since, per=3):
     """(new releases, release ids to remember) from one artist's YouTube Music page. known: ids read before, None the first
     time. A release with a day in the future is left for later. since and today are days ("2026-12-18")."""
     page = yt.get_artist(aid) or {}
@@ -273,49 +299,62 @@ def read_yt(aid, name, known, yt, today, since):
                 continue
             opened += 1
             album = yt.get_album(rid) or {}
-            tracks = [t for t in album.get("tracks") or [] if t.get("videoId") and t.get("isAvailable") is not False]
-            day = _published(yt, tracks[0]["videoId"]) if tracks else ""
-            if not day:
-                if first:
-                    seen.add(rid)
-                    continue
-                day = today                          # new on the page since the last look, with no day on it
-            if day > today or not tracks:
+            tracks = [_track(t, name) for t in album.get("tracks") or [] if t.get("videoId") and t.get("isAvailable") is not False]
+            if not tracks:
                 continue
+            tracks, days = pick(tracks, per + MORE), {}
+            for t in tracks:                         # each song's own day: an album can open with a single from two years ago
+                days[t["vid"]] = _published(yt, t["vid"])
+                if days[t["vid"]] > today or sum(d >= since for d in days.values()) >= per:
+                    break
+            if any(d > today for d in days.values()):
+                continue                             # not out yet, or only its singles are: read again once it is
             seen.add(rid)
+            fresh = [t for t in tracks if days.get(t["vid"], "") >= since]
+            day = max([days[t["vid"]] for t in fresh], default="")
+            if not any(days.values()) and not first:
+                fresh, day = tracks[:per], today     # new on the page since the last look, with no day on it
+            if not fresh:
+                continue
             # an old record that reached YouTube last week isn't new: its own year has to be the day's, or the year before
             y = str(album.get("year") or year)
-            if day < since or (y.isdigit() and int(day[:4]) - int(y) > (1 if day[5:7] == "01" else 0)):
+            if y.isdigit() and int(day[:4]) - int(y) > (1 if day[5:7] == "01" else 0):
                 continue
             out.append({"id": rid, "title": album.get("title") or r.get("title") or "", "date": day,
-                        "type": album.get("type") or r.get("type") or kind[:-1].title(), "tracks": [_track(t, name) for t in tracks][:60]})
+                        "type": album.get("type") or r.get("type") or kind[:-1].title(), "tracks": fresh})
     return out, seen
 
 
-def _on_youtube(rid, title, day, kind, tracks, per, search, today, name):
-    """(the release with its songs as they are on YouTube or None, is it done with?). The songs of a release from Deezer or
-    MusicBrainz are looked up by name, artist and length, and the artist's whole name has to be there. With none on YouTube yet
-    it is looked up again the next night, for LATE_DAYS after it came out."""
+def _on_youtube(rid, title, day, kind, tracks, per, search, video, today, since, name):
+    """(the release with its new songs as they are on YouTube or None, is it done with?). The songs of a release from Deezer or
+    MusicBrainz are looked up by name, artist and length, and the artist's whole name has to be there. Songs older than the
+    release are left out (is_new; video(id) is the day of a video). With none on YouTube yet, or none anybody can date, it is
+    looked up again the next night, for LATE_DAYS after it came out."""
     from sonomill.ops import playlist_sync, release_get
-    found, theirs = [], set(playlist_sync.words(name)) - {"the", "and"}
+    found, unsure, theirs = [], 0, set(playlist_sync.words(name)) - {"the", "and"}
 
     def by_them(q, n):
         return [c for c in search(q, n) or [] if theirs <= set(playlist_sync.words("%s %s" % (c.get("artist") or "", c.get("title") or "")))]
-    for t in pick(tracks, per):
+    may = [t for t in tracks if is_new("", t.get("made") or 0, since, day) is not False]       # the code costs no look-up
+    for t in pick(may, per + MORE):
         c = release_get.best(t, by_them)
-        if c:
+        new = is_new(video(c["ext_id"]), t.get("made") or 0, since, day) if c else None
+        if new:
             found.append({"vid": c["ext_id"], "title": t["title"], "artist": t["artist"], "duration": t["duration"]})
+        unsure += new is None                        # not on YouTube yet, or nobody knows how old it is
+        if len(found) + unsure >= per:
+            break
     if found:
         return {"id": rid, "title": title, "date": day, "type": kind, "tracks": found}, True
-    return None, day < (date.fromisoformat(today) - timedelta(days=LATE_DAYS)).isoformat()
+    return None, not unsure or day < (date.fromisoformat(today) - timedelta(days=LATE_DAYS)).isoformat()
 
 
-def read_dz(aid, name, known, dz, search, today, since, per):
+def read_dz(aid, name, known, dz, search, video, today, since, per):
     """(new releases, release ids to remember) of an artist on Deezer. known: ids read before."""
     known, out, seen = set(known or ()), [], set()
     for r in [r for r in deezer.released(aid, since, today, dz) if str(r["id"]) not in known][:READS_PER_ARTIST]:
         rel, done = _on_youtube(str(r["id"]), str(r.get("title") or ""), r["release_date"], str(r.get("record_type") or "").title(),
-                                deezer.songs(r["id"], dz), per, search, today, name)
+                                deezer.songs(r["id"], dz), per, search, video, today, since, name)
         if done:
             seen.add(str(r["id"]))
         if rel:
@@ -323,7 +362,7 @@ def read_dz(aid, name, known, dz, search, today, since, per):
     return out, seen
 
 
-def read_mb(aid, name, known, mb, search, today, since, per):
+def read_mb(aid, name, known, mb, search, video, today, since, per):
     """The same from MusicBrainz, for an artist neither YouTube Music nor Deezer shows."""
     from sonomill.ops import follow, release_get
     groups = follow.release_groups(aid, mb)
@@ -341,7 +380,7 @@ def read_mb(aid, name, known, mb, search, today, since, per):
         tracks = release_get.release_tracks(g["id"], mb)
         if tracks is None:                           # no answer about this one: the next night
             continue
-        rel, done = _on_youtube(g["id"], g.get("title") or "", day, g.get("primary-type") or "", tracks, per, search, today, name)
+        rel, done = _on_youtube(g["id"], g.get("title") or "", day, g.get("primary-type") or "", tracks, per, search, video, today, since, name)
         if done:
             seen.add(g["id"])
         if rel:
@@ -374,8 +413,9 @@ class _Net:
     once, and a service that doesn't answer stops being asked, since each of its calls can wait up to a minute and a half.
     A service that can't help tonight reads as None, and identify() leaves it out."""
 
-    def __init__(self, yt, mb, dz, deadline, log=print):
+    def __init__(self, yt, mb, dz, deadline, log=print, day=video_day):
         self._yt, self._mb, self._dz, self.deadline, self._pages, self.log = yt, mb, dz, deadline, {}, log
+        self._day, self._days = day, {}
         self._silent = self._busy = self._dz_silent = self._bare = 0
 
     def _due(self):
@@ -399,6 +439,21 @@ class _Net:
         if cid not in self._pages:
             self._pages[cid] = self.__getattr__("get_artist")(cid)
         return self._pages[cid]
+
+    def day(self, vid):
+        """The day a video came out, "" when nobody says: YouTube Music in a second where it helps, else YouTube in a few."""
+        if vid not in self._days:
+            d = ""
+            if self.music():
+                try:
+                    d = _published(self, vid)
+                except OutOfTime:
+                    raise
+                except Exception:                    # noqa: BLE001  YouTube is asked instead
+                    pass
+            self._due()
+            self._days[vid] = d or self._day(vid)
+        return self._days[vid]
 
     def shown(self, releases):
         """Did the pages YouTube Music found for an artist show releases? Where it isn't offered they are ordinary channel pages
@@ -450,16 +505,25 @@ def read(aid, name, shared, net, search, cfg, now):
     keep_from = (date.fromtimestamp(now) - timedelta(weeks=cfg["radar_weeks"])).isoformat()
     rec, (src, plain) = shared["artists"].get(aid), aid.split(":", 1)
     if src == "yt":
-        new, seen = read_yt(plain, name, rec and rec.get("seen"), net, today, keep_from)
+        new, seen = read_yt(plain, name, rec and rec.get("seen"), net, today, keep_from, cfg["radar_per_release"])
     elif src == "dz":
-        new, seen = read_dz(plain, name, rec and rec.get("seen"), net.dz, search, today, keep_from, cfg["radar_per_release"])
+        new, seen = read_dz(plain, name, rec and rec.get("seen"), net.dz, search, net.day, today, keep_from, cfg["radar_per_release"])
     else:
-        new, seen = read_mb(plain, name, rec and rec.get("seen"), net.mb, search, today, keep_from, cfg["radar_per_release"])
+        new, seen = read_mb(plain, name, rec and rec.get("seen"), net.mb, search, net.day, today, keep_from, cfg["radar_per_release"])
     rec = rec or {"seen": [], "releases": []}
-    rec.update(name=name, at=now, seen=(rec["seen"] + sorted(seen))[-600:],
+    rec.update(name=name, at=now, dated=1, seen=(rec["seen"] + sorted(seen))[-600:],
                releases=[r for r in rec["releases"] if r["date"] >= keep_from] + new)
     shared["artists"][aid] = rec
     return len(new)
+
+
+def undated(shared):
+    """Releases read before 30 Dec 2026 went by the album's day alone: they are read again, song by song."""
+    for rec in (shared.get("artists") or {}).values():
+        if not rec.get("dated"):
+            ids = {r["id"] for r in rec.get("releases") or []}
+            rec.update(dated=1, releases=[], seen=[s for s in rec.get("seen") or [] if s not in ids], at=0 if ids else rec.get("at") or 0)
+    return shared
 
 
 FOUND = {"yt": "YouTube Music", "dz": "Deezer", "mb": "MusicBrainz"}
@@ -760,7 +824,7 @@ def _people(only=None):
             yield {"id": nd, "username": name, "uid": u["uid"], "is_admin": u["uid"] == users.OWNER_UID}
 
 
-def run(dry=False, only=None, log=print, now=None, yt=None, mb=None, dz=None, search=None, people=None, budget=None):
+def run(dry=False, only=None, log=print, now=None, yt=None, mb=None, dz=None, search=None, people=None, budget=None, day=None):
     cfg = S.requests()
     if not (cfg["enabled"] and cfg["youtube_music"]):
         log("radar: song requests or YouTube Music are switched off, so nothing new is fetched")
@@ -768,9 +832,9 @@ def run(dry=False, only=None, log=print, now=None, yt=None, mb=None, dz=None, se
     from sonoweb import mydash
     from sonomill.ops import follow, playlist_sync
     now, search = now or time.time(), search or playlist_sync._ytm_search
-    net = _Net(yt, mb or follow._mb_default, dz or deezer.ask, _clock() + (budget or (DRY_BUDGET_S if dry else BUDGET_S)), log)
+    net = _Net(yt, mb or follow._mb_default, dz or deezer.ask, _clock() + (budget or (DRY_BUDGET_S if dry else BUDGET_S)), log, day or video_day)
     people = list(_people(only)) if people is None else people
-    shared, states, on = _read(shared_file()), {}, {}
+    shared, states, on = undated(_read(shared_file())), {}, {}
     today = date.fromtimestamp(now).isoformat()
     con = reqqueue.connect()
     try:
