@@ -173,8 +173,8 @@ const box = { console, esc: String, U: (p) => '/x' + p, toast: (m) => out.toast 
     head: { append(el) { made.push(el.src || el.href); if (/player.js/.test(el.src)) box.SonoPlayer = { live: false, start() { this.live = true; }, choose() {}, stop() { this.live = false; }, get() { return { live: this.live }; } }; setTimeout(() => el.onload()); } },
     createElement: (t) => (t === 'dialog' ? dlg : { querySelector: () => ({}) }) } };
 box.window = box; vm.createContext(box); vm.runInContext(read('playing.js'), box); box.ME = %s; box.SonoPlaying.start(box.ME);
-let played = 0; const press = () => box.SonoPlaying.press(() => played++), wait = () => new Promise((r) => setTimeout(r, 30));
-const yes = async () => { dlg.onclick({ target: { closest: () => ({ hasAttribute: (n) => n === 'data-yes' }) } }); await wait(); };
+let played = 0; const press = () => box.SonoPlaying.press(() => played++), wait = async (done) => { const end = Date.now() + (done ? 5000 : 30); while (Date.now() < end && !(done && done())) await new Promise((r) => setTimeout(r, 1)); };
+const yes = async () => { dlg.onclick({ target: { closest: () => ({ hasAttribute: (n) => n === 'data-yes' }) } }); await wait(() => played); };      // the outcome, not a fixed time: Windows timers are coarse
 (async () => { %s; out.played = played; out.files = made.length; console.log(JSON.stringify(out)); })();""" % (json.dumps(fresh or me), json.dumps(me), steps), last=True)
 
     LIS = {"user": {"username": "lis", "is_admin": False}, "admin_dashboard": False}
@@ -200,7 +200,7 @@ const yes = async () => { dlg.onclick({ target: { closest: () => ({ hasAttribute
         self.assertIn("Play music on this page?", r["said"])
 
     def test_with_the_player_on_it_plays_at_once(self):
-        r = self.go(dict(self.LIS, player={"on": True, "orbit": True, "share": "balanced"}), "await wait(); press(); out.now = played")
+        r = self.go(dict(self.LIS, player={"on": True, "orbit": True, "share": "balanced"}), "await wait(() => box.SonoPlayer && box.SonoPlayer.live); press(); out.now = played")
         self.assertEqual((r["now"], r["played"]), (1, 1))                     # in the press itself: a phone allows sound only then
 
     def test_the_menu_plays_only_with_the_player(self):
