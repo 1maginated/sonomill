@@ -121,6 +121,22 @@ def _probe(url):
         return False, "did not answer (%s)" % type(e).__name__
 
 
+def _port_words(new, cur):
+    """What a new port for the listener page breaks. 29 Dec 2026: the router's outside port was typed there, and the public address
+    answered with an error for an hour, because it still sent people to the old port."""
+    from sonomill.ops import funnelstat
+    at = funnelstat.page_port(cur["listener_web.base_path"])
+    msg = ""
+    if at and at != new:
+        msg = (" Your public address sends people to port %d on this computer. After the restart the listener page stops opening for "
+               "them, until you change that address to port %d too." % (at, new))
+    elif not at and cur["listener_web.public_url"]:
+        msg = " If a proxy or tunnel sends people to port %d, change it there too, or the page stops opening for them." % cur["listener_web.port"]
+    if _fast(cur)["set_up"]:
+        msg += " The port your router shows doesn't go here: it goes under Fast song path, in Outside port."
+    return msg
+
+
 def act(action, body, ctx):
     if not _allowed(ctx):
         return 403, {"error": "Connection settings can only be changed from the server, its tailnet or the listener page's Admin tab."}
@@ -143,7 +159,9 @@ def act(action, body, ctx):
                     ("over Tailscale" if clean["admin_web.access"] == "tailnet" else "on the server itself"))
         restart = X.needs_restart(diff)
         if restart:
-            msg += " %s apply after Sonomill restarts." % " and ".join(X.EDITABLE[k]["label"] for k in restart)
+            msg += " %s appl%s after Sonomill restarts." % (" and ".join(X.EDITABLE[k]["label"] for k in restart), "ies" if len(restart) == 1 else "y")
+        if "listener_web.port" in diff and not body.get("confirmed"):
+            msg += _port_words(clean["listener_web.port"], cur)
         ctx.need_confirm(body, msg)
         _s, errors = X.save({k: clean[k] for k in diff})
         if errors:

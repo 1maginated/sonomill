@@ -43,7 +43,8 @@ EDITABLE = {
     "listener_web.host": {"kind": "bind", "default": "127.0.0.1", "label": "Listen on", "restart": True,
                           "help": "127.0.0.1 = only this computer (Tailscale and a reverse proxy on this computer still work). "
                                   "0.0.0.0 = every network, for LAN only setups."},
-    "listener_web.port": {"kind": "int", "range": (1024, 65535), "default": 4541, "label": "Port", "restart": True},
+    "listener_web.port": {"kind": "int", "range": (1024, 65535), "default": 4541, "label": "The listener page's own port", "restart": True,
+                          "help": "The port the page uses on this computer, not one your router shows."},
     "listener_web.trusted_proxies": {"kind": "proxies", "default": ["loopback"], "label": "Trusted proxies",
                                      "help": "Proxies whose X-Forwarded-For is believed: loopback, local, private, none, "
                                              "or addresses and ranges."},
