@@ -35,6 +35,7 @@ NO_SCREEN = {
     **{"local_models." + k: "an exact model id; Settings > AI and Worker picks it" for k in ("big", "small", "tagger", "artist", "laptop_big")},
     "config.lm_link_device": "only for LM Studio's own link between two computers",
     "listener_web.enabled": "off would close the page the Admin tab is opened from",
+    "listener_web.player": "the player is still being built; its switch comes with the player page (roadmap 79d)",
     "admin_web.enabled": "off would close this dashboard for everyone away from the server",
     "admin_web.dashboard_port": _FOLDER,
     "admin_web.recheck_minutes": _TUNING,
