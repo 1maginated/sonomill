@@ -641,7 +641,7 @@ def sec_skips(db, nd2vid, S, plays, np_path, now):
         return {"starts": 0}
     lib = [(nd2vid[nd_id], title, artist, d) for nd_id, _path, title, artist, d, _lyr in db["songs"]]
     cand, dur, by_v = skipdata.lookups(lib, plays)
-    events, cnt = skipdata.classify(rows, cand, dur, by_v, now)
+    events, cnt = skipdata.classify(skipdata.mark_faults(rows, skipdata.player_faults()), cand, dur, by_v, now)
     by_song = defaultdict(lambda: [0, 0])    # song id -> [completed, skipped]
     bins = Counter()
     for e in events:

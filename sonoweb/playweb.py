@@ -15,7 +15,8 @@ POST /api/play/report   {"play", "song", "listened", "position", "reason", "sour
     - The first report tells Navidrome "now playing", so Sonomill's own skip data sees the start as it does for any other app.
     - At half the song or four minutes the play is counted in Navidrome, once, with the time it started.
     - "reason" says how it ended: finished, next, notforme, chosen (another song was picked), error, closed. Only "next" and
-      "notforme" are the listener turning a song down; an error or a closed page never is. The station (79d) reads these.
+      "notforme" are the listener turning a song down; an error or a closed page never is. The station (79d) reads these, and
+      faults() keeps such ends out of the skips that the daily mixes and Radio count (sonomill/listening/skipdata.py).
 """
 import json
 import re
@@ -39,8 +40,8 @@ RANGE = re.compile(r"bytes=(\d+-\d*|-\d+)")
 PASS_ON = ("Content-Range", "Content-Length", "Accept-Ranges", "Last-Modified", "ETag")
 
 SCHEMA = """
-create table if not exists player_plays (nd_user text, play text, uid text, song text, started real, seen real, length real,
-  listened real, position real, reason text default '', source text default '', counted integer default 0,
+create table if not exists player_plays (nd_user text, play text, uid text, song text, title text default '',
+  started real, seen real, length real, listened real, position real, reason text default '', source text default '', counted integer default 0,
   primary key (nd_user, play));
 create index if not exists player_plays_when on player_plays (nd_user, started);
 """
@@ -203,15 +204,16 @@ def report(user, body, ApiError, now=None):
 
 def _begin(con, sub, user, play, song, source, now, ApiError):
     try:
-        length = _seconds((sub.call("getSong.view", id=song).get("song") or {}).get("duration"))
+        about = sub.call("getSong.view", id=song).get("song") or {}
     except ndclient.NDError as e:
         if e.code == 70:
             raise ApiError(404, "That song isn't in your library any more.") from None
         raise ApiError(503, "The music server isn't answering. Try again in a minute.") from None
     with con:
-        new = con.execute("insert or ignore into player_plays (nd_user, play, uid, song, started, seen, length, listened, position, source) "
-                          "values (?, ?, ?, ?, ?, ?, ?, 0, 0, ?)",
-                          (user["id"], play, user.get("uid") or "", song, now, now, length, source)).rowcount
+        new = con.execute("insert or ignore into player_plays (nd_user, play, uid, song, title, started, seen, length, listened, position, "
+                          "source) values (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)",
+                          (user["id"], play, user.get("uid") or "", song, str(about.get("title") or ""), now, now,
+                           _seconds(about.get("duration")), source)).rowcount
     if new:
         try:
             sub.call("scrobble.view", id=song, submission="false")
@@ -247,3 +249,16 @@ def plays(nd_user, since=0.0, con=None):
     finally:
         if own:
             con.close()
+
+
+def faults(uid, since=0.0):
+    """[(when it started, title)] of this listener's plays that stopped by an error or a closed page, for skipdata.py: Navidrome
+    saw them start and never saw them counted, which looks the same as a skip. Never creates the database."""
+    if not reqqueue.db_path().exists():
+        return []
+    con = connect()
+    try:
+        return [(r["started"], r["title"]) for r in con.execute(
+            "select started, title from player_plays where uid = ? and started >= ? and reason in ('error', 'closed')", (uid, since))]
+    finally:
+        con.close()
