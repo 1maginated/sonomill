@@ -120,14 +120,14 @@ export function statList(b) {
 // plain names for the feedhealth checks, shared by Today and System > Backups
 const CHECK_NAME = { 'Navidrome DB backup': 'Music database backup', 'Google Drive backup': 'Cloud backup', 'Google Drive uploads': 'Drive uploads',
   'AmpSonic starts': 'Phone plays recorded', 'browser listens': 'Browser listens recorded', 'scheduled tasks': 'Scheduled tasks', dependencies: 'Dependencies',
-  'feed checks': 'Safety checks', 'listener isolation': 'Listeners kept apart', 'plugin starts': 'Plugin plays recorded', 'public link': 'Public link', 'dashboard access': 'Dashboard access', 'system drive': 'System drive' };
+  'feed checks': 'Safety checks', 'listener isolation': 'Listeners kept apart', 'plugin starts': 'Plugin plays recorded', 'public link': 'Public link', 'direct link': 'Direct link', 'dashboard access': 'Dashboard access', 'system drive': 'System drive' };
 
-// a checklist row: dot + name + one line of text. Used by Safety (Today) and Backups (System).
+// a checklist row: dot + name + one line of text, and under it the technical part when the check has one (detail; not on a row that links on). Used by Safety (Today) and Backups (System).
 export function checkRow(c, href) {
   c = Object.assign({}, c, { name: CHECK_NAME[c.name] || String(c.name || '').replace(/^listener /, 'Listener ') });
   const lv = c.level === 'bad' ? 'bad' : c.level === 'warn' ? 'warn' : c.level === 'ok' ? 'ok' : 'off';
   const word = { ok: 'OK', warn: 'Check', bad: 'Problem', off: 'Unknown' }[lv];
   const t = String(c.text || '').replace(/\bsnapshot [0-9a-f]{12,}:\s*/i, '').replace(/\s*\(navidrome_backup_[^)]*\)/, '');   // ids and file names add nothing here
-  const inner = `<span class="dot" data-s="${lv}" aria-hidden="true"></span><span class="ck-n">${esc(c.name)}</span><span class="ck-t">${esc(t)}</span><span class="sr-only">${word}</span>`;
+  const inner = `<span class="dot" data-s="${lv}" aria-hidden="true"></span><span class="ck-n">${esc(c.name)}</span><span class="ck-t">${esc(t)}${c.detail && !href ? `<span class="ck-d">${esc(c.detail)}</span>` : ''}</span><span class="sr-only">${word}</span>`;
   return href ? `<a class="ck" data-l="${lv}" href="${esc(href)}">${inner}</a>` : `<div class="ck" data-l="${lv}">${inner}</div>`;
 }

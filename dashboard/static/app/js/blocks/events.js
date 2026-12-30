@@ -27,7 +27,7 @@ export function eventRow(e) {
   const lv = e.level === 'bad' ? 'bad' : e.level === 'warn' ? 'warn' : 'off';
   const tag = lv === 'bad' ? '<span class="tag solid">Problem</span>' : lv === 'warn' ? '<span class="tag">Check</span>' : '';
   const when = e.t ? `<span class="when">${esc(fmtAge(Date.now() / 1000 - e.t))}</span>` : '';
-  return `<a class="arow" href="${esc(href)}" data-l="${lv}" data-tier="${esc(e.tier || '')}" title="${esc(e.text)}">
+  return `<a class="arow" href="${esc(href)}" data-l="${lv}" data-tier="${esc(e.tier || '')}" title="${esc(e.detail ? e.text + ' ' + e.detail : e.text)}">
     <span class="dot" data-s="${lv}" aria-hidden="true"></span>${tag}<span class="tx">${esc(e.text)}</span><span class="src">${esc(sourceTitle(e.source))}</span>${when}</a>`;
 }
 
