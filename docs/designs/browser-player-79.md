@@ -212,7 +212,9 @@ library, is asked at the first sign-in, and can change it either way at any time
   all their apps, so saving ours would wipe the queue left in another app.
 - **A play counts once,** after half the song or four minutes *listened to*, not by position. Every end has a reason (finished,
   next, not for me, error, closed), so a broken file never looks like a skip.
-- **After an error:** the same song at the same second, then the next song, and a stop with a message after three failures in a row.
+- **After an error in a song:** the same song at the same second, then the next song, and a stop with a message after three failures in a
+  row. **When the server doesn't answer** (it restarts, or the connection is gone) every song would fail, so the player waits for it with
+  the same song, up to a minute, and then stops there. A song that breaks while it is paused is fetched again at Play.
 
 ### Picking the next song
 
