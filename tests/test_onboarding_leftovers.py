@@ -123,11 +123,6 @@ class Styles(unittest.TestCase):
                     bad.append("%s: %s" % (p.name, m.group(0)[:90]))
         self.assertEqual(bad, [])
 
-    def test_a_playlists_status_may_wrap_on_home(self):
-        css = (ROOT / "sonoweb" / "static" / "style.css").read_text(encoding="utf-8")
-        self.assertRegex(css, r"\.rows\.said \.status \{[^}]*white-space: normal")
-        self.assertIn('class="rows said"', (ROOT / "sonoweb" / "static" / "home.js").read_text(encoding="utf-8"))
-
     def test_no_page_names_the_original_servers_folder(self):
         self.assertEqual([p.name for p in (APP / "js").rglob("*.js")
                           if re.search(r"""['"`>]C:\\\\navidrome""", p.read_text(encoding="utf-8"))], [])

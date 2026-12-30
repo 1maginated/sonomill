@@ -71,6 +71,7 @@ details.tooling .tgrp-h { display: none; }
 .ck .dot { align-self: center; }
 .ck .ck-n { font-weight: 600; }
 .ck .ck-t { color: var(--text-2); font-size: var(--fs-caption); overflow-wrap: anywhere; }
+.ck .ck-d { display: block; margin-top: 2px; color: var(--text-2); }
 a.ck:hover { background: var(--surface-2); text-decoration: none; }
 .ck[data-l="warn"], .ck[data-l="bad"] { background: var(--surface-2); }
 .ck[data-l="warn"] .ck-t, .ck[data-l="bad"] .ck-t { color: var(--text); }

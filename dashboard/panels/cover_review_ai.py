@@ -174,6 +174,8 @@ def act(action, body, ctx):
         except Exception as e:
             ctx.log("cover review: covers in the out folder were not checked (%s)" % e)
         (its, hidden), mine, night = _items(cov), C.items(cov), _quiet()
+        if C._names["why"]:
+            ctx.log("cover review: Navidrome's list of songs couldn't be read, so no cover is hidden (%s)" % C._names["why"])
         applied = body.get("status") == "applied"
         order, q = str(body.get("order") or "new"), str(body.get("q") or "")[:64]
         if applied:

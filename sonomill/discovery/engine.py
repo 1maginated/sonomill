@@ -701,6 +701,35 @@ LISTEN_TOP = 24                # candidates previewed per listener
 LISTEN_BUDGET_S = 300          # seconds for previews + fingerprints per listener; past it the Mix ranking stands
 PREVIEW_SECONDS = 45           # the middle 45 s, the same part embed-songs.py fingerprints for library songs
 LISTEN_FREE_GB = 6.0           # free RAM to make (lmroom.py) before fingerprints: embed-songs.py --clips needs 5 GiB to start
+# 30 Dec 2026: on 28 Dec all three listeners' songs were ranked without it, because at that very moment the 8-minute sync ran or a
+# model was in use. It now waits for that to be over and tries again, instead of giving up at the first no.
+LISTEN_WAIT_S = 360            # seconds a listener's sound check waits, on top of its budget ...
+LISTEN_RETRY_S = 30            # ... and how often it asks. run-discovery.ps1 sets DISCOVERY_WAIT_UNTIL (unix time): no waiting after it,
+                               # so the last listener still fits in the task's 1 h limit
+CLIPS_SKIPPED = 3              # embed_songs.py's exit code for "the pipeline is busy or memory is short"
+LAST_PLAN = "last-plan.json"   # what the page says about the newest plan (feedhealth.py)
+# what a note of listen_scores() means in plain words, and whether it is an unlucky moment (True) or how this install is set up
+SOUND_OFF = (("DISCOVERY_LISTEN=0", "it is switched off", False), ("--no-listen", "it is switched off", False),
+             ("no seed song has a vector", "there is no sound data of their songs yet", False),
+             ("library vectors unreadable", "there is no sound data of their songs yet", False),
+             ("model Python not found", "the sound models aren't installed", False),
+             ("pipeline run active", "another Sonomill job was running", True), ("memory short", "there wasn't enough free memory", True),
+             ("budget", "it ran out of time", True), ("previews downloaded", "too few previews could be downloaded", True))
+
+
+def sound_off(note):
+    """(why the sound check didn't run, in plain words, was it only that moment) from its note, None when it ran."""
+    if note.startswith("sound check on"):
+        return None
+    return next(((words, moment) for part, words, moment in SOUND_OFF if part in note), ("it failed", True))
+
+
+def _wait_until(now):
+    """The time until which a sound check may wait for a busy computer."""
+    try:
+        return min(now + LISTEN_WAIT_S, float(os.environ["DISCOVERY_WAIT_UNTIL"]))
+    except (KeyError, ValueError):
+        return now + LISTEN_WAIT_S
 
 
 def ytdlp_reason(err: str) -> str:
@@ -913,8 +942,9 @@ def listen_scores(cands, seeds, groups=None, budget_s=LISTEN_BUDGET_S):
     """Step 2: ({video id: sound score}, note, {model: {video id: raw vector}}). Each candidate's preview is fingerprinted with
     the library's models and settings (embed-songs.py --clips, model Python) and compared with the listener's seed songs the way
     radio.py compares library songs (CLAP/MERT blend, centred on the library mean, seed-weighted cosine), taste by taste: the
-    score is the one for the closest taste (groups: {seed: taste}; a seed without one stands alone). Any missing piece, a
-    failed memory check or the time budget gives ({}, reason, {}): the Mix ranking stands and the run goes on."""
+    score is the one for the closest taste (groups: {seed: taste}; a seed without one stands alone). While another job runs or
+    memory is short it waits and tries again (LISTEN_WAIT_S). Any missing piece, a computer that stays busy or the time budget
+    gives ({}, reason, {}): the Mix ranking stands and the run goes on."""
     t0 = time.time()
     if os.environ.get("DISCOVERY_LISTEN", "1") == "0":
         return {}, "sound check off (DISCOVERY_LISTEN=0)", {}
@@ -939,26 +969,35 @@ def listen_scores(cands, seeds, groups=None, budget_s=LISTEN_BUDGET_S):
             return {}, f"sound check off: only {len(clips)} of {len(cands)} previews downloaded", {}
         listf, vecf = work / "clips.json", work / "vectors.npz"
         listf.write_text(json.dumps([str(p) for p in clips.values()]), encoding="utf-8")
-        # 23 Nov 2026: LM Studio's 17 GB model sat in RAM (free 1.0 GiB < 5), so the check skipped every time. Unload idle
-        # server models first (lmroom.py records how they were loaded); put them back below, or at the end of run-discovery.ps1.
-        try:
-            from sonomill.models import lmroom
-            room = lmroom.make_room(LISTEN_FREE_GB, by="discovery " + _users.current())
-        except Exception as e:
-            room = f"room check failed ({e!r})"
-        room = f" ({room})" if room else ""
-        left = int(t0 + budget_s - time.time())
-        if left < 30:
-            return {}, f"sound check off: previews used the {budget_s} s budget{room}", {}
         import subprocess
-        try:
-            from sonomill import audio
-            cmd = audio.venv_command(AI_PY, EMBED_SONGS, ["--clips", listf, "--out", vecf, "--models", ",".join(weights)])
-            if not AI_PY.exists():
-                cmd = [sys.executable, "-m", SOUND_DATA, "clips", "--clips", str(listf), "--out", str(vecf)]
-            r = subprocess.run(cmd, cwd=str(BASE_DIR), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=left)
-        except subprocess.TimeoutExpired:
-            return {}, f"sound check off: fingerprints ran past the {budget_s} s budget{room}", {}
+        from sonomill import audio
+        cmd = audio.venv_command(AI_PY, EMBED_SONGS, ["--clips", listf, "--out", vecf, "--models", ",".join(weights)])
+        if not AI_PY.exists():
+            cmd = [sys.executable, "-m", SOUND_DATA, "clips", "--clips", str(listf), "--out", str(vecf)]
+        t1 = time.time()
+        until, waited = _wait_until(t1), 0.0
+        while True:
+            # 23 Nov 2026: LM Studio's 17 GB model sat in RAM (free 1.0 GiB < 5), so the check skipped every time. Unload idle
+            # server models first (lmroom.py records how they were loaded); put them back below, or at the end of run-discovery.ps1.
+            try:
+                from sonomill.models import lmroom
+                room = lmroom.make_room(LISTEN_FREE_GB, by="discovery " + _users.current())
+            except Exception as e:
+                room = f"room check failed ({e!r})"
+            room = f" ({room})" if room else ""
+            left = int(t0 + budget_s + waited - time.time())
+            if left < 30:
+                return {}, f"sound check off: previews used the {budget_s} s budget{room}", {}
+            try:
+                r = subprocess.run(cmd, cwd=str(BASE_DIR), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=left)
+            except subprocess.TimeoutExpired:
+                return {}, f"sound check off: fingerprints ran past the {budget_s} s budget{room}", {}
+            if r.returncode != CLIPS_SKIPPED or time.time() + LISTEN_RETRY_S > until:
+                break
+            time.sleep(LISTEN_RETRY_S)                          # busy: nothing was fingerprinted, so this isn't the budget's time
+            waited = time.time() - t1
+        if waited:
+            room = f", waited {int(waited)} s{room}"
         if r.returncode != 0 or not vecf.exists():
             return {}, "sound check off: " + ytdlp_reason((r.stdout or "") + "\n" + (r.stderr or "")) + room, {}
         z = np.load(vecf, allow_pickle=False)
@@ -1210,8 +1249,8 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
 
     # 2b. Step 2: hear the best candidates when possible. 24 Dec 2026 (roadmap 79a): the Mixes' order stands, and sound moves a
     # song a little or drops one that is like none of your tastes; before, sound alone decided the order.
-    sound_note, new_vecs = "sound check off (--no-listen)", {}
-    if listen and eligible and len(planned) < cap_left:
+    sound_note, new_vecs, wanted = "sound check off (--no-listen)", {}, bool(eligible) and len(planned) < cap_left
+    if listen and wanted:
         # a YouTube-match seed is heard as the SoundCloud / Bandcamp song itself (that one has library vectors)
         sound, sound_note, new_vecs = listen_scores(eligible[:LISTEN_TOP], [(via[s][0] if s in via else s, w, r) for s, w, r in seeds],
                                                     taste_groups())
@@ -1348,7 +1387,15 @@ def plan_week(engine, now: datetime.datetime, cohort: str, apply: bool = False, 
             save_trial_vectors(new_vecs, {p["video_id"] for p in planned})
         except Exception as e:
             print(f"Trial vectors not saved ({e!r}); the mixes place these songs the old way")
+    off = sound_off(sound_note) if wanted else None
+    try:
+        atomic_write_json(DIGEST_DIR / LAST_PLAN, {"t": int(time.time()), "cohort": cohort, "planned": len(planned), "sound": wanted and not off,
+                                                  "why": off[0] if off else "", "moment": bool(off and off[1])})
+    except OSError:
+        pass                                              # only the page's words are lost
     engine.save()
+    if off and off[1]:
+        print(f"These songs were ranked without the sound check, because {off[0]}")
     print(f"Planned {len(planned)} tracks for {cohort}")
     return 0
 

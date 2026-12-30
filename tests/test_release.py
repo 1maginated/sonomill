@@ -5,7 +5,10 @@ match sonomill/__init__.py, a missing or undated section, and an empty section a
 Unreleased section; the workflow runs only by hand and passes the version through an env var, not into the script text.
 """
 import importlib.util
+import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,8 +58,33 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertEqual(notes, "### Fixed\n- A thing.")
 
     def test_leading_v_is_accepted(self):
-        notes, err = RN.check("v0.2.0", self.repo)
-        self.assertIsNone(err)
+        for typed in ("v0.2.0", "V0.2.0", " 0.2.0 "):
+            notes, err = RN.check(typed, self.repo)
+            self.assertIsNone(err, typed)
+            self.assertEqual(RN.number(typed), "0.2.0")
+        self.assertIn("not a version", RN.check("vv0.2.0", self.repo)[1])
+
+    def test_a_wrong_number_names_the_right_one(self):
+        self.assertIn("is 0.2.0", RN.check("2.0", self.repo)[1])
+
+    def run_script(self, *args):
+        """The script as the workflow runs it, with a summary file. Returns (exit code, stdout, summary text)."""
+        script = self.repo / ".github" / "scripts" / "release_notes.py"
+        script.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / ".github" / "scripts" / "release_notes.py", script)
+        page = self.repo / "summary.md"
+        r = subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True, encoding="utf-8",
+                           env=dict(os.environ, GITHUB_STEP_SUMMARY=str(page)))
+        return r.returncode, r.stdout, page.read_text(encoding="utf-8") if page.exists() else ""
+
+    def test_number_prints_the_number_without_the_v(self):
+        self.assertEqual(self.run_script("--number", "v0.2.0"), (0, "0.2.0\n", ""))
+
+    def test_a_refusal_shows_its_reason_in_the_run_summary(self):
+        code, out, page = self.run_script("--number", "2.0")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("'2.0' is not a version like 1.2.3", page)
+        self.assertIn("Nothing was published", page)
 
     def test_last_section_drops_link_references(self):
         self.set_version("0.1.0")
@@ -116,11 +144,15 @@ class RepoFilesTest(unittest.TestCase):
         self.assertIn("workflow_dispatch:", wf)
         self.assertNotIn("push:", wf)
         self.assertIn("release_notes.py", wf)
-        # The typed version must reach the shell only through an env var (no script injection). 16 Dec 2026: or as the
-        # tag handed to the image workflow (images.yml), which checks it with image_tags.py before any shell uses it.
+        # The typed version must reach the shell only through an env var (no script injection), and only the check job
+        # reads it: the tag, the notes and the image use the number that job checked, so a typed v can't be doubled.
+        uses = [line.strip() for line in wf.splitlines() if "inputs.version" in line]
+        self.assertEqual(uses, ["TYPED: ${{ inputs.version }}"])
         for line in wf.splitlines():
-            if "${{ inputs.version }}" in line:
-                self.assertRegex(line.strip(), r"^(VERSION: \$\{\{ inputs\.version \}\}|tag: v\$\{\{ inputs\.version \}\})$")
+            if "outputs.version }}" in line:
+                self.assertRegex(line.strip(), r"^(version: \$\{\{ steps\.ready\.outputs\.version \}\}|"
+                                               r"VERSION: \$\{\{ needs\.check\.outputs\.version \}\}|"
+                                               r"tag: v\$\{\{ needs\.check\.outputs\.version \}\})$")
         tests = (REPO / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
         self.assertIn("workflow_call:", tests)
 

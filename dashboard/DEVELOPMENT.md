@@ -129,7 +129,7 @@ The design brief is docs/UI-01_DESIGN_BRIEF.md, approved by the owner on 20 Nov 
 | `laptop.py` | laptop link, its ComfyUI, status-agent and LM Studio ports | port checks, laptop agent |
 | `listening_now.py` | data for the Listening page: now playing, today, 14 days, skipped a lot, recent starts | `skipdata.read_starts()` + `classify()`, database copy every 120 s |
 | `covers.py` | outpainting run, gate, library coverage, runner events | `D:\Music\covers\run-status.json`, `run-log.jsonl`, `covers-manifest.jsonl`, `out\` |
-| `tasks.py` | scheduled tasks (edit `NAMES` to add) | Task Scheduler |
+| `tasks.py` | scheduled tasks: Sonomill's in `NAMES`, a server's own in `watch_tasks` (config.json) | Task Scheduler |
 | `pipeline.py` | genre verdicts, artist tiers and search budget, ReplayGain | `genre-results.jsonl`, `artist-evidence.jsonl`, `artist-web*.json*`, replaygain files |
 | `listening.py` | plays, skips, genres, artists, latest starts | `digest\digest.json`, `digest\nowplaying.jsonl` |
 | `design_lab.py` | design lab runs: state, heartbeat (marked stopped after 15 minutes without an update), stages, candidates and scores, links to the run folder | `_dev\design-lab\status.json`, `latest.txt`, `<run>\` |

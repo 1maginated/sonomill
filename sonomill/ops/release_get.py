@@ -139,7 +139,7 @@ def request_release(rg, mb=follow._mb_default, search=None, submit=None, user=No
         if not cand:
             missed.append(t["title"])
             continue
-        it = dict(cand, source=cand.get("source") or "ytm")
+        it = dict(cand, source=cand.get("source") or "ytm", track=t["id"])   # track: which song of the release this is
         ok, ans = submit(user, it)
         if ok:
             requested += 1

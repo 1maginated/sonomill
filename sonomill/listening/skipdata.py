@@ -9,7 +9,8 @@ the scrobbles:
   completed  a scrobble for that song falls between this start and the next start (same user and player)
   skipped    no scrobble, and the next start came before the song could have finished
   open       the latest start, no scrobble yet (may still be playing)
-  unknown    no scrobble and a long gap (paused, walked away, app closed): not called a skip
+  unknown    no scrobble and a long gap (paused, walked away, app closed), or a play in Sonomill's own player that ended with an
+             error or a closed page: not called a skip
 
 Dislike weight of a song (what the mixes use):
   every skip counts 1.0 if you left within 10 s, 0.8 within 30 s, 0.5 up to half the song, 0.3 after that;
@@ -166,6 +167,28 @@ def read_starts(path=None, api_path=None, plugin_path=None, streams_path=None, s
     return merge_tiers([plug, log_rows, _read_rows(api_path or API_STARTS), streams])
 
 
+def mark_faults(rows, faults, window=SAME_START_SEC):
+    """30 Dec 2026 (roadmap 79d): the rows, with "fault" on each start that Sonomill's own player says ended with an error or a closed
+    page (playweb.faults: [(time, title)]). Each fault marks one start at most, the nearest."""
+    rows = list(rows)
+    for t, title in faults:
+        near = [i for i, r in enumerate(rows) if r["title"] == title and abs(float(r["t"]) - t) <= window and not r.get("fault")]
+        if near:
+            i = min(near, key=lambda i: abs(float(rows[i]["t"]) - t))
+            rows[i] = dict(rows[i], fault=True)
+    return rows
+
+
+def player_faults(uid=None):
+    """The faults Sonomill's own player noted for one listener (None = the one this run is for), for mark_faults()."""
+    try:
+        from sonomill.core import users
+        from sonoweb import playweb
+        return playweb.faults(uid or users.current(), time.time() - WINDOW_DAYS * 86400)
+    except Exception:
+        return []
+
+
 def lookups(songs, scrobbles):
     """songs [(id, title, artist, duration)], scrobbles [(time, id)] -> (cand, dur, by_v) for classify."""
     cand, dur = defaultdict(set), {}
@@ -182,7 +205,7 @@ def classify(rows, cand, dur, by_v, now):
     """-> (events, counts). events: [{"t", "id", "outcome", "listened", "bin"}] for starts that match exactly one
     library song (bin 0-3 only for skips: under 10 s, 10-30 s, 30 s to half the song, more than half).
     counts: starts, unmatched, ambiguous, completed, skipped, open, unknown."""
-    streams = defaultdict(list)          # (user, player) -> [(time, song id or None, title)]
+    streams = defaultdict(list)          # (user, player) -> [(time, song id or None, title, ended by a fault)]
     cnt = Counter()
     for r in rows:
         vs = cand.get((r["title"], r["artist"]), set())
@@ -192,10 +215,10 @@ def classify(rows, cand, dur, by_v, now):
             continue                     # the same ping twice (a seek or reconnect), not a new start
         if v is None:
             cnt["unmatched" if not vs else "ambiguous"] += 1
-        s.append((r["t"], v, r["title"]))
+        s.append((r["t"], v, r["title"], bool(r.get("fault"))))
     events = []
     for s in streams.values():
-        for i, (t, v, _title) in enumerate(s):
+        for i, (t, v, _title, fault) in enumerate(s):
             cnt["starts"] += 1
             if v is None:
                 continue
@@ -211,7 +234,7 @@ def classify(rows, cand, dur, by_v, now):
                 ev["outcome"] = "open" if now - t < d + 180 else "unknown"
             else:
                 gap = nxt - t
-                if gap <= (d + 30 if d else 600):
+                if gap <= (d + 30 if d else 600) and not fault:
                     half = d / 2 if d else 120
                     ev.update(outcome="skipped", listened=gap, bin=0 if gap < 10 else 1 if gap < 30 else 2 if gap < half else 3)
                 else:
@@ -244,13 +267,14 @@ def _read_db(uid=None):
     return [(_stem(p), t, a, dd) for p, t, a, dd in songs], [(float(t), _stem(p)) for t, p in scr]
 
 
-def events(uid=None):
-    """One user's judged starts (users.py uid; None = the owner), cached for the life of the process.
+def events(uid=None, fresh=False):
+    """One user's judged starts (users.py uid; None = the owner), cached for the life of the process; fresh reads them again, for
+    the player's station in the listener page's server, which runs for weeks.
     [] when nothing was captured or on any problem."""
     for k in ("events", "net"):              # recommend_backtest.py resets both to None
         if _cache[k] is None:
             _cache[k] = {}
-    if uid in _cache["events"]:
+    if uid in _cache["events"] and not fresh:
         return _cache["events"][uid]
     ev = []
     try:
@@ -260,7 +284,7 @@ def events(uid=None):
         if rows:
             songs, scr = _read_db(uid)
             cand, dur, by_v = lookups(songs, scr)
-            ev, _ = classify(rows, cand, dur, by_v, time.time())
+            ev, _ = classify(mark_faults(rows, player_faults(uid)), cand, dur, by_v, time.time())
     except Exception:
         ev = []
     _cache["events"][uid] = ev
@@ -354,7 +378,7 @@ def main():
     songs, scr = _read_db()
     title = {sid: (t or sid) for sid, t, _a, _d in songs}
     cand, dur, by_v = lookups(songs, scr)
-    ev, cnt = classify(rows, cand, dur, by_v, time.time())
+    ev, cnt = classify(mark_faults(rows, player_faults()), cand, dur, by_v, time.time())
     print("completed %d, skipped %d, open %d, unknown %d, not matched to one song %d" % (
         cnt["completed"], cnt["skipped"], cnt["open"], cnt["unknown"], cnt["unmatched"] + cnt["ambiguous"]))
     net = dislikes()

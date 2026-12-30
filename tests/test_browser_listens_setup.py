@@ -59,6 +59,7 @@ class Page(Temp):
                   mock.patch.object(users, "receiver_tokens", lambda: {t: u for t, u in TOKENS.items() if u != "u1"}),
                   mock.patch.object(users, "HERE", self.tmp),
                   mock.patch.object(server, "get_session", lambda sid: self.sessions.get(sid)),
+                  mock.patch.object(server, "uid_for", {u["id"]: u["uid"] for u in (USER, USER2, OWNER)}.get),
                   mock.patch.object(server, "log", self.logged.append)):
             p.start()
             self.addCleanup(p.stop)

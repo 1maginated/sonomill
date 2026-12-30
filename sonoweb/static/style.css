@@ -104,12 +104,7 @@ body { margin: 0; color: var(--text); font-size: var(--page-text); line-height: 
    under the mouse and after a tap on a phone (touch keeps :hover). The pill is the only background a tab gets. */
 .tab:hover:not(:disabled) { background: transparent; transform: none; }
 .tab.on, .tab.on:hover { color: var(--on-ink); }
-.findpill { margin-left: auto; flex: 0 1 360px; display: flex; align-items: center; gap: 10px; min-height: var(--hit); padding: 0 14px; border-radius: var(--r-pill);
-            border: 1px solid var(--line); background: var(--g-fill-2); color: var(--text-2); font: var(--fw-regular) var(--fs-body)/var(--lh-body) var(--font); cursor: pointer; text-align: left; }
-.findpill span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.findpill kbd { font: var(--fw-strong) var(--fs-caption)/var(--lh-caption) var(--font); border: 1px solid var(--line-strong); border-radius: 6px; padding: 1px 6px; }
 .adminlink { display: inline-flex; align-items: center; min-height: var(--hit); padding: 0 16px; border-radius: var(--r-pill); font-weight: 700; font-size: var(--fs-body); color: var(--text); text-decoration: none; }
-.findpill[hidden] + .adminlink { margin-left: auto; }
 .adminlink:hover { background: var(--g-fill-2); }
 .ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -207,9 +202,6 @@ select { min-height: 44px; border-radius: var(--r-pill); border: 1px solid var(-
 .rows .what b, .rows .what > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rows .what > span { color: var(--muted); font-size: var(--fs-body); }
 .rows .status { display: inline-flex; align-items: center; gap: 6px; }
-/* a playlist's status is a sentence ("Not read yet. The main playlist sync reads it ..."): under its name, and it may wrap */
-.rows.said .glyph { grid-row: 1 / span 2; }
-.rows.said .status { grid-column: 2 / -1; justify-self: start; white-space: normal; border-radius: 12px; }
 .detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
 .hcard { padding: var(--s5); }
 .hcard.wide, .detail .wide { grid-column: 1 / -1; }
@@ -225,9 +217,6 @@ select { min-height: 44px; border-radius: var(--r-pill); border: 1px solid var(-
 .results .section-title:first-child { margin-top: 0; }
 
 /* ---------------------------------------------------------------------------------------------------- Mixes */
-.mixgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 20px 16px; }
-.mixgrid .mix b + .muted { white-space: normal; }
-.mixgrid .mix { padding: 0; }
 .boxcard { padding: var(--s5); }
 .boxopts { align-items: center; }
 .boxopts .radio, .boxopts .num { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
@@ -268,7 +257,7 @@ select { min-height: 44px; border-radius: var(--r-pill); border: 1px solid var(-
 .seg button[aria-checked="true"] { background: var(--ink); color: var(--on-ink); }
 input[type="range"] { padding: 0; border: 0; background: transparent; accent-color: var(--ink); }
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
-.opt > span { display: grid; }
+.opt > span { display: grid; } #plChoice .opt + .opt { margin-top: var(--s4); } #plChoice small { max-width: 60ch; margin-top: 2px; }
 .switch { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; min-height: 28px; padding: 0; margin: 0; border-radius: 99px; border: 0;
           background: var(--line-strong); position: relative; cursor: pointer; flex: none; transition: background .2s; }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); transition: transform .25s var(--spring); box-shadow: 0 1px 3px rgb(0 0 0 / .2); }
@@ -395,7 +384,6 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); } td,
 /* ---------------------------------------------------------------------------------------------------- sizes */
 @media (max-width: 1023px) {
   .hero, .pair, .detail, #youBody { grid-template-columns: minmax(0, 1fr); }
-  .findpill span { display: none; } .findpill { flex: none; } .findpill kbd { display: none; }
   .youhead { grid-template-columns: 64px minmax(0, 1fr); } .youhead .row { grid-column: 1 / -1; justify-content: flex-start; }
 }
 /* phones: the nav becomes a tab bar at the bottom, within thumb reach */
@@ -410,7 +398,6 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); } td,
   .nav .pill { top: 6px; bottom: 6px; }
   .tab { flex: 1; flex-direction: column; gap: 2px; min-height: 54px; padding: 6px 4px; font-size: var(--fs-caption); }
   .tab .ic { display: block; width: 20px; height: 20px; }
-  .findpill { margin-left: auto; }
   main { padding: 14px 12px 120px; }
   .view { gap: 16px; }
   .nowcard { grid-template-columns: 96px minmax(0, 1fr); gap: 4px 14px; padding: 16px; border-radius: var(--r-card); align-items: start; }
@@ -422,7 +409,6 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); } td,
   .shelf { grid-auto-columns: 148px; margin: 0 -12px; padding: 4px 12px 10px; scroll-padding: 0 12px; }
   .sect .muted { display: none; }
   .rows li { grid-template-columns: 44px minmax(0, 1fr); } .rows .status { grid-column: 2; justify-self: start; margin-top: -6px; }
-  .mixgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kv input, .kv select { width: 120px; }
   .srcgrid { grid-template-columns: minmax(0, 1fr); }
@@ -461,24 +447,96 @@ dialog.addsheet form { display: grid; gap: 8px; margin-top: 8px; }
   dialog.addsheet { margin: auto auto 0; width: 100vw; max-width: 100vw; border-radius: var(--r-card) var(--r-card) 0 0; }
 }
 
-/* 14 Dec 2026 (item 28a): mix cards open their songs (static/mixes.js); the dialog reuses the "Add to" sheet */
+/* 29 Dec 2026: an album in Find and under On the way opens to its songs. The name is the button, so it stays one line tall. */
+.list li.alb { flex-wrap: wrap; }
+.alopen { flex: 1 1 0; min-width: 0; gap: var(--s3); padding: 0; border: 0; border-radius: var(--r-row); background: transparent; text-align: left; justify-content: flex-start; font: inherit; }
+.alopen:hover:not(:disabled) { background: transparent; transform: none; }
+.alopen .what b { font-size: inherit; }
+.alsee { display: inline-flex; align-items: center; gap: var(--s1); flex: none; font: var(--fw-strong) var(--fs-small)/var(--lh-small) var(--font); }
+.alopen:hover .alsee span { text-decoration: underline; text-underline-offset: 3px; }
+.alsee .ic { width: 16px; height: 16px; transition: transform var(--ease); } .alb.open .alsee .ic { transform: rotate(180deg); }
+.alb.open > [data-album] { visibility: hidden; }
+.alsongs { flex: 0 0 100%; min-width: 0; padding: var(--s1) 0 var(--s2); }
+.alhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
+.alpick { list-style: none; margin: 0; padding: 0; }
+.list .alpick li { padding: 0; }
+.alrow { display: flex; align-items: center; gap: var(--s3); flex: 1; min-width: 0; min-height: 44px; margin: 0; padding: var(--s1) 0; font-weight: var(--fw-regular); }
+label.alrow { cursor: pointer; }
+.alrow input { width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--ink); }
+.alname { flex: 1; min-width: 0; overflow-wrap: anywhere; } .alname small { display: block; color: var(--muted); font-size: var(--fs-small); }
+.alrow > .muted { flex: none; font-variant-numeric: tabular-nums; }
+.alrow .status { background: transparent; padding: 0; }
+@media (max-width: 767px) { .alopen { flex-direction: column; align-items: stretch; gap: 2px; } .alopen .what { flex: none; }
+  .alb.open > [data-album] { display: none; } .alb.open .alopen .what :is(b, span) { white-space: normal; } }
+
+/* 14 Dec 2026 (item 28a): mix cards open their songs, since 30 Dec 2026 on a page of their own (static/mixes.js) */
 button.mix { align-items: stretch; justify-content: flex-start; text-align: left; width: 100%; min-height: 0; border: 0;
              border-radius: var(--r-card); font-weight: inherit; }
 button.mix:hover:not(:disabled) { transform: translateY(-4px); }
-.mixgrid button.mix, .mixgrid button.mix:hover:not(:disabled) { background: transparent; }
-dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
-.mixacts { gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
-.mixkeep { display: grid; gap: 8px; margin: 8px 0; padding: 12px; border-radius: var(--r-row); background: var(--surface-2); }
-.mixsongs { list-style: none; margin: 12px 0; padding: 0; display: grid; }
-.mixsongs li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
-.mixsongs li:first-child { border-top: 0; }
-.mixsongs .what { display: grid; min-width: 0; flex: 1; }
-.mixsongs .what b, .mixsongs .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mixsongs .what span { color: var(--text-2); font-size: var(--fs-small); }
-.mixsongs button.addto { min-height: var(--hit); padding: 6px 14px; flex: none; }
-.mixvote { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.mixkeep { display: grid; gap: 8px; margin: var(--s4) 0; padding: var(--s4); border-radius: var(--r-row); background: var(--surface-2); max-width: 560px; }
+.mixkeep label { margin: 0; } .mixkeep p { margin: 0; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
-@media (max-width: 520px) { dialog.mixsheet { width: 100vw; } }
+
+/* 30 Dec 2026 (roadmap 79): Library's lists (static/library.js), a list's page (static/mixes.js) and the menu of a song (static/menu.js).
+   One row pattern for both: a small cover, two lines of words, then the quiet facts, then what can be pressed. */
+.cover.blank, .listart.blank { display: grid; place-items: center; color: var(--text-3); } .cover.blank .ic { width: 22px; height: 22px; } .listart.blank .ic { width: 40%; height: 40%; stroke-width: 1.2; }
+.ic .fill { fill: currentColor; stroke: none; }
+.lhead { align-items: center; justify-content: space-between; } .lsort { margin: 0; } .lsort select { font-size: var(--fs-body); font-weight: var(--fw-strong); padding-inline: 14px; }
+.lrows, .songs { list-style: none; margin: 0; padding: 0; }
+.lrows li + li, .songs li:not(:first-child) { border-top: 1px solid var(--line); }
+.lrow { display: grid; grid-template-columns: 52px minmax(0, 5fr) minmax(0, 3fr) minmax(88px, 1fr) 20px; gap: var(--s4); align-items: center; width: 100%; min-height: 68px; padding: var(--s2);
+        border: 0; border-radius: var(--r-row); background: transparent; text-align: left; font-weight: var(--fw-regular); }
+button.lrow:hover:not(:disabled) { background: var(--surface-2); transform: none; }
+.lrow .cover { width: 52px; height: 52px; border-radius: 10px; grid-column: 1; } .lrow > .what { grid-column: 2; } .lstate { grid-column: 3; } .lwhen { grid-column: 4; } .lrow > .ic { grid-column: 5; color: var(--text-3); }
+.lrow > *, .songs li > * { grid-row: 1; }
+.lrow .what, .songs .what, .menuhead .what { display: grid; min-width: 0; }
+.lrow .what > *, .songs .what > *, .menuhead .what > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrow .what > span, .songs .what > span, .menuhead .what > span, .lstate, .lwhen, .splayed, .stime { color: var(--text-2); font-size: var(--fs-body); line-height: var(--lh-body); }
+.lstate { display: flex; align-items: center; gap: var(--s2); } .lwhen, .stime { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.listpage { padding: var(--s6); border-radius: 32px; }
+.backbtn { margin: -8px 0 var(--s3) -8px; padding: 0 14px 0 8px; min-height: var(--hit); } .backbtn:hover:not(:disabled) { transform: translateX(-2px); }
+.listtop { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: var(--s6); align-items: end; margin-bottom: var(--s5); }
+.listart { width: 100%; aspect-ratio: 1; border-radius: 20px; object-fit: cover; background: var(--surface-3); box-shadow: var(--shadow-pop); }
+.listname .ptitle { overflow-wrap: anywhere; } .listname .ptitle:focus { outline: 0; } .listname p { margin: 4px 0 0; text-wrap: pretty; }
+.listacts { margin: var(--s4) 0 0; } .listacts > .dots { background: var(--surface); border: 1px solid var(--line-strong); }
+.phoneonly { display: none; }
+.songs li { display: grid; grid-template-columns: 28px 44px minmax(0, 5fr) minmax(0, 3fr) 48px 44px 44px; column-gap: var(--s3); align-items: center; min-height: 60px; padding: 6px var(--s2);
+            content-visibility: auto; contain-intrinsic-size: auto 60px; -webkit-touch-callout: none; }
+@media (hover: hover) { .songs li:hover { background: var(--surface-2); border-radius: var(--r-row); } }
+.snum { color: var(--text-2); font-size: var(--fs-body); font-variant-numeric: tabular-nums; text-align: right; }
+.stime { text-align: right; }
+.dots, .heart { width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; flex: none; }
+.dots:hover:not(:disabled), .heart:hover:not(:disabled), .dots[aria-expanded="true"] { background: var(--surface-3); transform: none; }
+.heart { color: var(--text-2); } .heart[aria-pressed="true"] { color: var(--ink); } .heart[aria-pressed="true"] .ic { fill: currentColor; }
+
+/* the menu: where it was asked for on a computer, a sheet on a phone */
+dialog.menusheet { margin: 0; position: fixed; inset: auto; left: var(--x, 0); top: var(--y, 0); width: 264px; max-height: calc(100dvh - 16px); padding: var(--s2); border-radius: var(--r-tile); }
+dialog.menusheet::backdrop { background: transparent; }
+.menuhead { display: none; }
+.menusheet [role="group"] + [role="group"] { border-top: 1px solid var(--line); margin-top: var(--s2); padding-top: var(--s2); }
+.menusheet button { width: 100%; justify-content: flex-start; gap: var(--s3); border: 0; border-radius: var(--s3); background: transparent; text-align: left; }
+.menusheet button span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menusheet button:hover:not(:disabled), .menusheet button:focus-visible { background: var(--surface-2); transform: none; }
+.menusheet button:focus-visible { outline-offset: -2px; }
+
+@media (max-width: 1023px) and (min-width: 768px) { .songs li { grid-template-columns: 28px 44px minmax(0, 1fr) 48px 44px 44px; } .splayed { display: none; } }
+@media (max-width: 767px) {
+  .wideonly { display: none; } .phoneonly { display: inline-flex; } .listvote { display: none; }
+  /* what is fine stays quiet: only a source that needs something says so, under the name */
+  .lrow { grid-template-columns: 52px minmax(0, 1fr) 20px; gap: 0 var(--s3); padding: var(--s2) 0; } .lrow .cover { grid-row: 1 / span 2; } .lrow > .ic { grid-column: 3; grid-row: 1 / span 2; }
+  .lwhen, .lstate:has(.dot.ok) { display: none; } .lstate { grid-column: 2; grid-row: 2; }
+  .lrow > .what { grid-row: 1 / span 2; align-self: center; } .lrow:has(.lstate .dot:not(.ok)) > .what { grid-row: 1; }
+  .listpage { padding: 18px 16px; border-radius: var(--r-card); }
+  .listtop { grid-template-columns: 112px minmax(0, 1fr); gap: var(--s4); align-items: center; } .listart { border-radius: 16px; }
+  .listname { display: contents; } .listname .ptitle { align-self: end; } .listname p { grid-column: 2; align-self: start; margin: 0; } .listart { grid-row: 1 / span 2; }
+  .listtop { row-gap: 4px; } .listacts { grid-column: 1 / -1; margin: var(--s3) 0 0; flex-wrap: nowrap; } .listacts > button:not(.dots) { flex: 1; padding-inline: 12px; }
+  .songs li { grid-template-columns: 44px minmax(0, 1fr) 44px; padding: 6px 0; } .snum, .splayed, .stime, .songs .heart { display: none; }
+  dialog.menusheet { inset: auto 0 0; width: 100vw; max-width: 100vw; border-radius: var(--r-card) var(--r-card) 0 0; padding: var(--s4) var(--s3) max(var(--s4), env(safe-area-inset-bottom)); }
+  dialog.menusheet::backdrop { background: var(--scrim); }
+  .menuhead { display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s2) var(--s3); margin-bottom: var(--s2); border-bottom: 1px solid var(--line); }
+  .menusheet button { min-height: 52px; font-size: var(--fs-lead); }
+}
 
 /* 15 Dec 2026 (item 42a): Taste sources card (taste.js) */
 .tastecard .taste-src { flex-wrap: wrap; align-items: flex-start; }
@@ -515,7 +573,7 @@ dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
 /* 20 Dec 2026 (roadmap 68): room between Your mixes and the cards under it, and Play / Keep / Not for me on each
    Discovery pick. On a phone the two choice buttons go on their own line under the song. */
 /* 22 Dec 2026 (owner's picture): one column, so Discovery is as wide as the card above it instead of half with a gap beside it */
-#mixesBody { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s7); }
+#libraryBody { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s7); }
 .dpicks li { flex-wrap: wrap; }
 .dpicks button { min-height: var(--hit); flex: none; }
 .dpicks .dacts { display: flex; gap: var(--s2); flex: none; }
@@ -534,9 +592,11 @@ dialog.mixsheet { width: min(560px, calc(100vw - 24px)); }
 .tscard .tscodes code { user-select: all; }
 .tscard .row.end { gap: 8px; flex-wrap: wrap; }
 #codeForm label { margin: 10px 0; }
-#codeForm .tskeep { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; }
-#codeForm .tskeep input { width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--ink); }
-#codeKeep p { margin: 0 0 12px; }
+#codeForm .tskeep, #loginForm .tskeep { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; }
+#codeForm .tskeep input, #loginForm .tskeep input { width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--ink); }
+#codeKeep p, #keepBox p { margin: 0 0 12px; }
+.dvcard .list li button { flex: none; min-height: var(--hit); }
+.dvcard .list .what span { white-space: normal; }
 @media (max-width: 420px) { .tscard .tscodes { columns: 1; } .tscard .row.end button { min-height: 44px; } }
 
 /* 25 Dec 2026 (roadmap 78j): Your music apps (apps.js) */

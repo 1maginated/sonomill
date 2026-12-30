@@ -28,6 +28,8 @@ LIST_NAME = {"song": "Requested", "bulk": "Requested", "starter": "Requested", "
 # 21 Dec 2026 (roadmap 40b): a whole album is one row (source "mb", the MusicBrainz release group) that a listener asks for
 # with kind "albumreq"; once approved, the worker files its songs as kind "album" requests, which need no second OK and
 # don't count against the daily song limit (the album took the day's "album or top 10" request).
+# 29 Dec 2026: `album_tracks` holds the album's song list, and `album_songs` which of them each person gets: chosen = 1 while
+# an ask for only some songs waits (no chosen row = the whole album), request_id once the worker filed that song.
 OWNER_LIST_PREFIX = "Sonomill - "
 _LOCK = threading.RLock()
 STALE_DOWNLOAD_S = 3600
@@ -51,6 +53,12 @@ create table if not exists wants (
   request_id integer, nd_user text, username text, uid text, kind text, created real,
   listed integer default 0, starred integer default 0, primary key (request_id, nd_user));
 create table if not exists log (t real, username text, action text, detail text);
+create table if not exists album_tracks (
+  album_id integer, pos integer, track_id text, title text, artist text, duration real default 0,
+  primary key (album_id, track_id));
+create table if not exists album_songs (
+  album_id integer, nd_user text, track_id text, chosen integer default 0, request_id integer default 0,
+  primary key (album_id, nd_user, track_id));
 create index if not exists wants_user on wants (nd_user, created);
 create index if not exists req_state on requests (state, created);
 """
@@ -221,9 +229,34 @@ def submit(user, item, kind="song", now=None, con=None, cfg=None):
             con.close()
 
 
-def submit_album(user, album, now=None, con=None, cfg=None):
+def _save_tracks(con, rid, tracks):
+    con.execute("delete from album_tracks where album_id = ?", (rid,))
+    con.executemany("insert or ignore into album_tracks values (?,?,?,?,?,?)",
+                    [(rid, i, t["id"], t.get("title") or "", t.get("artist") or "", float(t.get("duration") or 0))
+                     for i, t in enumerate(tracks)])
+
+
+def _picks(con, rid, nd_user=None):
+    """Track ids chosen in an ask that is still open: one person's, or everybody's."""
+    q, a = "select track_id from album_songs where album_id = ? and chosen = 1", [rid]
+    if nd_user:
+        q, a = q + " and nd_user = ?", a + [nd_user]
+    return {r[0] for r in con.execute(q, a)}
+
+
+def _covered(con, rid, songs):
+    """Whether the asks already OKed on this album (not fetched yet) include these songs (None = all of them)."""
+    for w in con.execute("select nd_user from wants where request_id = ? and listed = 0", (rid,)).fetchall():
+        if not _picks(con, rid, w[0]):
+            return True                              # somebody's whole album
+    return songs is not None and set(songs) <= _picks(con, rid)
+
+
+def submit_album(user, album, now=None, con=None, cfg=None, songs=None, tracks=None):
     """File one album request ({"ext_id": release group id, "artist", "title"} from albums.search). -> (ok, {"message",
-    "state", "id"}). Same roles and limits as a song; it uses the day's "album or top 10" request (bulk_per_day)."""
+    "state", "id"}). Same roles and limits as a song; it uses the day's "album or top 10" request (bulk_per_day).
+    tracks: its song list (albums.tracks), when the page has read it. songs: the ids of the chosen ones, None for the
+    whole album. Songs added while the person's own request still waits for an admin join it and cost nothing more."""
     cfg = cfg or S.requests()
     now = now or time.time()
     own = con is None
@@ -241,17 +274,28 @@ def submit_album(user, album, now=None, con=None, cfg=None):
                 return False, {"message": "Requests are turned off for your account. Ask the admin if that's a mistake."}
             if not re.match(r"^[0-9a-f-]{36}$", str(album.get("ext_id") or "")):
                 return False, {"message": "That album can't be requested."}
+            if songs is not None:
+                known = [t["id"] for t in tracks or []]
+                songs = [t for t in known if t in set(songs)]
+                if not songs:
+                    return False, {"message": "Choose at least one song."}
+                if len(songs) == len(known):
+                    songs = None
+            key = "mb:" + album["ext_id"]
+            row = con.execute("select * from requests where key = ?", (key,)).fetchone()
+            want = row and con.execute("select * from wants where request_id = ? and nd_user = ?", (row["id"], user["id"])).fetchone()
+            adding = bool(want and not want["listed"] and row["state"] == "waiting")
             q = quota_left(con, user, now, cfg)
-            if q["bulk"] is not None and q["bulk"] <= 0:
+            if q["bulk"] is not None and q["bulk"] <= 0 and not adding:
                 return False, {"message": "You've used today's album or top 10 request. Try again tomorrow."}
             hay = _fold("%s %s" % (album.get("artist"), album.get("title")))
             for term in cfg["blocked_terms"]:
                 if _fold(term) and re.search(r"\b%s\b" % re.escape(_fold(term)), hay):
                     return False, {"message": "The admin has blocked requests like this one."}
-            key = "mb:" + album["ext_id"]
-            row = con.execute("select * from requests where key = ?", (key,)).fetchone()
             hold = needs_approval(user, "albumreq", cfg)
             new_state = "waiting" if hold else "queued"
+            if row and (row["state"] == "downloading" or (row["state"] == "queued" and hold and not _covered(con, row["id"], songs))):
+                return False, {"message": "Songs from this album are being looked up right now. Ask again in a few minutes."}
             if row is None:
                 cur = con.execute("insert into requests (key, source, ext_id, url, artist, title, duration, state, created, "
                                   "updated) values (?,?,?,?,?,?,?,?,?,?)",
@@ -263,48 +307,190 @@ def submit_album(user, album, now=None, con=None, cfg=None):
                 if state in ("failed", "denied", "ready") or (state == "waiting" and not hold):
                     state = new_state             # an album asked for again (or by someone new) is read again
                     con.execute("update requests set state = ?, reason = '', updated = ? where id = ?", (state, now, rid))
-            if not con.execute("select 1 from wants where request_id = ? and nd_user = ?", (rid, user["id"])).fetchone():
+            if tracks:
+                _save_tracks(con, rid, tracks)
+            open_ask = want and not want["listed"] and row["state"] in ("waiting", "queued")
+            whole_already = open_ask and not _picks(con, rid, user["id"])
+            if not open_ask:                         # what a denied ask had ticked doesn't come along
+                con.execute("update album_songs set chosen = 0 where album_id = ? and nd_user = ?", (rid, user["id"]))
+            if not want:
                 con.execute("insert into wants (request_id, nd_user, username, uid, kind, created) values (?,?,?,?,?,?)",
                             (rid, user["id"], user["username"], user["uid"], "albumreq", now))
-            _log(con, user["username"], "bulk", "album %s - %s (%s) -> %s" % (album.get("artist"), album.get("title"), key, state))
+            elif want["listed"]:                     # an earlier ask is finished: this is a new one
+                con.execute("update wants set listed = 0, created = ? where request_id = ? and nd_user = ?", (now, rid, user["id"]))
+            if songs is None:
+                con.execute("update album_songs set chosen = 0 where album_id = ? and nd_user = ?", (rid, user["id"]))
+            elif not whole_already:
+                con.executemany("insert into album_songs (album_id, nd_user, track_id, chosen) values (?,?,?,1) "
+                                "on conflict (album_id, nd_user, track_id) do update set chosen = 1",
+                                [(rid, user["id"], t) for t in songs])
+            what = "Album" if songs is None else "1 song" if len(songs) == 1 else "%d songs" % len(songs)
+            _log(con, user["username"], "album" if adding else "bulk", "album %s - %s (%s)%s -> %s" % (
+                album.get("artist"), album.get("title"), key, "" if songs is None else ", " + what, state))
             con.commit()
-            msg = {"waiting": "Album requested. An admin needs to OK it first.",
-                   "queued": "Album requested. Its songs are being looked up and will arrive one at a time."}.get(
-                state, "Album requested.")
+            msg = {"waiting": what + " requested. An admin needs to OK %s first." % ("it" if songs is None or len(songs) == 1 else "them"),
+                   "queued": what + (" requested. Its songs are being looked up and will arrive one at a time." if songs is None else
+                                     " requested. Coming to your Requested playlist soon." if len(songs) == 1 else
+                                     " requested. They arrive one at a time in your Requested playlist.")}.get(state, what + " requested.")
             return True, {"message": msg, "state": state, "id": rid}
     finally:
         if own:
             con.close()
 
 
-def expand_album(row, wants, request_release=None, log=print):
-    """The worker's step for an approved album: file its songs as each asker's requests. -> (ok, summary)."""
+def expand_album(row, wants, request_release=None, log=print, release_tracks=None):
+    """The worker's step for an approved album: file its songs (or the ones each person chose) as each asker's requests,
+    and remember which request each song became. -> (ok, summary)."""
     if request_release is None:
         from sonomill.ops import release_get
-        request_release = release_get.request_release
+        request_release, release_tracks = release_get.request_release, release_tracks or release_get.release_tracks
+    tracks = release_tracks(row["ext_id"]) if release_tracks else []
+    if tracks is None:
+        return None, "MusicBrainz didn't answer."
     done, msgs = 0, []
-    for w in wants:
-        user = {"id": w["nd_user"], "username": w["username"], "uid": w["uid"], "is_admin": False}
-        res = request_release(row["ext_id"], submit=lambda u, it: submit(u, it, kind="album"), user=user, log=log)
-        if "tracks" not in res:                      # MusicBrainz didn't answer: try again later
-            return None, res.get("msg") or "MusicBrainz didn't answer."
-        done += res.get("requested") or 0
-        msgs.append(res.get("msg") or "")
+    con = connect()
+    try:
+        if tracks:
+            with _LOCK:
+                _save_tracks(con, row["id"], tracks)
+                con.commit()
+        for w in wants:
+            if w["listed"]:                          # their ask was finished before somebody else asked
+                continue
+            user = {"id": w["nd_user"], "username": w["username"], "uid": w["uid"], "is_admin": False}
+            chosen, got = sorted(_picks(con, row["id"], w["nd_user"])), {}
+
+            def file_song(u, it):
+                ok, ans = submit(u, it, kind="album")
+                if ok and it.get("track"):
+                    got[it["track"]] = ans["id"]
+                return ok, ans
+            res = request_release(row["ext_id"], submit=file_song, user=user, log=log, only=chosen or None)
+            if "tracks" not in res:                  # MusicBrainz didn't answer: try again later
+                return None, res.get("msg") or "MusicBrainz didn't answer."
+            done += res.get("requested") or 0
+            msgs.append(res.get("msg") or "")
+            with _LOCK:
+                con.executemany("insert into album_songs (album_id, nd_user, track_id, request_id) values (?,?,?,?) "
+                                "on conflict (album_id, nd_user, track_id) do update set request_id = "
+                                "case when excluded.request_id then excluded.request_id else request_id end",
+                                [(row["id"], w["nd_user"], t, got.get(t, 0)) for t in chosen or [x["id"] for x in tracks] or list(got)])
+                con.commit()
+    finally:
+        con.close()
     return (done > 0), (msgs[0] if msgs else "")
 
 
 EXPANDERS = {"mb": expand_album}
 
 
-def mine(user, con=None, limit=60):
-    """The person's "On the way" rows, newest first: [{"id","artist","title","state","reason","kind","created"}]."""
+def album_songs(con, rid, nd_user):
+    """What one person asked of an album, song by song -> (state, note, [{"title", "artist", "duration", "state", "reason"}]).
+    The state is theirs, not the album row's: somebody else may have asked for the same album since. A song's state is ""
+    when it isn't known (asked before 29 Dec 2026) and "missing" when nothing turned up for it."""
+    row = con.execute("select r.*, w.listed from requests r join wants w on w.request_id = r.id where r.id = ? and w.nd_user = ?",
+                      (rid, nd_user)).fetchone()
+    tracks = con.execute("select t.track_id, t.title, t.artist, t.duration, s.track_id as asked, s.chosen, r.state, r.reason from album_tracks t "
+                         "left join album_songs s on s.album_id = t.album_id and s.track_id = t.track_id and s.nd_user = ? "
+                         "left join requests r on r.id = s.request_id where t.album_id = ? order by t.pos", (nd_user, rid)).fetchall()
+    settled, some, known = bool(row["listed"]), bool(_picks(con, rid, nd_user)), any(t["asked"] for t in tracks)
+    out = []
+    for t in tracks:
+        if not t["asked"] and (some or (settled and known)):
+            continue
+        pending = not settled and (t["chosen"] or not some) and t["state"] not in ("ready",) + OPEN
+        out.append({"id": t["track_id"], "title": t["title"], "artist": "" if _fold(t["artist"]) == _fold(row["artist"]) else t["artist"],
+                    "duration": t["duration"], "state": row["state"] if pending else t["state"] or ("missing" if known else ""),
+                    "reason": "" if pending else t["reason"] or ""})
+    n, of, states = len(out), len(tracks), [s["state"] for s in out]
+    if not settled:
+        note = ("%d of %d songs" % (n, of)) if some and tracks else "whole album" + (", %d songs" % of if of > 1 else "")
+        return row["state"], note, out
+    if not known:                                    # finished before its songs were remembered
+        return ("failed" if row["state"] == "failed" else "ready"), "whole album", out
+    ready, gone = states.count("ready"), sum(1 for s in states if s in ("missing", "failed", "denied"))
+    songs = lambda k: "%d song%s" % (k, "" if k == 1 else "s")
+    note = songs(n) if ready == n or gone == n else songs(ready) if ready + gone == n else "%d of %s ready" % (ready, songs(n))
+    if 0 < gone < n:
+        note += ", %d not found" % gone
+    return next((s for s in ("downloading", "queued", "waiting", "ready") if s in states), "failed"), note, out
+
+
+def asked_songs(user, ext_id, con=None):
+    """{track id: state} for the songs of this album the person has on the way already."""
     own = con is None
     con = con or connect()
     try:
-        rows = con.execute("select r.id, r.artist, r.title, r.state, r.reason, r.source, w.kind, w.created, r.updated from "
-                           "wants w join requests r on r.id = w.request_id where w.nd_user = ? and w.kind != 'radar' order by w.created desc "
+        row = con.execute("select r.id from requests r join wants w on w.request_id = r.id where r.key = ? and w.nd_user = ?",
+                          ("mb:" + ext_id, user["id"])).fetchone()
+        return {s["id"]: s["state"] for s in album_songs(con, row["id"], user["id"])[2] if s["state"] in OPEN} if row else {}
+    finally:
+        if own:
+            con.close()
+
+
+def album_view(user, rid, tracks_of=None, con=None):
+    """One album under "On the way", opened: its songs and how far each one is. The song list is read from MusicBrainz the
+    first time when nobody looked at it before asking. None when the person didn't ask for this album."""
+    own = con is None
+    con = con or connect()
+    try:
+        row = con.execute("select r.id, r.ext_id from requests r join wants w on w.request_id = r.id where r.id = ? and w.nd_user = ? "
+                          "and r.source = 'mb'", (rid, user["id"])).fetchone()
+        if not row:
+            return None
+        if not con.execute("select 1 from album_tracks where album_id = ?", (rid,)).fetchone():
+            if tracks_of is None:
+                from sonoweb import albums
+                tracks_of = albums.tracks
+            found = tracks_of(row["ext_id"])
+            with _LOCK:
+                _save_tracks(con, rid, found)
+                con.commit()
+        state, note, songs = album_songs(con, rid, user["id"])
+        return {"state": state, "note": note, "songs": songs}
+    finally:
+        if own:
+            con.close()
+
+
+def _asked_for(con, rid, state):
+    """The admin's line under an album: who wants which songs. Only the open asks while it waits or is in the queue."""
+    people = con.execute("select nd_user, username, listed from wants where request_id = ? order by created", (rid,)).fetchall()
+    people = [w for w in people if not w["listed"]] or people if state in OPEN else people
+    names = {r[0]: r[1] for r in con.execute("select track_id, title from album_tracks where album_id = ? order by pos", (rid,))}
+    out = []
+    for w in people:
+        got = _picks(con, rid, w["nd_user"]) or ({r[0] for r in con.execute(
+            "select track_id from album_songs where album_id = ? and nd_user = ?", (rid, w["nd_user"]))} if w["listed"] else set())
+        titles = [t for k, t in names.items() if k in got]
+        text = "whole album" + (", %d songs" % len(names) if len(names) > 1 else "")
+        if titles and len(titles) < len(names):
+            text = "%d of %d songs: %s%s" % (len(titles), len(names), ", ".join(titles[:12]), " and %d more" % (len(titles) - 12) if len(titles) > 12 else "")
+        out.append((w["username"], text))
+    if len({t for _, t in out}) <= 1:
+        return out[0][1] if out else "whole album"
+    return "; ".join("%s: %s" % x for x in out)
+
+
+def mine(user, con=None, limit=60):
+    """The person's "On the way" rows, newest first: [{"id","artist","title","state","reason","kind","created"}]. An album is
+    one row with a "note" ("4 of 12 songs ready"); the songs filed from it are inside it (album_view), not rows of their own."""
+    own = con is None
+    con = con or connect()
+    try:
+        rows = con.execute("select r.id, r.artist, r.title, r.state, r.reason, r.source, w.kind, w.created, w.listed, r.updated from "
+                           "wants w join requests r on r.id = w.request_id where w.nd_user = ? and w.kind != 'radar' and not (w.kind = 'album' "
+                           "and exists (select 1 from album_songs s where s.nd_user = w.nd_user and s.request_id = r.id)) order by w.created desc "
                            "limit ?", (user["id"], limit)).fetchall()
-        return [dict(r) for r in rows]
+        out = [dict(r) for r in rows]
+        for r in out:
+            listed = r.pop("listed")
+            if r["kind"] == "albumreq":
+                r["state"], r["note"], _songs = album_songs(con, r["id"], user["id"])
+                if listed and r["state"] != "failed":
+                    r["reason"] = ""                 # the album's own summary: the note says it better, and may be someone else's
+        return out
     finally:
         if own:
             con.close()
@@ -321,7 +507,11 @@ def all_requests(con=None, states=None, limit=200):
             q += " and r.state in (%s)" % ",".join("?" * len(states))
             args += list(states)
         q += " group by r.id order by r.created desc limit ?"
-        return [dict(r) for r in con.execute(q, args + [limit]).fetchall()]
+        out = [dict(r) for r in con.execute(q, args + [limit]).fetchall()]
+        for r in out:
+            if r["source"] in EXPANDERS:
+                r["songs"] = _asked_for(con, r["id"], r["state"])
+        return out
     finally:
         if own:
             con.close()
@@ -387,8 +577,18 @@ def _owner_in(wants):
     return any(w["uid"] == "u1" for w in wants)
 
 
+def album_for(con, rid):
+    """{"title", "artist", "track"} of the album a song was asked for from, None for a song asked for by itself. The downloaded
+    file only knows its video, so without this each song of an album got its own title as the album (30 Dec 2026)."""
+    r = con.execute("select a.title, a.artist, t.pos from album_songs s join requests a on a.id = s.album_id left join album_tracks t "
+                    "on t.album_id = s.album_id and t.track_id = s.track_id where s.request_id = ? and a.title != '' "
+                    "order by s.album_id limit 1", (rid,)).fetchone()
+    return {"title": r["title"], "artist": r["artist"] or "", "track": 0 if r["pos"] is None else r["pos"] + 1} if r else None
+
+
 def download_youtube(req, owner, log=print):
-    """-> (ok, absolute file path or "", error). An id already on disk is reused, never downloaded twice."""
+    """-> (ok, absolute file path or "", error). An id already on disk is reused as it is, never downloaded twice.
+    req["album"]: album_for(), written into a new file's tags."""
     from sonomill.fetch import sources
     vid = req["ext_id"]
     if not sources.ID_RE.match(vid or ""):
@@ -405,7 +605,7 @@ def download_youtube(req, owner, log=print):
     if lk is None:
         return False, "", "another task is downloading it; will retry"
     try:
-        ok, err = sources.YouTubePlaylist("", cookies=False).download(vid, dest, timeout=900)
+        ok, err = sources.YouTubePlaylist("", cookies=False).download(vid, dest, timeout=900, album=req.get("album"))
     finally:
         try:
             lk.unlink()
@@ -569,7 +769,7 @@ def work_one(now=None, con=None, downloaders=None, publisher=None, log=print):
         owner = _owner_in(wants)
         fn = downloaders.get(row["source"])
         try:
-            ok, path, err = fn(dict(row), owner, log) if fn else (False, "", "unknown source")
+            ok, path, err = fn(dict(row, album=album_for(con, row["id"])), owner, log) if fn else (False, "", "unknown source")
         except Exception as e:                       # never let one bad song stop the worker
             ok, path, err = False, "", "%s: %s" % (type(e).__name__, e)
         with _LOCK:
@@ -615,6 +815,7 @@ def _expand(con, row, wants, log):
         state = "ready" if ok else "failed"
         con.execute("update requests set state = ?, reason = ?, updated = ? where id = ?", (state, msg[:300], time.time(), row["id"]))
         con.execute("update wants set listed = 1 where request_id = ?", (row["id"],))   # its songs are listed one by one
+        con.execute("update album_songs set chosen = 0 where album_id = ?", (row["id"],))
         _log(con, "", "album" if ok else "failed", "%s - %s: %s" % (row["artist"], row["title"], msg))
         con.commit()
     return state

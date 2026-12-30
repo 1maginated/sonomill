@@ -2,7 +2,7 @@
 every cover there names its song. Song files here are empty, since only their names count.
     python -m unittest tests.test_cover_gone -v
 """
-import importlib.util, json, os, shutil, sys, tempfile, time, unittest
+import importlib.util, json, os, shutil, sqlite3, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -16,6 +16,7 @@ from sonomill.covers import ai_review as V  # noqa: E402
 from sonomill.covers import changes as C  # noqa: E402
 from sonomill.covers import lanes as L  # noqa: E402
 from sonomill.covers import settings as S  # noqa: E402
+from sonomill.core import users  # noqa: E402
 from test_cover_ai import NIGHT  # noqa: E402
 
 STATES = {"ready": "review", "skipped": "rejected", "broken": "failed", "again": "retry", "queued": None}
@@ -30,13 +31,15 @@ class Base(unittest.TestCase):
         (self.lib / "Main").mkdir(parents=True)
         (t / "config.json").write_text("{}", encoding="utf-8")
         for p in (mock.patch.object(S, "CONFIG", t / "config.json"), mock.patch.object(C, "_lib", side_effect=lambda lib=None: Path(lib or self.lib)),
-                  mock.patch("sonopaths.LIB", self.lib), mock.patch("sonomill.core.ndread.connect", side_effect=OSError("no Navidrome here"))):
+                  mock.patch("sonopaths.LIB", self.lib), mock.patch("sonomill.core.ndread.connect", side_effect=self.connect),
+                  mock.patch.object(users, "CONFIG", t / "users.json")):
             p.start()
             self.addCleanup(p.stop)
+        self.nd, self.reads = [(1, "Main/somebody.mp3", "Some Song", "Somebody", 0)], []
         self.addCleanup(S.load, True)
         S._cache["v"] = None
-        C._names.update(t=0.0, rel={}, stem={})
-        self.addCleanup(C._names.update, t=0.0, rel={}, stem={})
+        self.read_again()
+        self.addCleanup(self.read_again)
         # for every state a song that is there and one that isn't
         self.t, st = int(time.time()) - 900, {}
         with open(self.cov / "ai-queue.jsonl", "w", encoding="utf-8") as f:
@@ -49,6 +52,20 @@ class Base(unittest.TestCase):
                 self.song("Main/in_%s.mp3" % name)
         A.save_state(self.cov, st)
         self.addCleanup(self.look_again)
+
+    def connect(self, **kw):
+        """Navidrome's database with the songs in self.nd: (library, path, title, artist, missing). None: it can't be read."""
+        self.reads.append(kw)
+        if self.nd is None:
+            raise RuntimeError("SQLite backup failed after 3 attempts")
+        con = sqlite3.connect(":memory:")
+        con.executescript("create table library (id integer, path text); insert into library values (1, '/music'), (2, '/listeners/u2');"
+                          "create table media_file (library_id integer, path text, title text, artist text, missing integer);")
+        con.executemany("insert into media_file values (?, ?, ?, ?, ?)", self.nd)
+        return con
+
+    def read_again(self):
+        C._names.update(t=0.0, rel={}, stem={}, ids=None, tried=0.0, why="")
 
     def look_again(self):
         V._MP3.update(t=0.0, lib=None, map={}, whole=None)
@@ -83,8 +100,56 @@ class GoneTest(Base):
         self.assertEqual(self.hidden(), ["out_again", "out_queued"])
 
     def test_a_song_navidrome_plays_is_not_gone(self):
-        C._names.update(t=time.time(), stem={"out_ready": ("A", "B")})
+        self.nd.append((2, "out_ready.mp3", "A", "B", 0))
+        self.nd.append((2, "out_queued.mp3", "A", "B", 1))                      # Navidrome knows it, and that its file left
+        self.assertEqual(self.hidden(), [v for v in self.OUT if v != "out_ready"])
+
+    def test_a_listeners_song_is_not_gone_while_titles_are_hidden_from_admins(self):
+        self.nd.append((2, "out_ready.mp3", "Private", "Somebody", 0))
+        users.CONFIG.write_text('{"hide_listener_titles": true}', encoding="utf-8")
         self.assertNotIn("out_ready", self.hidden())
+        self.assertNotIn("out_ready", C._load_names()["stem"])                  # its title stays private
+
+    def test_navidrome_that_cannot_be_read_hides_nothing(self):
+        for nd in (None, []):                                                   # an error, and a database without a song
+            self.nd = nd
+            self.read_again()
+            self.assertEqual(self.hidden(), [])
+            self.assertTrue(C._names["why"])
+
+    def test_a_read_that_stops_halfway_hides_nothing(self):
+        real = self.connect
+
+        def broken(**kw):
+            con = real(**kw)
+
+            class Half:
+                close = con.close
+
+                def execute(self, *a):
+                    yield from con.execute(*a)
+                    raise sqlite3.DatabaseError("database disk image is malformed")
+            return Half()
+        with mock.patch("sonomill.core.ndread.connect", side_effect=broken):
+            self.assertEqual(self.hidden(), [])
+
+    def test_one_bad_read_is_over_soon_and_keeps_the_names(self):
+        self.assertEqual(self.hidden(), self.OUT)
+        good, self.nd = self.nd, None
+        C._names["t"] = C._names["tried"] = time.time() - C.NAMES_TTL - 1
+        self.assertEqual(self.hidden(), [])
+        self.assertEqual(C._load_names()["stem"]["somebody"], ("Some Song", "Somebody"))
+        n, self.nd = len(self.reads), good
+        self.assertEqual(self.hidden(), [])                                     # not asked again at once: a try can take seconds
+        self.assertEqual(len(self.reads), n)
+        C._names["tried"] -= C.NAMES_RETRY + 1
+        self.assertEqual(self.hidden(), self.OUT)
+
+    def test_a_song_newer_than_navidromes_list_is_not_gone(self):
+        self.assertEqual(self.hidden(), self.OUT)
+        with open(self.cov / "ai-queue.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"id": "listeners_new", "t": C._names["t"] - 60}) + "\n")
+        self.assertNotIn("listeners_new", self.hidden())
 
     def test_a_drive_that_is_away_hides_nothing(self):
         away = self.lib.with_name("away")
@@ -172,6 +237,12 @@ class PanelTest(Base):
             self.assertEqual(([i["id"] for i in r["items"]], r["all_ids"], r["total"]), (ids, ids, len(ids)))
             self.assertEqual((r["counts"]["status"][status], r["hidden"][status]), (len(ids), len(ids)))
 
+    def test_a_bad_read_is_in_the_log(self):
+        self.nd, ctx = None, mock.Mock()
+        r = self.P.act("list", {"status": "review"}, ctx)[1]
+        self.assertEqual((sorted(i["id"] for i in r["items"]), r["hidden"]), (["in_ready", "out_ready"], {}))
+        self.assertIn("SQLite backup failed", str(ctx.log.call_args_list))
+
     def test_the_number_beside_the_page(self):
         import feedkit
         feedkit._cache.pop("cover_review.gone", None)
@@ -182,7 +253,7 @@ class PanelTest(Base):
             self.assertIn("1 ready for review", self.P.get()["summary"])
 
     def test_every_cover_names_its_song(self):
-        C._names.update(t=time.time(), stem={"in_ready": ("Night Harbour", "Kaito Mori")})
+        self.nd.append((1, "Main/in_ready.mp3", "Night Harbour", "Kaito Mori", 0))
         self.assertEqual({k: self.ask("review")["items"][0][k] for k in ("title", "artist")}, {"title": "Night Harbour", "artist": "Kaito Mori"})
         with mock.patch.object(C, "_own_tags", return_value=("From the file", "Someone")):
             self.assertEqual([(i["title"], i["artist"]) for i in self.ask("waiting")["items"]], [("From the file", "Someone")] * 2)

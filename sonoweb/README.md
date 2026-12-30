@@ -19,6 +19,12 @@ Design: `reports/New user onboarding and song search.md` in the project files.
 - **Requests**: one queue for the whole server (three people asking for one song make one download), the "On the way" list
   with a status per song, and an admin Requests tab (approve or deny, request log, limits). Ready songs land in the
   person's **Requested** playlist and get a heart the next time they open the page.
+- **Player** (off until an admin switches it on, then each listener chooses under You): `static/playing.js` is always loaded,
+  `player.js`, `playerview.js` and `player.css` only for a listener who plays music here. `playweb.py` sends songs and counts plays,
+  `stationweb.py` picks the next ones (`sonomill/mixes/station.py`). Plan: `docs/designs/browser-player-79.md`.
+- **The page's layout**: Home, Find, Library and You, with the listener's playlists, in a side list on computers and a tab bar on
+  phones (`static/shell.js`, `static/shell.css`). Library's own pages: On the way, New songs to try, Where your music comes from,
+  Describe a playlist, and one for each list. The table of what is where is in the same plan.
 - **Nightly "growing your library"** (`grow.py`, run from run-digest.ps1): a few songs a night per listener who finished
   onboarding (8 in their first 14 days, then 5), from their top artists, into a **New for you** playlist.
 
@@ -34,7 +40,7 @@ and set `listener_web.host` / `public_url`.
 
 ## Switches and limits (dashboard\config.json)
 
-`listener_web` (enabled, host, port, session_hours, two_step_days, login_fails_per_10min), `onboarding` (enabled, pool, previews,
+`listener_web` (enabled, host, port, session_hours, keep_days, two_step_days, login_fails_per_10min), `onboarding` (enabled, pool, previews,
 starter_size, half_life_days, weights, starter allowance) and `requests` (who: off / approval / trusted, per_day 25,
 per_week 150, bulk_per_day 1, per_hour_server 60, one_at_a_time, storage_cap_gb 50, max_minutes 15, searches_per_min 30,
 youtube_music, soundcloud, grow_*). Admins can change the common ones on the page (Requests > Limits).

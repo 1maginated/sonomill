@@ -89,7 +89,7 @@ class AlbumRequests(Temp):
         self.assertTrue(reqqueue.decide(ADMIN, rid, True)[0])
         calls = []
 
-        def release(rg, submit=None, user=None, log=print):
+        def release(rg, submit=None, user=None, log=print, only=None):
             calls.append((rg, user["uid"]))
             n = sum(1 for i in range(3) if submit(user, item("t000000000%d" % i, title="Song %d" % i))[0])
             return {"ok": True, "tracks": 3, "requested": n, "missed": [], "msg": "All 3 songs requested."}
@@ -158,13 +158,13 @@ class Page(unittest.TestCase):
 let ME; const out = [];
 """ + fn + """for (const [enabled, albums, listener] of [[true, true, true], [true, false, true], [false, true, true], [true, true, false]]) {
   ME = { requests: { enabled, albums }, user: { listener } }; findWords();
-  out.push([els["#findTitle"].textContent, els["#findPill span"].textContent, els["#q"].placeholder, els["#q"]["aria-label"]]);
+  out.push([els["#findTitle"].textContent, els["#q"].placeholder, els["#q"]["aria-label"]]);
 }
 console.log(JSON.stringify(out));""")
-        self.assertEqual(got[0], ["Find a song or album", "Request a song or album", "Songs, artists or albums", "Search songs, artists or albums"])
+        self.assertEqual(got[0], ["Find a song or album", "Songs, artists or albums", "Search songs, artists or albums"])
         html = (Path(__file__).resolve().parents[1] / "sonoweb" / "static" / "index.html").read_text(encoding="utf-8")
         for words in got[1:]:
-            self.assertEqual(words, ["Find a song", "Search or request a song", "Songs or artists", "Search songs or artists"])
+            self.assertEqual(words, ["Find a song", "Songs or artists", "Search songs or artists"])
         for w in got[1]:
             self.assertIn(w, html)                          # what the page says before it knows
         self.assertIn("\n  findWords();\n", app)

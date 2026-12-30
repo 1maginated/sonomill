@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, like 0.1.0 (no v in front)"
+        description: "Version to release, like 0.1.0"
         required: true
 permissions:
   contents: read
@@ -18,30 +18,36 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # Everything after this job uses the checked number, never what was typed: "v0.1.0" would make the tag vv0.1.0.
+    outputs:
+      version: ${{ steps.ready.outputs.version }}
     steps:
       - name: Only from main
         if: github.ref != 'refs/heads/main'
         run: |
-          echo "Run the Release workflow from the main branch." >&2
+          echo "Not released: run the Release workflow from the main branch." | tee -a "$GITHUB_STEP_SUMMARY" >&2
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: Version and changelog are ready
+        id: ready
         env:
-          VERSION: ${{ inputs.version }}
+          TYPED: ${{ inputs.version }}
         run: |
-          python .github/scripts/release_notes.py "$VERSION" > /dev/null
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
-            echo "Tag v$VERSION already exists: bump the version for a new release." >&2
+          version=$(python .github/scripts/release_notes.py --number "$TYPED")
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "Not released: tag v$version already exists. Bump the version for a new release." \
+              | tee -a "$GITHUB_STEP_SUMMARY" >&2
             exit 1
           fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
   test:
     needs: check
     uses: ./.github/workflows/tests.yml
   release:
-    needs: test
+    needs: [check, test]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -52,7 +58,7 @@ jobs:
           python-version: "3.13"
       - name: Release notes from CHANGELOG.md
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: python .github/scripts/release_notes.py "$VERSION" > notes.md
       - name: Build the pip package
         run: |
@@ -63,7 +69,7 @@ jobs:
       - name: Create the tag and the Release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
           gh release create "v$VERSION" dist/* docker-files/* \
             --target "$GITHUB_SHA" \
@@ -71,10 +77,10 @@ jobs:
             --notes-file notes.md \
             --generate-notes
   images:
-    needs: release
+    needs: [check, release]
     permissions:
       contents: read
       packages: write
     uses: ./.github/workflows/images.yml
     with:
-      tag: v${{ inputs.version }}
+      tag: v${{ needs.check.outputs.version }}

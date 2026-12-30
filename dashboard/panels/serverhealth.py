@@ -15,7 +15,15 @@ PAGE, TAB, SLOT, ICON = "server", "performance", "hero", "gauge"
 
 import serverdata as sd
 
+from sonomill.models import inram
+
 _gather = sd.gather      # one 15 s cache shared with server_storage (UI redesign phase 5)
+
+
+def _ram_look():
+    """Which AI model fills the memory and which job uses it, from the last look. Asked for only while memory is high."""
+    import feedkit as fk
+    return fk.bg("serverhealth.models", inram.seen, 60, wait=0)
 
 
 def get():
@@ -46,8 +54,9 @@ def get():
         ram_used_gb = ram_used_kb / (1024 * 1024)
         ram_total_gb = ram_total_kb / (1024 * 1024)
         if ram_used_pct > 90:
-            status = _worse(status, "warn")
-            alerts.append({"level": "warn", "text": f"RAM usage high: {ram_used_pct:.0f}%"})
+            level, text = inram.words((ram_used_pct, ram_used_gb, ram_total_gb), _ram_look())
+            status = _worse(status, level)
+            alerts.append({"level": level, "text": text})
 
     # Containers
     containers = data["containers"]
@@ -264,8 +273,13 @@ def feed():
     # only after the value has stayed over 90% for HIGH_HOLD_S, and stays open until it drops under 85%.
     if _sustained("cpu", cpu, 90, 85):
         alerts.append({"key": "cpu-high", "level": "warn", "text": "CPU load high: %.0f%% (over 90%% for 5 min)" % cpu, "link": "#/server"})
-    if _sustained("ram", rm[0] if rm else None, 90, 85):
-        alerts.append({"key": "ram-high", "level": "warn", "text": "RAM usage high: %.0f%% (over 90%% for 5 min)" % rm[0], "link": "#/server"})
+    # 30 Dec 2026: the alert names the AI model behind it, and is only a note while a scheduled job uses that model. The look starts
+    # when memory goes over the mark, so its answer is there when the alert opens.
+    high = _sustained("ram", rm[0] if rm else None, 90, 85)
+    look = _ram_look() if high or _high["ram"]["since"] else None
+    if high:
+        level, text = inram.words(rm, look, " (over 90% for 5 min)")
+        alerts.append({"key": "ram-high", "level": level, "text": text, "link": "#/server"})
     n_up = 0
     for name, status in dk["rows"]:
         if status.startswith("Up"):
@@ -284,8 +298,8 @@ def feed():
     if st:
         alerts.append(st)
     checks = fk.bg("serverhealth.feeds", _feed_checks, 60) or []
-    alerts.extend(dict(a, link="#/system/backups") for a in checks if a.get("level") in ("warn", "bad"))
-    safety = [_stability_row(st)] + [{k: a.get(k) for k in ("key", "name", "level", "text")} for a in checks]
+    alerts.extend(dict(a, link=a.get("link") or "#/system/backups") for a in checks if a.get("level") in ("warn", "bad"))
+    safety = [_stability_row(st)] + [{k: a.get(k) for k in ("key", "name", "level", "text", "detail") if k != "detail" or a.get(k)} for a in checks]
     return {"alerts": alerts, "services": services,
             "metrics": {"cpu_pct": cpu, "ram_pct": rm[0] if rm else None, "ram_used_gb": rm[1] if rm else None, "ram_total_gb": rm[2] if rm else None,
                         "uptime_s": up, "containers": {"up": n_up, "total": len(dk["rows"]), "docker_ok": dk["ok"]},

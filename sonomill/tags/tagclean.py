@@ -12,6 +12,8 @@ The SONOMILL_* frames are the ones extsources.py already writes for SoundCloud a
 artist-evidence.py / artist-tagger.py read the channel and the full title from them. The UPLOADER frame stays
 artist-tagger.py's own (it marks a file that pass has finished), so its later, better-informed pass still runs.
 
+A song that was asked for from an album gets that album's name instead of its own (name_album, 30 Dec 2026).
+
 A file that already has SONOMILL_ORIGINAL_TITLE is left alone, so running it twice changes nothing. config.json
 "clean_tags": false (or SONO_CLEAN_TAGS=0) keeps yt-dlp's raw tags. Only .mp3 files (what the YouTube download makes).
 
@@ -78,6 +80,27 @@ def clean_youtube_tags(path, dry=False):
     t.setall("TALB", [TALB(encoding=3, text=[song])])
     if artist:
         t.setall("TPE1", [TPE1(encoding=3, text=[artist])])
+    t.save(str(path), v2_version=4)
+    return True
+
+
+def name_album(path, album):
+    """Put a new download into the album it was asked for from: {"title", "artist", "track"} (sonoweb/reqqueue.album_for).
+    Navidrome groups an album by its name and its album artist, so the album artist is written too: a guest named on one song
+    would split the album otherwise. -> True when the file changed."""
+    path = Path(path)
+    if not album or not album.get("title") or path.suffix.lower() != ".mp3" or not enabled():
+        return False
+    from mutagen.id3 import ID3, ID3NoHeaderError, TALB, TPE2, TRCK
+    try:
+        t = ID3(str(path))
+    except ID3NoHeaderError:
+        return False
+    t.setall("TALB", [TALB(encoding=3, text=[album["title"]])])
+    if album.get("artist"):
+        t.setall("TPE2", [TPE2(encoding=3, text=[album["artist"]])])
+    if album.get("track"):
+        t.setall("TRCK", [TRCK(encoding=3, text=[str(album["track"])])])
     t.save(str(path), v2_version=4)
     return True
 
