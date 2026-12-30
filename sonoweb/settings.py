@@ -31,6 +31,9 @@ WEB_DEFAULTS = {
     # (10/8, 172.16/12, 192.168/16, fc00::/7). Headers from anyone else are ignored.
     "trusted_proxies": ["loopback"],
     "session_hours": 72,
+    # 30 Dec 2026 (roadmap 79d): "Keep me signed in on this device" at the sign-in. It lasts until the device wasn't used for this
+    # many days (0..90), 180 days at most; 0 = the box isn't offered (sonoweb/staying.py)
+    "keep_days": 30,
     # 26 Dec 2026: two-step sign-in asks for a code only somewhere new. A network or browser where a code worked stays familiar
     # until nobody signed in from it for this many days (0..365); 0 = a code at every sign-in (sonoweb/places.py)
     "two_step_days": 30,
@@ -205,6 +208,7 @@ def web(refresh=False):
     d = _block("listener_web", WEB_DEFAULTS, "SONO_WEB_", refresh)
     d["base_path"] = base_path(d["base_path"])
     d["two_step_days"] = min(365, max(0, d["two_step_days"]))
+    d["keep_days"] = min(90, max(0, d["keep_days"]))
     return d
 
 

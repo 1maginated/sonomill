@@ -5,7 +5,7 @@ to edit config.json by hand for it (owner rule, 9 Dec 2026: every config option 
 Settings > Connections (dashboard/panels/exposure.py, pages/exposuresettings.js) reads and writes it through load() and save().
 
 The options live where the programs already read them, so nothing else changes:
-  listener_web  setup, public_url, base_path, host, port, trusted_proxies, blocked_logins, session_hours,
+  listener_web  setup, public_url, base_path, host, port, trusted_proxies, blocked_logins, session_hours, keep_days,
                 two_step_days, login_fails_per_10min, direct_page      (sonoweb/settings.py)
   admin_web     access, allow_ranges, require_two_step                             (sonoweb/settings.py)
   fast_path     enabled, host, caddy_dir, local_port                   (publicpath.py)
@@ -50,6 +50,9 @@ EDITABLE = {
     "listener_web.blocked_logins": {"kind": "names", "default": [], "label": "Logins that may never sign in here",
                                     "help": "Navidrome usernames. The scripts' service account is always refused."},
     "listener_web.session_hours": {"kind": "int", "range": (1, 720), "default": 72, "label": "Stay signed in for (hours)"},
+    "listener_web.keep_days": {"kind": "int", "range": (0, 90), "default": 30, "label": "Keep a device signed in while it's used every (days)",
+                               "help": "For people who tick \"Keep me signed in on this device\". It ends when the device wasn't used for this long, "
+                                       "and after 180 days at the latest. The Admin tab still asks for the password. 0 = nobody can tick it."},
     "listener_web.two_step_days": {"kind": "int", "range": (0, 365), "default": 30, "label": "Remember where a two-step code worked for (days)",
                                    "help": "People with two-step sign-in type a code only when both their browser and their network are new. "
                                            "0 = a code at every sign-in."},

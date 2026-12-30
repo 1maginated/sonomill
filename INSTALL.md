@@ -410,7 +410,9 @@ of a large library takes hours. Then switch it on under **Library > Playlist box
   Docker (the port is not published), on 127.0.0.1 with pipx. Don't publish or forward 4540.
 - **The listener page (:4541)** uses Navidrome logins. To reach it from phones, put it behind HTTPS (Tailscale Serve or
   Funnel, or Caddy/nginx; see [docs/EXPOSURE.md](docs/EXPOSURE.md)). Never forward 4533, 4541 or 8766 on your router
-  directly: forward only 80 and 443 to a reverse proxy. Sessions last `listener_web.session_hours` (72 by default).
+  directly: forward only 80 and 443 to a reverse proxy. Sessions last `listener_web.session_hours` (72 by default). Someone who
+  ticks "Keep me signed in on this device" stays signed in while they use it at least every `listener_web.keep_days` (30 by
+  default, 0 takes the box away), 180 days at most; the Admin tab still asks for the password after `session_hours`.
 - **The listen receiver (:8766)** needs its token on every request.
 - **Docker** runs Sonomill's containers as UID/GID `1000:1000` by default, with all Linux capabilities dropped and
   `no-new-privileges` enabled. Set `PUID`/`PGID` in `.env` to match writable host-folder ownership on Linux.
