@@ -76,6 +76,11 @@ class Tracks(Base):
         self.assertTrue(r["copy_name"])
         self.assertEqual(P._kind(r["copy_name"]), "other")       # the suggested copy name is one Sonomill never remakes
 
+    def test_a_very_long_list_is_cut_and_says_so(self):
+        with mock.patch.object(P, "MAX_SONGS", 2):
+            r = P.tracks(self.s, "d1", Err)
+        self.assertEqual((len(r["songs"]), r["total"]), (2, 3))
+
     def test_someone_elses_list_is_refused(self):
         with self.assertRaises(Err) as e:
             P.tracks(self.s, "x9", Err)

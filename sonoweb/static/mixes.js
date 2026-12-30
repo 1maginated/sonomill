@@ -16,6 +16,8 @@
     const r = await fetch(url(path), Object.assign({ credentials: "same-origin" }, opt));
     let d = {};
     try { d = await r.json(); } catch (x) { /* empty */ }
+    // the sign-in is over: the form, as everywhere else on the page. The address stays, so the same list opens after it
+    if (r.status === 401 && typeof show === "function") { if (window.SonoDevices && ME) window.SonoDevices.offer(ME.keep_days); show("login"); }
     if (!r.ok) throw new Error(d.error || "Something went wrong. Try again.");
     return d;
   }
@@ -45,6 +47,8 @@
   function about(m) {
     const n = m.songs.length, len = long(m.songs.reduce((t, s) => t + (s.duration || 0), 0));
     const who = m.kind === "other" || m.kind === "box" || /^(requested|new for you)$/i.test(m.name) ? "Your playlist" : "A mix by Sonomill";
+    // a very long list isn't sent whole (playlistweb.MAX_SONGS), and the page says so
+    if (m.total > n) return `${who}. The first ${L().songs(n)} of ${m.total.toLocaleString()}.`;
     return `${who}. ${L().songs(n)}${len ? `, ${len}` : ""}.${m.kind === "daily" ? " New songs every morning." : ""}`;
   }
 
@@ -131,7 +135,10 @@
     undoable(`${s.title} is out of ${L().nameOf(m)}`, send, () => { const back = paint(false); if (back) $l(".dots", back).focus({ preventScroll: true }); });
   }
   function nextShown(li, dir) { let x = li[dir]; while (x && x.hidden) x = x[dir]; return x; }
-  function count(m) { const p = $l("#listBody .listname p"); if (p) p.textContent = about(Object.assign({}, m, { songs: m.songs.filter((x) => !x.out) })); }
+  function count(m) {
+    const p = $l("#listBody .listname p"), left = m.songs.filter((x) => !x.out);
+    if (p) p.textContent = about(Object.assign({}, m, { songs: left, total: m.total - (m.songs.length - left.length) }));
+  }
 
   function songMenu(li) {
     const m = NOW, at = +li.dataset.at, s = m && m.songs[at]; if (!s) return null;
@@ -219,7 +226,7 @@
     else if (b.classList.contains("heart")) { const li = b.closest("[data-at]"); if (li && NOW) love(NOW.songs[+li.dataset.at], li); }
   });
   if (body()) window.SonoMenu.rows(body(), songMenu);
-  window.SonoMixes = { load, _lastPlayed: lastPlayed, _long: long, _songs: songList, _about: about };
+  window.SonoMixes = { load, _call: call, _lastPlayed: lastPlayed, _long: long, _songs: songList, _about: about };
   // app.js may have opened a list from the address before this file was there
   const sec = document.getElementById("list");
   if (sec && !sec.hidden && typeof AT === "string" && AT) load(AT);

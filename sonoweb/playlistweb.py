@@ -182,16 +182,17 @@ def tracks(s, pid, err):
     sub = ndclient.Subsonic(user)
     p = _own_any(user, sub, pid, err)
     name = str(p.get("name") or "")
+    there = [e for e in _entries(sub, pid, err) if e.get("id")]
     songs = [{"id": str(e.get("id") or ""), "title": str(e.get("title") or ""), "artist": str(e.get("artist") or ""),
               "duration": int(e.get("duration") or 0), "cover": e.get("coverArt") or None, "loved": bool(e.get("starred")),
               "played": e.get("played") or None}
-             for e in _entries(sub, pid, err)[:MAX_SONGS] if e.get("id")]
+             for e in there[:MAX_SONGS]]
     kind = _kind(name)
     vote = ""
     if kind != "other":
         from sonoweb import mixfeedback
         vote = mixfeedback.vote_of(user, pid)
-    return {"id": pid, "name": name, "kind": kind, "songs": songs, "copy_name": copy_name(name), "vote": vote,
+    return {"id": pid, "name": name, "kind": kind, "songs": songs, "total": len(there), "copy_name": copy_name(name), "vote": vote,
             "refresh": refresh_state(user, name), "cover": p.get("coverArt") or None, "synced": synced(p), "editable": editable(p)}
 
 

@@ -26,8 +26,9 @@ for (const f of ['menu.js', 'library.js', 'mixes.js']) vm.runInContext(read(f), 
 """
 
 
-def run(body):
-    r = subprocess.run([NODE, "-e", HEAD + body + "\nconsole.log(JSON.stringify(out));"], capture_output=True, text=True, encoding="utf-8", timeout=30,
+def run(body, last=False):
+    """last: the steps wait for something and write `out` themselves."""
+    r = subprocess.run([NODE, "-e", HEAD + body + ("" if last else "\nconsole.log(JSON.stringify(out));")], capture_output=True, text=True, encoding="utf-8", timeout=30,
                        env=dict(os.environ, ST=str(ST), LC_ALL="en_US.UTF-8", TZ="America/Port_of_Spain"))
     if r.returncode:
         raise AssertionError(r.stderr)
@@ -148,6 +149,15 @@ class AList(unittest.TestCase):
         r = run("const s = (n, d) => Array.from({ length: n }, () => ({ duration: d }));"
                 "out.w = [{ kind: 'daily', name: 'Daily - Radio', songs: s(40, 219) }, { kind: 'other', name: 'Gym', songs: s(1, 200) }, { kind: 'box', name: '[box] x', songs: [] }].map(ctx.SonoMixes._about);")
         self.assertEqual(r["w"], ["A mix by Sonomill. 40 songs, 2 h 26 min. New songs every morning.", "Your playlist. 1 song, 3 min.", "Your playlist. 0 songs."])
+
+    def test_a_very_long_list_says_how_much_of_it_is_here(self):
+        r = run("const m = (total) => ({ kind: 'other', name: 'Everything', total, songs: Array.from({ length: 2000 }, () => ({ duration: 200 })) }); out.w = [m(5000), m(2000)].map(ctx.SonoMixes._about);")
+        self.assertEqual(r["w"], ["Your playlist. The first 2,000 songs of 5,000.", "Your playlist. 2,000 songs, 111 h 7 min."])
+
+    def test_a_sign_in_that_is_over_shows_the_form(self):
+        r = run("(async () => { ctx.fetch = async () => ({ ok: false, status: 401, json: async () => ({ error: 'Please sign in.' }) }); out.shown = []; ctx.show = (v) => out.shown.push(v);"
+                "try { await ctx.SonoMixes._call('/api/playlists/tracks?id=d1'); } catch (e) { out.said = e.message; } console.log(JSON.stringify(out)); })();", last=True)
+        self.assertEqual(r, {"shown": ["login"], "said": "Please sign in."})
 
 
 class Files(unittest.TestCase):
