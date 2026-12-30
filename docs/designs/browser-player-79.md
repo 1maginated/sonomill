@@ -216,6 +216,20 @@ library, is asked at the first sign-in, and can change it either way at any time
   row. **When the server doesn't answer** (it restarts, or the connection is gone) every song would fail, so the player waits for it with
   the same song, up to a minute, and then stops there. A song that breaks while it is paused is fetched again at Play.
 
+### Staying signed in
+
+**As built (30 Dec 2026),** in `sonoweb/staying.py`. A sign-in still ends after three days, except on a device where the listener ticked
+"Keep me signed in on this device". That one lasts while it is used at least every 30 days (the admin sets it, 0 to 90, 0 takes the
+box away) and 180 days at most.
+
+| If a kept device is lost or shared | |
+|---|---|
+| Whoever has it can | use that listener's pages: play, search, ask for songs, change their mixes and look |
+| After three days they can't | open the Admin tab, decide about requests, set up two-step sign-in, or confirm a password reset |
+| They never can, without the password or a code | change the password, see or make app passwords, turn two-step sign-in off |
+| The listener ends it | on You > Where you're signed in, or by changing the password. One set by an admin or in Navidrome itself is noticed within an hour |
+| The admin ends it | by blocking the login (at once), deleting it in Navidrome (within an hour), or taking the person off the list, which leaves the sign-in but none of the listener's pages |
+
 ### Picking the next song
 
 Hard rules first: nothing marked Not for me, no missing file or video mix, one version of a song in a session, an artist not
@@ -342,6 +356,11 @@ player on or off never moves a page: it adds or takes away the bar, the queue, t
 | The Admin link and, without the admin dashboard, the Requests tab | Beside the listener's name in the side list; on a phone, on You |
 
 New with the player: the switch "Play music on this page", and Songs, Artists and Albums in Library.
+
+**Built, 30 Dec 2026:** Library as a page and a list's own page. The cards that were under your mixes (Release Radar, Discovery, Your
+taste, Describe a playlist) still stand under the lists there; the next step gives them their places. Every page has an address
+now (`#/library`, `#/list/<id>`), so Back and a reload stay inside Sonomill. A song can be taken out of a playlist of the listener's own,
+but not out of a mix or a list that follows a playlist elsewhere, since the next run would put it back.
 
 **Built in this order,** each step working by itself: Library as a page and a list's own page, then what moves from Home and You, then
 the computer's layout. Old links and the `/` key keep working. Before it ships, two or three people are asked to find eight things in

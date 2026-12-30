@@ -92,13 +92,13 @@
         {"name": "judge", "run": "discovery.py", "args": ["judge"], "args_if": {"!file:digest/discovery/judge-report-only.flag": ["--apply"]},
          "timeout": 900, "env": {"DISCOVERY_KEEP_ROOM": "1"}},
         {"name": "youtube-listens", "run": "ytlistens.py", "timeout": 300, "soft": true},
-        {"name": "plan", "run": "discovery.py", "args": ["plan", "--apply"], "timeout": 900, "env": {"DISCOVERY_KEEP_ROOM": "1"}},
+        {"name": "plan", "run": "discovery.py", "args": ["plan", "--apply"], "timeout": 1300, "env": {"DISCOVERY_KEEP_ROOM": "1"}},
         {"name": "fetch", "run": "discovery.py", "args": ["fetch", "--apply"], "timeout": 1800, "env": {"DISCOVERY_KEEP_ROOM": "1"}},
         {"name": "status", "run": "discovery.py", "args": ["status"], "timeout": 120, "soft": true},
         {"name": "judge-listeners", "run": "discovery.py", "args": ["judge"], "args_if": {"!file:digest/discovery/judge-report-only.flag": ["--apply"]},
          "timeout": 900, "per_user": "discovery", "soft": true, "env": {"DISCOVERY_KEEP_ROOM": "1"}},
         {"name": "youtube-listens-listeners", "run": "ytlistens.py", "timeout": 300, "per_user": "discovery", "soft": true},
-        {"name": "plan-listeners", "run": "discovery.py", "args": ["plan", "--apply"], "timeout": 900, "per_user": "discovery", "soft": true, "env": {"DISCOVERY_KEEP_ROOM": "1"}},
+        {"name": "plan-listeners", "run": "discovery.py", "args": ["plan", "--apply"], "timeout": 1300, "per_user": "discovery", "soft": true, "env": {"DISCOVERY_KEEP_ROOM": "1"}},
         {"name": "fetch-listeners", "run": "discovery.py", "args": ["fetch", "--apply"], "timeout": 360, "per_user": "discovery", "soft": true, "env": {"DISCOVERY_KEEP_ROOM": "1"}},
         {"name": "lmstudio-restore", "run": "lmroom.py", "args": ["restore"], "timeout": 120, "soft": true, "when": "windows"}
       ]

@@ -20,6 +20,9 @@ Second part (28b):
 Third part (28c, 15 Dec 2026):
   POST /api/playlists/refresh {playlist}         "Refresh now" on one of their Daily mixes: a request daily-mixes.py
                                                  picks up on its next run (every 8 minutes); mixrefresh.LIMIT a day
+30 Dec 2026, roadmap 79 (a list has a page of its own):
+  POST /api/playlists/takeout {playlist, song, at}  take one song out of a playlist of their own. Never from a list Sonomill
+                                                 makes or one that follows a playlist elsewhere: the next run would undo it
 """
 import time
 import re
@@ -161,6 +164,16 @@ def copy_name(name, today=None):
     return "Kept mix, %s" % day
 
 
+def synced(p):
+    """Navidrome read this list from a playlist file the sync writes, so its songs are decided where the playlist lives."""
+    return str(p.get("comment") or "").startswith("Auto-imported from")
+
+
+def editable(p):
+    """Can the listener take songs out here, and does that stay so?"""
+    return _kind(str(p.get("name") or "")) in ("other", "box") and not synced(p) and not p.get("readonly")
+
+
 def tracks(s, pid, err):
     pid = str(pid or "")
     if not LIST_RE.match(pid):
@@ -169,15 +182,49 @@ def tracks(s, pid, err):
     sub = ndclient.Subsonic(user)
     p = _own_any(user, sub, pid, err)
     name = str(p.get("name") or "")
+    there = [e for e in _entries(sub, pid, err) if e.get("id")]
     songs = [{"id": str(e.get("id") or ""), "title": str(e.get("title") or ""), "artist": str(e.get("artist") or ""),
-              "duration": int(e.get("duration") or 0)} for e in _entries(sub, pid, err)[:MAX_SONGS] if e.get("id")]
+              "duration": int(e.get("duration") or 0), "cover": e.get("coverArt") or None, "loved": bool(e.get("starred")),
+              "played": e.get("played") or None}
+             for e in there[:MAX_SONGS]]
     kind = _kind(name)
     vote = ""
     if kind != "other":
         from sonoweb import mixfeedback
         vote = mixfeedback.vote_of(user, pid)
-    return {"id": pid, "name": name, "kind": kind, "songs": songs, "copy_name": copy_name(name), "vote": vote,
-            "refresh": refresh_state(user, name)}
+    return {"id": pid, "name": name, "kind": kind, "songs": songs, "total": len(there), "copy_name": copy_name(name), "vote": vote,
+            "refresh": refresh_state(user, name), "cover": p.get("coverArt") or None, "synced": synced(p), "editable": editable(p)}
+
+
+def takeout(s, body, err, log=lambda m: None):
+    """Take one song out of a playlist of the listener's own. `at` is its place in the list they were looking at: the same
+    song can be in a list twice, and the list may have changed since, so the place only counts when that song is there."""
+    pid, sid = str(body.get("playlist") or ""), str(body.get("song") or "")
+    if not LIST_RE.match(pid):
+        raise err(400, "Pick a playlist.")
+    if not SONG_RE.match(sid):
+        raise err(400, "Pick a song.")
+    try:
+        at = int(body.get("at"))
+    except (TypeError, ValueError):
+        at = 0
+    user = s["user"]
+    sub = ndclient.Subsonic(user)
+    p = _own_any(user, sub, pid, err)
+    name = str(p.get("name") or "")
+    if synced(p):
+        raise err(400, "%s follows a playlist elsewhere. Take the song out there and it leaves here too." % name)
+    if not editable(p):
+        raise err(400, "Sonomill makes this list, so its next run would put the song back.")
+    places = [i for i, e in enumerate(_entries(sub, pid, err)) if str(e.get("id")) == sid]
+    if not places:
+        return {"ok": True, "gone": True, "message": "That song isn't in %s any more." % name}
+    try:
+        sub.call("updatePlaylist.view", playlistId=pid, songIndexToRemove=min(places, key=lambda i: abs(i - at)))
+    except ndclient.NDError:
+        raise _down(err)
+    log("song taken out of a playlist by %s" % user["username"])
+    return {"ok": True, "message": "Taken out of %s." % name}
 
 
 def refresh_state(user, name):

@@ -101,6 +101,20 @@ class Choosing(Base):
         self.addCleanup(con.close)
         self.assertEqual(reqqueue._picks(con, 1), set())
 
+    def test_the_download_is_told_which_album_a_song_was_asked_for_from(self):
+        """30 Dec 2026, the owner's server: two songs of one album came with their own names as the album."""
+        told = {}
+
+        def dl(req, owner, log=print):
+            told[req["title"]] = req["album"]
+            return False, "", "not today"
+        self.ask(OWNER, ["rec-b", "rec-c"])
+        reqqueue.submit(OWNER, {"source": "ytm", "ext_id": "aloneabcdef", "artist": "Nova", "title": "Alone", "duration": 200})
+        for _ in range(4):
+            reqqueue.work_one(downloaders={"yt": dl}, publisher=QUIET, log=QUIET)
+        name = {"title": "Industry Standard", "artist": "Camie"}
+        self.assertEqual(told, {"Ladder": dict(name, track=2), "Out of Office": dict(name, track=3), "Alone": None})
+
     def test_songs_not_on_the_album_are_refused(self):
         for ids in ([], ["rec-z"]):
             ok, r = self.ask(OWNER, ids)

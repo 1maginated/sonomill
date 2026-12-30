@@ -20,7 +20,7 @@ async function api(path, body) {
   const r = await fetch(U(path), Object.assign({ credentials: "same-origin" }, opt));
   let d = {};
   try { d = await r.json(); } catch (e) { /* empty body */ }
-  if (r.status === 401 && !path.startsWith("/api/login")) { show("login"); throw new Error(d.error || "Please sign in."); }
+  if (r.status === 401 && !path.startsWith("/api/login")) { if (window.SonoDevices) window.SonoDevices.offer(d.keep_days); show("login"); throw new Error(d.error || "Please sign in."); }
   if (!r.ok) throw new Error(d.error || "Something went wrong. Try again.");
   return d;
 }
@@ -55,32 +55,78 @@ function skel(lines = 3, tag = "div") {
 }
 function fmtTime(s) { s = Math.round(+s || 0); return s ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : ""; }
 
-// 8 Dec 2026 (Front room): four places. Old view names still work: search and onway open Find, me opens You, box opens Mixes.
-const VIEWS = ["login", "onb", "home", "lookback", "find", "mixes", "admin", "you"];
-const ALIAS = { search: "find", onway: "find", me: "you", box: "mixes" };
-let VIEW = "";
+// 8 Dec 2026 (Front room): four places. Old view names still work: search and onway open Find, me opens You, box and mixes open Library.
+const VIEWS = ["login", "onb", "home", "lookback", "find", "library", "list", "admin", "you"];
+const ALIAS = { search: "find", onway: "find", me: "you", box: "library", mixes: "library" };
+const UNDER = { lookback: "home", list: "library" };          // the tab that is lit on a page without one of its own
+let VIEW = "", AT = "";                                       // the page on screen, and which list when it is a list
+// places:start
+// 30 Dec 2026 (roadmap 79): every page has an address (#/library, #/list/<id>), so a phone's Back goes one page back instead of
+// leaving Sonomill, and a reload stays where it was. The address says where, never who: a list opens only for its owner.
+const PLACES = ["home", "find", "library", "list", "lookback", "admin", "you"];
+function placeOf(hash) {
+  const m = /^#\/([a-z]+)(?:\/([A-Za-z0-9_-]{1,80}))?$/.exec(hash || ""), v = m && (ALIAS[m[1]] || m[1]);
+  return v && PLACES.includes(v) && (v !== "list" || m[2]) ? { view: v, id: v === "list" ? m[2] : "" } : null;
+}
+let STEPS = (history.state && history.state.step) || 0;       // pages opened here before this one: is there one to go back to? It outlasts a reload
+function putPlace(view, id) {
+  if (!PLACES.includes(view)) return;
+  const to = "#/" + view + (id ? "/" + id : ""), now = placeOf(location.hash);
+  if (location.hash === to) return;
+  if (now) STEPS++;
+  history[now ? "pushState" : "replaceState"]({ step: STEPS }, "", location.pathname + location.search + to);
+}
+// The button at the top of a page under another: the same as Back when that is where it came from, so Back never goes round in circles
+function goBack(view) { if (STEPS > 0) { goBack.to = view; history.back(); } else show(view); }
+// Where an address may lead for the one signed in; false = open the usual first page
+function openPlace(p) {
+  if (!p) return false;
+  if (["home", "library", "list", "lookback"].includes(p.view) && !ME.user.listener) return false;
+  if (p.view === "admin" && $("#adminTab").hidden) return false;
+  if (p.view === "lookback") { if (!window.SonoLookback) return false; window.SonoLookback.open(""); return true; }
+  show(p.view, { id: p.id, back: true, focus: false });
+  return true;
+}
+addEventListener("popstate", (e) => {
+  STEPS = (e.state && e.state.step) || 0;
+  if (!ME || VIEW === "login" || VIEW === "onb") return;
+  $$("dialog[open]").forEach((d) => d.close());               // a sheet belongs to the page it was opened on
+  const p = placeOf(location.hash), want = goBack.to; goBack.to = "";
+  if (want && !(p && p.view === want)) return show(want);     // it was opened from somewhere else, such as Home
+  if (p && p.view === VIEW && p.id === AT) return;
+  openPlace(p) || show(ME.user.listener ? "home" : "find", { focus: false });
+});
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";      // the pages are drawn after the browser would have scrolled
+const SCROLLED = {};                                          // where each page was left, for Back
+// places:end
 const calm = () => document.documentElement.hasAttribute("data-calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+// opts: id and name of a list; back: opened from its address, so the address stays and the page is where it was left; focus: false = leave the keyboard alone
 function show(view, opts = {}) {
   view = ALIAS[view] || view;
   if (window.SonoPreview && view !== "onb") return window.SonoPreview.end();
-  const first = VIEW !== view;
+  const id = opts.id || "", first = VIEW !== view || AT !== id, from = AT;
   const go = () => {
-    for (const id of VIEWS) $("#" + id).hidden = id !== view;
+    for (const v of VIEWS) $("#" + v).hidden = v !== view;
     $("#app").dataset.view = view;
     $("#nav").hidden = !ME || view === "login" || view === "onb";
     $("#findPill").hidden = $("#nav").hidden || view === "find";
-    $$(".tab").forEach((b) => { const on = b.dataset.view === (view === "lookback" ? "home" : view); b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    $$(".tab").forEach((b) => { const on = b.dataset.view === (UNDER[view] || view); b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     movePill();
-    if (first) replay($("#" + view));
+    if (!first) return;
+    if (view === "list" && window.SonoMixes) window.SonoMixes.load(id, opts.name);       // in here, so its title can take the focus
+    replay($("#" + view));
+    window.scrollTo({ top: opts.back ? SCROLLED[view] || 0 : 0, behavior: "instant" });
+    if (opts.back && view === "library" && from) { const row = $(`#library [data-mix="${CSS.escape(from)}"]`); if (row) row.focus({ preventScroll: true }); }
   };
-  VIEW = view;
+  if (first && VIEW) SCROLLED[VIEW] = window.scrollY;
+  VIEW = view; AT = id;
+  if (!opts.back) putPlace(view, id);
   if (first && document.startViewTransition && !calm()) document.startViewTransition(go); else go();
   // 8 Dec 2026 (PRE-08): only listeners have Home data; an admin without a listener login got "Loading..." forever on You
-  if (["home", "mixes", "you"].includes(view) && ME && ME.user.listener && window.loadHome) window.loadHome(view);
+  if (["home", "library", "you"].includes(view) && ME && ME.user.listener && window.loadHome) window.loadHome(view);
   if (view === "find") { loadOnway(); loadQuota(); if (opts.focus !== false) setTimeout(() => $("#q").focus(), 0); }
   if (view === "admin") loadAdmin();
   if (view === "you") loadMe();
-  if (first) window.scrollTo({ top: 0, behavior: "instant" });
 }
 // the black pill under the current tab slides to it (one shared element, so it travels instead of blinking)
 function movePill() {
@@ -116,7 +162,7 @@ $("#loginForm").addEventListener("submit", async (e) => {
   const f = e.target; $("#loginErr").textContent = "";
   f.querySelector("button").disabled = true;
   try {
-    const r = await api("/api/login", { username: f.username.value, password: f.password.value }); f.password.value = "";
+    const r = await api("/api/login", { username: f.username.value, password: f.password.value, keep: f.keep.checked }); f.password.value = "";
     // roadmap 56: only a "code" step asks for a code. A normal sign-in answers with the same /api/me data, whose two_step is
     // the account's status ({on: false}), so testing r.two_step alone asked everyone for a code (21 Dec 2026 testing, finding 1).
     if (r.step === "code" && r.ticket && window.SonoTwoStep) { window.SonoTwoStep.ask(r.ticket, signedIn, r.remember_days); return; }
@@ -148,6 +194,7 @@ function sharedSong() {
   return true;
 }
 let STARTED_AS = null;
+const forgetPlace = () => history.replaceState(null, "", location.pathname + location.search);     // the next one starts at the front
 // 23 Dec 2026: Find says up front that it gets albums too, when the server allows it. Before, only a chip after a search did.
 function findWords() {
   const albums = ME.requests.enabled && ME.requests.albums && ME.user.listener, set = (el, on, off) => { el.textContent = albums ? on : off; };
@@ -161,7 +208,7 @@ function start() {
   // 10 Dec 2026: the look (wallpaper, theme) is per listener, and a different listener signing in on a page that already
   // showed someone (their session ran out, so no sign-out happened) starts from a fresh page, so nothing of the last
   // listener's stays in memory (Home data, search results, the Admin view).
-  if (STARTED_AS !== null && STARTED_AS !== ME.user.username) { location.reload(); return; }
+  if (STARTED_AS !== null && STARTED_AS !== ME.user.username) { forgetPlace(); location.reload(); return; }
   STARTED_AS = ME.user.username;
   if (window.SonoLook) window.SonoLook.use(ME.user.username);
   // 30 Nov 2026 (admin split): admins get the Admin tab, which is the server dashboard (approvals live there under Listeners >
@@ -170,14 +217,16 @@ function start() {
   $("#adminSettings").hidden = !ME.admin_dashboard;   // 9 Dec 2026: admins reach every server setting from You too, not only via the Admin link
   $("#adminTab").hidden = !ME.user.is_admin || !!ME.admin_dashboard;
   $("#homeTab").hidden = !ME.user.listener;        // 30 Nov 2026 (#17): the listener's own dashboard is the first page
-  $("#mixesTab").hidden = !ME.user.listener;
+  $("#libraryTab").hidden = !ME.user.listener;
   findWords();
   if (window.SonoPlaying) window.SonoPlaying.start(ME);     // 30 Dec 2026 (roadmap 79d): nothing while the admin has the player off
   if (window.SonoReset) window.SonoReset.signedIn();   // 14 Dec 2026 (item 27): "Was it you?" for an open reset request
+  if (ME.admin_again && adminFirst(ME, location.search, location.hash)) return window.SonoDevices.again(ME);   // 30 Dec 2026: staying.py
   if (window.SonoTwoStep && window.SonoTwoStep.wanted(ME)) return show("you", { focus: false });   // 22 Dec 2026 (roadmap 56)
   if (ME.user.listener && ME.onboarding.enabled && !ME.onboarding.done) return onbStart();
   if (ME.user.listener && window.SonoListens && window.SonoListens.asked()) return window.SonoListens.open();   // ?youtube, from Get started
   if (sharedSong()) return;
+  if (openPlace(placeOf(location.hash))) return;
   show(ME.user.listener ? "home" : (ME.user.is_admin ? "admin" : "me"), { focus: false });
 }
 
@@ -643,7 +692,7 @@ $("#reset").onclick = async () => {
   try { const r = await api("/api/onboarding/reset", {}); toast(r.message); } catch (e) { toast(e.message); }
 };
 // 10 Dec 2026: signing out puts back the plain look and reloads, which drops everything kept in memory for this listener
-$("#logout").onclick = async () => { await api("/api/logout", {}).catch(() => {}); ME = null; if (window.SonoLook) window.SonoLook.use(""); location.reload(); };
+$("#logout").onclick = async () => { await api("/api/logout", {}).catch(() => {}); ME = null; if (window.SonoLook) window.SonoLook.use(""); forgetPlace(); location.reload(); };
 
 // ------------------------------------------------------------------------------------------- boot
 // 30 Nov 2026: on the Funnel address, move to the direct path the songs use when it is up and answers from this device
@@ -680,7 +729,7 @@ function onbPreview() {
   if (/[?&]preview=welcome\b/.test(location.search)) return onbPreview();
   if (/[?&]funnel\b/.test(location.search)) { try { sessionStorage.setItem("sono.funnel", "1"); } catch (e) { /* ignore */ } }
   // asked while the direct path is tried, so the page doesn't wait for one and then the other
-  const me = fetch(U("/api/me"), { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const me = fetch(U("/api/me"), { credentials: "same-origin" }).then(async (r) => { const d = await r.json(); if (r.ok) return d; window.SonoDevices.offer(d.keep_days); return null; }).catch(() => null);
   if (await goDirect()) return;
   try { ME = await me; if (ME) start(); else show("login"); } catch (e) { show("login"); }
 })();

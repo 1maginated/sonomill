@@ -577,8 +577,18 @@ def _owner_in(wants):
     return any(w["uid"] == "u1" for w in wants)
 
 
+def album_for(con, rid):
+    """{"title", "artist", "track"} of the album a song was asked for from, None for a song asked for by itself. The downloaded
+    file only knows its video, so without this each song of an album got its own title as the album (30 Dec 2026)."""
+    r = con.execute("select a.title, a.artist, t.pos from album_songs s join requests a on a.id = s.album_id left join album_tracks t "
+                    "on t.album_id = s.album_id and t.track_id = s.track_id where s.request_id = ? and a.title != '' "
+                    "order by s.album_id limit 1", (rid,)).fetchone()
+    return {"title": r["title"], "artist": r["artist"] or "", "track": 0 if r["pos"] is None else r["pos"] + 1} if r else None
+
+
 def download_youtube(req, owner, log=print):
-    """-> (ok, absolute file path or "", error). An id already on disk is reused, never downloaded twice."""
+    """-> (ok, absolute file path or "", error). An id already on disk is reused as it is, never downloaded twice.
+    req["album"]: album_for(), written into a new file's tags."""
     from sonomill.fetch import sources
     vid = req["ext_id"]
     if not sources.ID_RE.match(vid or ""):
@@ -595,7 +605,7 @@ def download_youtube(req, owner, log=print):
     if lk is None:
         return False, "", "another task is downloading it; will retry"
     try:
-        ok, err = sources.YouTubePlaylist("", cookies=False).download(vid, dest, timeout=900)
+        ok, err = sources.YouTubePlaylist("", cookies=False).download(vid, dest, timeout=900, album=req.get("album"))
     finally:
         try:
             lk.unlink()
@@ -759,7 +769,7 @@ def work_one(now=None, con=None, downloaders=None, publisher=None, log=print):
         owner = _owner_in(wants)
         fn = downloaders.get(row["source"])
         try:
-            ok, path, err = fn(dict(row), owner, log) if fn else (False, "", "unknown source")
+            ok, path, err = fn(dict(row, album=album_for(con, row["id"])), owner, log) if fn else (False, "", "unknown source")
         except Exception as e:                       # never let one bad song stop the worker
             ok, path, err = False, "", "%s: %s" % (type(e).__name__, e)
         with _LOCK:

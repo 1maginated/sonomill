@@ -63,7 +63,7 @@
 <p>Sonomill can add one more source, the YouTube, SoundCloud and Bandcamp playlists you choose, but most of what it does is about the server and the people who listen on it.</p>
 
 <h2 id="works">What works with songs Sonomill didn't add</h2>
-<p>Sonomill was first built around songs it downloads itself, so not every part reaches the rest of a collection yet. This table was checked against the code for version 0.4.0. Nothing is written into songs Sonomill didn't add until you switch it on, in Library &gt; Overview.</p>
+<p>Sonomill was first built around songs it downloads itself, so not every part reaches the rest of a collection yet. This table was checked against the code for version 0.5.0. Nothing is written into songs Sonomill didn't add until you switch it on, in Library &gt; Overview.</p>
 <div class="scroll stack"><table>
   <thead><tr><th scope="col">Part of Sonomill</th><th scope="col">Your existing songs</th></tr></thead>
   <tbody>
@@ -76,6 +76,7 @@
     <tr><td>Loudness (ReplayGain) and Slowed or Sped Up labels</td><td>With the switch on: the same formats in Sonomill's library folder</td></tr>
     <tr><td>Daily mixes and the taste layer</td><td>MP3, FLAC, Ogg, Opus and M4A in Sonomill's library folder, from the tags they already have</td></tr>
     <tr><td>File check, Recognise and Tidy names</td><td>Yes: duplicates, broken files, missing covers and genres, songs with no title, and file names. Each change asks first</td></tr>
+    <tr><td>Better copies by themselves, off at first</td><td>Your files are only read: your album's version of a song is copied into the place of the YouTube copy Sonomill added before</td></tr>
     <tr><td>Square covers</td><td>No, only songs Sonomill added</td></tr>
   </tbody>
 </table></div>
@@ -103,7 +104,7 @@ docker compose exec scheduler sonomill script tempo_tags.py --undo         <span
 <p>A backup of the music itself is still the safest way back.</p>
 
 <h2 id="later">Not supported yet</h2>
-<p>The square cover treatment for songs Sonomill didn't add. Radio, "More like this" and the other lists that go by how songs sound need sound data, which a new install can't make yet.</p>
+<p>The square cover treatment for songs Sonomill didn't add. Radio, "More like this" and the other lists that go by how songs sound do work with them, once Sound data is on in Settings &gt; AI and Worker.</p>
 
 <section class="cta glass" aria-labelledby="cta-h">
   <h2 id="cta-h">Try it next to your library</h2>

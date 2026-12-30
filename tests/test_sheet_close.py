@@ -72,7 +72,7 @@ class Page(unittest.TestCase):
     def test_loaded_before_the_sheets_that_use_it(self):
         html = (STATIC / "index.html").read_text(encoding="utf-8")
         self.assertLess(html.index("static/sheets.js"), html.index("static/addto.js"))
-        self.assertIn('id="mixDlg" class="glass thick addsheet', html)
+        self.assertIn('id="menuDlg" class="glass thick addsheet', html)
         self.assertIn('id="addDlg" class="glass thick addsheet', html)
 
 
@@ -99,7 +99,7 @@ class RealBrowser(unittest.TestCase):
         from playwright.sync_api import sync_playwright
         css, js = (STATIC / "style.css").read_text(encoding="utf-8"), SHEETS.read_text(encoding="utf-8")
         page_html = (f"<!doctype html><html><head><style>{css}</style></head><body>"
-                     f'<dialog id="mixDlg" class="glass thick addsheet mixsheet"><h2>Mix</h2><p>{"song " * 400}</p>'
+                     f'<dialog id="mixDlg" class="glass thick addsheet"><h2>Mix</h2><p>{"song " * 400}</p>'
                      f'<button id="b">Close</button></dialog><script>{js}</script></body></html>')
         with sync_playwright() as p:
             b = p.chromium.launch()

@@ -20,6 +20,7 @@
     // me = the /api/me answer; el = an empty <section> on the You page
     render(el, me) {
       if (window.SonoApps) window.SonoApps.render(el, me);         // 25 Dec 2026 (roadmap 78j): Your music apps, the card before this one
+      if (window.SonoDevices) window.SonoDevices.render(el);       // 30 Dec 2026 (roadmap 79d): Where you're signed in, after the Two-step card
       if (window.SonoTwoStep) window.SonoTwoStep.render(el, me);   // 21 Dec 2026 (roadmap 56): the Two-step card after this one
       const pc = (me && me.password_change) || {};
       const user = (me && me.user && me.user.username) || "";
