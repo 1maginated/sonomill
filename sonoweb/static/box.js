@@ -16,8 +16,8 @@
   }
   const say = (m) => { const t = q("#toast"); if (!t) return; t.textContent = m; t.classList.add("show"); clearTimeout(say._t); say._t = setTimeout(() => t.classList.remove("show"), 3500); };
 
-  // 8 Dec 2026 (Front room): the box is a card on the Mixes page instead of a tab of its own
-  const nav = q("#nav"), host = q("#mixes");
+  // 8 Dec 2026 (Front room): the box is a card on the Library page (Mixes until 30 Dec 2026) instead of a tab of its own
+  const nav = q("#nav"), host = q("#library");
   if (!nav || !host) return;
   const sec = document.createElement("section");
   sec.id = "box"; sec.className = "glass thick boxcard rise"; sec.hidden = true;
@@ -40,7 +40,7 @@
 
   let job = null, timer = 0, dropped = new Set(), loaded = false, enabled = false;
 
-  // probe once the page knows who is signed in (app.js shows #nav then); load whenever the Mixes page opens
+  // probe once the page knows who is signed in (app.js shows #nav then); load whenever the Library page opens
   new MutationObserver(() => { if (!nav.hidden && !loaded) { loaded = true; probe(); } }).observe(nav, { attributes: true, attributeFilter: ["hidden"] });
   new MutationObserver(() => { if (!host.hidden && enabled) load(); }).observe(host, { attributes: true, attributeFilter: ["hidden"] });
 

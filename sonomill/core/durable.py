@@ -77,6 +77,7 @@ def move_into_place(src, dst):
 
 
 def atomic_write_text(path, text, encoding="utf-8"):
+    path = os.fspath(path)                  # a Path is fine too
     tmp = path + ".tmp"
     with open(tmp, "w", encoding=encoding, newline="") as f:
         f.write(text); f.flush(); os.fsync(f.fileno())

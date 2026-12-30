@@ -55,6 +55,7 @@ TURN, STOP = 3, 6                   # skips in a row
 STEP_EVERY, PLAIN_EVERY = 8, 5
 GROUPS = 12                         # the biggest genres a step to another taste can go to
 TEMPO = 0.1
+KEPT_LIKES = 500, 8_000_000         # likenesses kept in memory: this many, or for a very big library about 64 MB of them
 
 
 class Songs:
@@ -109,7 +110,7 @@ class Songs:
         """How much every song is like song i: Instant Mix's own likeness (sound, lifted by shared genres). Without sound data for
         song i, shared genres and the same artist; a song without it stands in the middle."""
         if i not in self._like:
-            if len(self._like) > 500:
+            if len(self._like) >= max(GUIDES + AWAY, min(KEPT_LIKES[0], KEPT_LIKES[1] // len(self.keys))):
                 self._like.clear()
             shared, has = self.genres.like(i), self.row >= 0
             if self.row[i] >= 0:
@@ -327,7 +328,7 @@ def _pool(songs, taste, session, ok, share, pools):
     at = np.flatnonzero(ok)
     familiar = at[taste.familiar[at]]
     if taste.is_new:
-        if not session.finished_any and len(session.recent) < 10:   # one genre after the other until something is finished
+        if not session.finished_any and not session.start and len(session.recent) < 10:     # one genre after the other until something is finished
             other = at[~np.isin(songs.group[at], songs.group[session.recent])]
             return (other if len(other) else at), "all"
         return at, "all"

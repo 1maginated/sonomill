@@ -1130,6 +1130,7 @@ with any check still to run on the server named.
       player itself, behind an admin setting that starts off. Each listener chooses at the first sign-in whether their page is
       also a player or only manages their library, and can change it later. **Second gate:** four weeks of real use. Picking is
       built (30 Dec) and starts on a simple rule; `station_score.py` decides on the server if the fuller recipe is better **[PC]**.
+      The bar, queue, full view and station card are built too (30 Dec), off until the admin switches the player on.
       (Should)
     - 79e. Home's rows, from the mixes and lists there are, and the whole dash laid out as one app for playing and managing:
       Home, Find, Library, You. The plan lists where every card goes. (Should)

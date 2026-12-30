@@ -267,13 +267,14 @@ def _read_db(uid=None):
     return [(_stem(p), t, a, dd) for p, t, a, dd in songs], [(float(t), _stem(p)) for t, p in scr]
 
 
-def events(uid=None):
-    """One user's judged starts (users.py uid; None = the owner), cached for the life of the process.
+def events(uid=None, fresh=False):
+    """One user's judged starts (users.py uid; None = the owner), cached for the life of the process; fresh reads them again, for
+    the player's station in the listener page's server, which runs for weeks.
     [] when nothing was captured or on any problem."""
     for k in ("events", "net"):              # recommend_backtest.py resets both to None
         if _cache[k] is None:
             _cache[k] = {}
-    if uid in _cache["events"]:
+    if uid in _cache["events"] and not fresh:
         return _cache["events"][uid]
     ev = []
     try:

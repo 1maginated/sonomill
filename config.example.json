@@ -94,9 +94,11 @@
     "trusted_proxies": [
       "loopback"
     ],
+    "_keep_days_note": "The sign-in page offers 'Keep me signed in on this device'. It lasts until the device wasn't used for this many days (0 to 90), 180 days at most; 0 = the box isn't offered. The Admin tab asks for the password again after session_hours all the same. Also in Settings > Sign-in and security.",
+    "keep_days": 30,
     "_two_step_days_note": "Two-step sign-in asks for a code only when both the browser and the network are new for the account. A place is remembered until this many days after its last sign-in (0 to 365); 0 = a code at every sign-in. Also in Settings > Sign-in and security.",
     "two_step_days": 30,
-    "_player_note": "Sonomill's own player on the listener page. Still being built: with true the server answers for songs, but no page uses it yet.",
+    "_player_note": "Sonomill's own player on the listener page, still being tried out. With true each listener can switch it on for themselves under You. Also in Settings > Connections.",
     "player": false,
     "public_url": ""
   },
