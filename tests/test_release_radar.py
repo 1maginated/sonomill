@@ -115,7 +115,7 @@ class RadarTemp(Temp):
         self.set_cfg(requests={"radar_enabled": True})
 
     def run_radar(self, now=None, people=(USER,), log=QUIET, **kw):
-        kw = dict({"mb": nobody_mb, "dz": nobody_dz, "search": lambda q, n: []}, **kw)
+        kw = dict({"mb": nobody_mb, "dz": nobody_dz, "search": lambda q, n: [], "day": lambda v: ago(1)}, **kw)
         return radar.run(now=now or self.now, yt=self.yt, people=list(people), log=log, **kw)
 
     def rows(self):
@@ -457,10 +457,11 @@ class FakeDeezer:
         self.calls, self.albums, self.tracks = [], {}, {}
         self.artists = {1: ("Nova", ["Other Hit"]), 2: ("Nova", ["Second Light (Live)", "First Light"])}
 
-    def release(self, aid, rid, title, days_ago, names, kind="single"):
+    def release(self, aid, rid, title, days_ago, names, kind="single", made=None):
+        """made: {song: the year in its ISRC}."""
         self.albums.setdefault(aid, []).append({"id": rid, "title": title, "release_date": ago(days_ago), "record_type": kind})
-        self.tracks[rid] = [{"id": rid * 10 + n, "title": t, "duration": 200, "artist": {"id": aid, "name": self.artists[aid][0]}}
-                            for n, t in enumerate(names)]
+        self.tracks[rid] = [{"id": rid * 10 + n, "title": t, "duration": 200, "artist": {"id": aid, "name": self.artists[aid][0]},
+                             **({"isrc": "QZES7%02d%05d" % (made[t] % 100, n)} if t in (made or {}) else {})} for n, t in enumerate(names)]
 
     def __call__(self, path, **q):
         self.calls.append((path, q.get("q")))
@@ -603,6 +604,139 @@ class DeezerTest(RadarTemp):
         self.assertIn("Nova: found on Deezer", text)
         self.assertIn("would add Nova - Brighter", text)
         self.assertEqual(self.rows(), {})
+
+
+class OldSongsTest(RadarTemp):
+    """30 Dec 2026, the owner's server: 3 of 12 songs offered had been on YouTube since 2022 and 2024. Only the album that
+    collects them was new on Deezer, and nobody asked how old the songs are."""
+
+    def setUp(self):
+        super().setUp()
+        self.yt, self.dz, self.asked = NotOffered(), FakeDeezer(), []
+        self.set_cfg(requests={"radar_enabled": True, "radar_per_release": 2})
+        self.year = date.fromtimestamp(self.now).year
+
+    def night(self, names, days, **kw):
+        """names on YouTube; days: {song: days ago it was put there}, a song left out has no day."""
+        by = {vid("yt" + "".join(n.split()).lower()): ago(d) for n, d in days.items()}
+        return self.run_radar(dz=self.dz, search=on_youtube(*names), day=lambda v: self.asked.append(v) or by.get(v, ""), **kw)
+
+    def got(self):
+        return sorted(r[3:].rstrip("0") for r in self.rows())
+
+    def test_old_songs_on_a_new_album_are_left_out_and_the_new_ones_found_behind_them(self):
+        names = ["Alpha", "Bravo", "Gamma", "Delta"]
+        self.dz.release(2, 20, "Collected", 5, names, kind="album")
+        self.night(names, {"Alpha": 1500, "Bravo": 800, "Gamma": 5, "Delta": 5})
+        self.assertEqual(self.got(), ["ytdelta", "ytgamma"])
+
+    def test_an_album_of_old_songs_only_is_not_opened_again(self):
+        self.dz.release(2, 20, "Collected", 5, ["Alpha", "Bravo"], kind="album")
+        self.night(["Alpha", "Bravo"], {"Alpha": 1500, "Bravo": 800})
+        n = len(self.dz.calls)
+        self.night(["Alpha", "Bravo"], {"Alpha": 1500, "Bravo": 800}, now=self.now + DAY)
+        self.assertEqual((self.got(), self.dz.calls[n:]), ([], [("artist/2/albums", None)]))
+
+    def test_the_code_of_a_recording_tells_its_year_when_the_video_is_new(self):
+        """An album puts its songs on YouTube again under the album's day."""
+        self.dz.release(2, 20, "Collected", 5, ["Alpha", "Gamma"], kind="album", made={"Alpha": self.year - 4, "Gamma": self.year})
+        self.night(["Alpha", "Gamma"], {"Alpha": 5, "Gamma": 5})
+        self.assertEqual(self.got(), ["ytgamma"])
+        self.assertNotIn(vid("ytalpha"), self.asked)                            # known without a look-up
+
+    def test_a_song_recorded_last_year_and_put_up_now_is_new(self):
+        self.dz.release(2, 20, "Late", 5, ["Alpha"], made={"Alpha": self.year - 1})
+        self.night(["Alpha"], {"Alpha": 5})
+        self.assertEqual(self.got(), ["ytalpha"])
+
+    def test_no_day_on_the_video(self):
+        self.dz.release(2, 20, "One", 5, ["Alpha"], made={"Alpha": date.fromisoformat(ago(5)).year})
+        self.dz.release(2, 21, "Two", 5, ["Bravo"])
+        self.night(["Alpha", "Bravo"], {})
+        self.assertEqual(self.got(), ["ytalpha"])                               # nobody can say how old Bravo is ...
+        self.night(["Alpha", "Bravo"], {"Bravo": 5}, now=self.now + DAY)
+        self.assertEqual(self.got(), ["ytalpha", "ytbravo"])                    # ... so it was asked again
+
+    def test_musicbrainz_songs_are_checked_too(self):
+        mbid = "00000001-0000-4000-8000-000000000000"
+
+        def mb(path, params, max_age=None):
+            if path == "artist":
+                return {"artists": [{"id": mbid, "name": "Nova", "score": 100}]}
+            if path == "release-group":
+                return {"release-group-count": 2, "release-groups": [
+                    {"id": "g1", "title": "Second Light", "primary-type": "Single", "first-release-date": "2020-01-01"},
+                    {"id": "g2", "title": "Collected", "primary-type": "Album", "first-release-date": ago(2)}]}
+            return {"releases": [{"status": "Official", "artist-credit": [{"name": "Nova"}], "media": [{"tracks": [
+                {"title": n, "length": 200000, "recording": {"id": n}} for n in ("Alpha", "Gamma")]}]}]}
+        self.dz.artists.clear()
+        self.night(["Alpha", "Gamma"], {"Alpha": 900, "Gamma": 2}, mb=mb)
+        self.assertEqual(self.got(), ["ytgamma"])
+
+    def test_what_an_earlier_run_took_for_new_is_looked_at_again(self):
+        self.dz.release(2, 20, "Collected", 5, ["Alpha", "Gamma"], kind="album")
+        f = radar.shared_file()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"artists": {"dz:2": {"name": "Nova", "at": self.now - 60, "seen": ["20"], "releases": [
+            {"id": "20", "title": "Collected", "date": ago(5), "type": "Album", "tracks": [
+                {"vid": vid("ytalpha"), "title": "Alpha", "artist": "Nova", "duration": 200}]}]}}}), encoding="utf-8")
+        self.night(["Alpha", "Gamma"], {"Alpha": 1500, "Gamma": 5})
+        self.assertEqual(self.got(), ["ytgamma"])
+
+    def test_albums_on_youtube_music(self):
+        """Where it is offered: an old single first on a new album neither hides the album nor comes along."""
+        self.yt = FakeYT()
+        self.yt.made[vid("nova1")] = [{"name": "Nova", "id": "UCnova"}]
+        self.yt.release("UCnova", "MPRE_lp", "Collected", 5, [track(vid(n), n.title()) for n in ("alpha", "gamma", "delta")], kind="albums")
+        self.yt.days[vid("alpha")] = ago(900)
+        self.run_radar()
+        self.assertEqual(self.got(), ["delta", "gamma"])
+
+    def test_an_album_whose_other_songs_are_not_out_yet_waits(self):
+        self.yt = FakeYT()
+        self.yt.release("UCnova", "MPRE_lp", "Soon", 5, [track(vid(n), n.title()) for n in ("alpha", "gamma")], kind="albums")
+        self.yt.days[vid("gamma")] = ago(-9)
+        self.assertEqual(radar.read_yt("UCnova", "Nova", set(), self.yt, ago(0), ago(28), 3), ([], set()))
+
+    def test_the_day_of_a_video(self):
+        from sonoweb import songsearch
+        asked = []
+        with mock.patch.object(songsearch, "_ytdlp_json", side_effect=lambda args, timeout=60: asked.append(args) or {"upload_date": "20240307"}):
+            self.assertEqual(radar.video_day("abcdefghijk"), "2024-03-07")
+        self.assertEqual(asked[0][-2:], ["--", "https://www.youtube.com/watch?v=abcdefghijk"])
+        for bad in ({}, {"upload_date": None}, {"upload_date": "soon"}):
+            with mock.patch.object(songsearch, "_ytdlp_json", return_value=bad):
+                self.assertEqual(radar.video_day("abcdefghijk"), "")
+        with mock.patch.object(songsearch, "_ytdlp_json", side_effect=subprocess.TimeoutExpired("yt-dlp", 60)):
+            self.assertEqual(radar.video_day("abcdefghijk"), "")
+
+    def test_the_year_in_a_code(self):
+        self.assertEqual([deezer.year_made(c, 2026) for c in ("QZES72212345", "US-RC1-99-00001", "GBAAA2712345", "", None, "nonsense")],
+                         [2022, 1999, 2027, 0, 0, 0])
+
+
+class NotAnArtistsPageTest(RadarTemp):
+    """30 Dec 2026, the owner's server: three artists "couldn't be looked up (KeyError)". YouTube Music showed an ordinary channel
+    page, which ytmusicapi can't read, and Deezer's and MusicBrainz's own answer, "nobody of that name with their songs", was lost."""
+
+    def test_the_others_answer_counts(self):
+        out = []
+        self.yt = NotOffered()
+        self.run_radar(dry=True, log=out.append)
+        self.assertIn("Nova: can't tell which artist this is", "\n".join(out))
+        self.assertNotIn("couldn't be looked up", "\n".join(out))
+
+    def test_but_not_when_one_of_them_did_not_answer(self):
+        def down(path, **q):
+            raise deezer.NoAnswer("down")
+        a = radar.artists(self.library, self.weights)[0]
+        with self.assertRaisesRegex(RuntimeError, "Deezer: NoAnswer"):
+            radar.identify(a, NotOffered(), nobody_mb, down)
+
+    def test_and_not_when_nobody_else_was_asked(self):
+        a = radar.artists(self.library, self.weights)[0]
+        with self.assertRaisesRegex(RuntimeError, "YouTube Music: KeyError"):
+            radar.identify(a, NotOffered(), None)
 
 
 class DeezerAskTest(unittest.TestCase):

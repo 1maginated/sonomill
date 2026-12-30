@@ -117,7 +117,7 @@ docker compose ps        # wait until navidrome, scheduler, dashboard and receiv
 
 The first start downloads the images. `SONO_IMAGE` in `.env` says which Sonomill you get:
 `SONO_IMAGE=ghcr.io/1maginated/sonomill:latest` is the newest release, `:beta` the Beta channel, and a version like
-`:0.4.0` stays on that version. The [Releases page](https://github.com/1maginated/sonomill/releases) lists what changed in
+`:0.5.0` stays on that version. The [Releases page](https://github.com/1maginated/sonomill/releases) lists what changed in
 each one.
 
 **4. Create the Navidrome admin.** Open `http://localhost:4533` and create the first account; it is the server's admin.
@@ -169,7 +169,7 @@ cp .env.example .env     # Windows PowerShell: Copy-Item .env.example .env
 
 Set your folders in `.env` as in step 2 and leave `SONO_IMAGE` empty. The first `docker compose up -d` then builds the image,
 which takes a few minutes. This gets the newest code on `main`; for a tested release add its tag to the clone:
-`git clone --branch v0.4.0 https://github.com/1maginated/sonomill`. The
+`git clone --branch v0.5.0 https://github.com/1maginated/sonomill`. The
 [updater](docs/UPDATING.md#the-updater-since-14-dec-2026) also needs this kind of install.
 
 ## B. pipx (no Docker)
@@ -207,7 +207,7 @@ sonomill setup
 MISSING. The home folder is `%USERPROFILE%\Sonomill` on Windows and `~/sonomill-home` on Linux and macOS (installs made before
 9 Dec 2026 keep `~/sonomill`), so it never clashes with a `git clone` of this repository. `sonomill home` prints it, and
 `SONO_HOME` changes it. For a tested release instead of the newest code, put its tag at the end:
-`pipx install git+https://github.com/1maginated/sonomill@v0.4.0`.
+`pipx install git+https://github.com/1maginated/sonomill@v0.5.0`.
 
 **3. Run Navidrome** with these two folders, and Sonomill finds everything by itself:
 
@@ -410,7 +410,9 @@ of a large library takes hours. Then switch it on under **Library > Playlist box
   Docker (the port is not published), on 127.0.0.1 with pipx. Don't publish or forward 4540.
 - **The listener page (:4541)** uses Navidrome logins. To reach it from phones, put it behind HTTPS (Tailscale Serve or
   Funnel, or Caddy/nginx; see [docs/EXPOSURE.md](docs/EXPOSURE.md)). Never forward 4533, 4541 or 8766 on your router
-  directly: forward only 80 and 443 to a reverse proxy. Sessions last `listener_web.session_hours` (72 by default).
+  directly: forward only 80 and 443 to a reverse proxy. Sessions last `listener_web.session_hours` (72 by default). Someone who
+  ticks "Keep me signed in on this device" stays signed in while they use it at least every `listener_web.keep_days` (30 by
+  default, 0 takes the box away), 180 days at most; the Admin tab still asks for the password after `session_hours`.
 - **The listen receiver (:8766)** needs its token on every request.
 - **Docker** runs Sonomill's containers as UID/GID `1000:1000` by default, with all Linux capabilities dropped and
   `no-new-privileges` enabled. Set `PUID`/`PGID` in `.env` to match writable host-folder ownership on Linux.

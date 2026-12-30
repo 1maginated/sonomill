@@ -214,6 +214,20 @@ library, is asked at the first sign-in, and can change it either way at any time
   next, not for me, error, closed), so a broken file never looks like a skip.
 - **After an error:** the same song at the same second, then the next song, and a stop with a message after three failures in a row.
 
+### Staying signed in
+
+**As built (30 Dec 2026),** in `sonoweb/staying.py`. A sign-in still ends after three days, except on a device where the listener ticked
+"Keep me signed in on this device". That one lasts while it is used at least every 30 days (the admin sets it, 0 to 90, 0 takes the
+box away) and 180 days at most.
+
+| If a kept device is lost or shared | |
+|---|---|
+| Whoever has it can | use that listener's pages: play, search, ask for songs, change their mixes and look |
+| After three days they can't | open the Admin tab, decide about requests, set up two-step sign-in, or confirm a password reset |
+| They never can, without the password or a code | change the password, see or make app passwords, turn two-step sign-in off |
+| The listener ends it | on You > Where you're signed in, or by changing the password. One set by an admin or in Navidrome itself is noticed within an hour |
+| The admin ends it | by blocking the login (at once), deleting it in Navidrome (within an hour), or taking the person off the list, which leaves the sign-in but none of the listener's pages |
+
 ### Picking the next song
 
 Hard rules first: nothing marked Not for me, no missing file or video mix, one version of a song in a session, an artist not
@@ -231,6 +245,20 @@ again within 8 songs, an album not within 15, and a favourite only after half it
 The starting numbers are judgement. A replay on the listener's own plays compares the recipe with most played, most recent and
 the song closest to the last one, and **if a simple rule wins, the simple rule ships**. In use, every fifth pick comes from a
 plain picker for four weeks, inside the same sessions, so the two can be compared.
+
+**As built (30 Dec 2026),** in `sonomill/mixes/station.py`, with the score in `station_score.py`. No page uses it yet.
+
+1. The hard rules above apply to every way of picking. Where a small library leaves fewer than 20 songs, the album rule gives way
+   first, then the artist rule. Not for me and the rest never do.
+2. **The station starts on the simple rule:** songs like the one finished last, by Instant Mix's likeness, three in four familiar.
+3. `python -m sonomill.mixes.station_score --save` walks through the listener's own sittings and lets every rule order what could
+   have played at each moment. The recipe takes over for that listener only when it beats the best simple rule both in finding the
+   songs they finished and in putting those above the ones they skipped.
+4. **First run, on the owner's last month, without sound data** (it isn't outside the server): 342 finished songs. The habit half of
+   the recipe alone gained 0.9 points and lost 6 over skips, so it doesn't earn its place by itself. **Left to do [PC]:** the same
+   score with sound data.
+5. Left out: "often finished in one sitting" gained only 0.2 points in Instant Mix, and energy jumps have no proof behind them.
+   Tempo breaks ties.
 
 ### What the listener sees
 

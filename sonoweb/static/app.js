@@ -20,7 +20,7 @@ async function api(path, body) {
   const r = await fetch(U(path), Object.assign({ credentials: "same-origin" }, opt));
   let d = {};
   try { d = await r.json(); } catch (e) { /* empty body */ }
-  if (r.status === 401 && !path.startsWith("/api/login")) { show("login"); throw new Error(d.error || "Please sign in."); }
+  if (r.status === 401 && !path.startsWith("/api/login")) { if (window.SonoDevices) window.SonoDevices.offer(d.keep_days); show("login"); throw new Error(d.error || "Please sign in."); }
   if (!r.ok) throw new Error(d.error || "Something went wrong. Try again.");
   return d;
 }
@@ -162,7 +162,7 @@ $("#loginForm").addEventListener("submit", async (e) => {
   const f = e.target; $("#loginErr").textContent = "";
   f.querySelector("button").disabled = true;
   try {
-    const r = await api("/api/login", { username: f.username.value, password: f.password.value }); f.password.value = "";
+    const r = await api("/api/login", { username: f.username.value, password: f.password.value, keep: f.keep.checked }); f.password.value = "";
     // roadmap 56: only a "code" step asks for a code. A normal sign-in answers with the same /api/me data, whose two_step is
     // the account's status ({on: false}), so testing r.two_step alone asked everyone for a code (21 Dec 2026 testing, finding 1).
     if (r.step === "code" && r.ticket && window.SonoTwoStep) { window.SonoTwoStep.ask(r.ticket, signedIn, r.remember_days); return; }
@@ -220,6 +220,7 @@ function start() {
   $("#libraryTab").hidden = !ME.user.listener;
   findWords();
   if (window.SonoReset) window.SonoReset.signedIn();   // 14 Dec 2026 (item 27): "Was it you?" for an open reset request
+  if (ME.admin_again && adminFirst(ME, location.search, location.hash)) return window.SonoDevices.again(ME);   // 30 Dec 2026: staying.py
   if (window.SonoTwoStep && window.SonoTwoStep.wanted(ME)) return show("you", { focus: false });   // 22 Dec 2026 (roadmap 56)
   if (ME.user.listener && ME.onboarding.enabled && !ME.onboarding.done) return onbStart();
   if (ME.user.listener && window.SonoListens && window.SonoListens.asked()) return window.SonoListens.open();   // ?youtube, from Get started
@@ -727,7 +728,7 @@ function onbPreview() {
   if (/[?&]preview=welcome\b/.test(location.search)) return onbPreview();
   if (/[?&]funnel\b/.test(location.search)) { try { sessionStorage.setItem("sono.funnel", "1"); } catch (e) { /* ignore */ } }
   // asked while the direct path is tried, so the page doesn't wait for one and then the other
-  const me = fetch(U("/api/me"), { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const me = fetch(U("/api/me"), { credentials: "same-origin" }).then(async (r) => { const d = await r.json(); if (r.ok) return d; window.SonoDevices.offer(d.keep_days); return null; }).catch(() => null);
   if (await goDirect()) return;
   try { ME = await me; if (ME) start(); else show("login"); } catch (e) { show("login"); }
 })();

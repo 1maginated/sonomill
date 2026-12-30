@@ -225,8 +225,9 @@ class YouTubePlaylist:
                                 "%(id)s|%(title)s", self.url], timeout)
         return HIDDEN if not _res[0] and is_hidden(first_error(err)) else ""
 
-    def download(self, vid, dest_dir, timeout=300):
-        """Same audio and cover settings as sync.ps1. -> (ok, error text).
+    def download(self, vid, dest_dir, timeout=300, album=None):
+        """Same audio and cover settings as sync.ps1. -> (ok, error text). album: {"title", "artist", "track"} when the song was
+        asked for from an album (tagclean.name_album).
 
         10 Dec 2026 (borrowed from musikat): yt-dlp, the tag clean-up and the cover all work on a copy in a hidden staging
         folder (staging_dir), and only the finished file is moved into dest_dir, in one step. Before, Navidrome could scan
@@ -266,6 +267,7 @@ class YouTubePlaylist:
             try:                                   # 9 Dec 2026: "Artist - Song (Official Video)" by a channel -> Artist / Song
                 from sonomill.tags import tagclean
                 tagclean.clean_youtube_tags(staged)
+                tagclean.name_album(staged, album)
             except Exception:
                 pass
             try:                                   # 2 Dec 2026: keep the original thumbnail, then the admin's cover settings

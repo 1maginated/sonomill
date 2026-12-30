@@ -11,7 +11,7 @@
 7. The pipx home ~/sonomill was the folder the Docker steps clone into.
 8. Listener page sign-ins were lost on every restart.
 """
-import ast, json, os, re, shutil, sys, tempfile, time, unittest
+import ast, json, os, re, shutil, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -171,6 +171,40 @@ class CleanTags(Temp):
         tagclean.clean_youtube_tags(p)
         up, title = tagclean.evidence_fields(p)
         self.assertEqual((up, title), ("Phonk Uploads", "Kordhell - Murder In My Mind"))
+
+    def test_a_song_asked_for_with_its_album(self):
+        """30 Dec 2026: Navidrome groups an album by its name and its album artist, so a guest on one song can't split it."""
+        from mutagen.id3 import ID3
+        from sonomill.fetch import sources
+        lib, ids = self.tmp / "library", ("abcdefghijq", "abcdefghijr", "abcdefghijs")
+        lib.mkdir()
+        made = {ids[0]: ("Payroll", "Camie - Topic"), ids[1]: ("Camie & Nova - Ladder (Official Video)", "Some Channel"),
+                ids[2]: ("Alone", "Camie - Topic")}
+
+        def run(cmd, **kw):
+            vid = cmd[-1][-11:]
+            _mp3(cmd[cmd.index("-o") + 1].replace("%(id)s", vid).replace("%(ext)s", "mp3"), *made[vid])
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        def get(vid, album):
+            with mock.patch.object(sources.subprocess, "run", run), mock.patch("sonomill.covers.router.apply_new_cover"), \
+                    mock.patch.object(sources, "ARCHIVE", self.tmp / "archive.txt"):
+                self.assertEqual(sources.YouTubePlaylist("", cookies=False).download(vid, lib, album=album), (True, ""))
+            t = ID3(str(lib / (vid + ".mp3")))
+            return tuple(str(t[k].text[0]) if k in t else None for k in ("TIT2", "TPE1", "TALB", "TPE2", "TRCK"))
+        album = {"title": "Industry Standard", "artist": "Camie"}
+        self.assertEqual(get(ids[0], dict(album, track=1)), ("Payroll", "Camie", "Industry Standard", "Camie", "1"))
+        self.assertEqual(get(ids[1], dict(album, track=2)), ("Ladder", "Camie & Nova", "Industry Standard", "Camie", "2"))
+        self.assertEqual(get(ids[2], None), ("Alone", "Camie", "Alone", None, None))
+
+    def test_switch_off_keeps_the_raw_album_too(self):
+        from sonomill.tags import tagclean
+        p = self.tmp / "abcdefghijt.mp3"
+        _mp3(p, "A - B", "Chan")
+        with mock.patch.object(tagclean, "enabled", return_value=False):
+            self.assertFalse(tagclean.name_album(p, {"title": "C", "artist": "A", "track": 1}))
+        self.assertEqual(_frames(p)["album"], "A - B")
+        self.assertFalse(tagclean.name_album(p, None))
 
     def test_download_cleans_new_files(self):
         src = (REPO / "sonomill" / "fetch" / "sources.py").read_text(encoding="utf-8")

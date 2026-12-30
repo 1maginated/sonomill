@@ -67,6 +67,17 @@ doesn't install by itself. You get one message, and Settings > System > Updates 
 
 What it can't see: tasks only an administrator may read, and a path your script puts together in a way it can't work out.
 
+## Watching your own Windows tasks
+
+On a server whose jobs run from Windows Task Scheduler, **Tasks** lists Sonomill's tasks with their last result. To see one of
+your own there too, such as a backup, add its exact name to `config.json` (Settings > System, Configuration file):
+
+```json
+"watch_tasks": ["My nightly copy"]
+```
+
+Sonomill then says when it fails or is gone. It never starts, stops or changes it.
+
 ## Getting alerts on your phone
 
 The `health-alerts` job runs every 10 minutes. It sends one message when a check turns bad, a reminder after 24 hours if it
