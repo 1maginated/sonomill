@@ -55,21 +55,57 @@ def trim_bars(im, rule=RULE):
 # along the line, or the opposite side has the same one.
 EDGE_STEP = 10.0   # grey levels a pixel must jump within three lines ...
 EDGE_SHARE = 0.5   # ... on at least this share of the line, for a hard edge. The side of a lit face is one too, but not a straight one
+FULL_SHARE = 0.85  # nearly the whole line: no shadow stops everywhere at once, so ...
+FAINT_STEP = 4.0   # ... there a small jump is enough
+PART_SHARE = 0.15  # ... or along part of it, where the size fits a film
+BLACK = 3.0        # a bar without any edge has to be this dark, and leave one of these shapes (picture height or width per length)
+USUAL = (3 / 4, 1, 4 / 3, 9 / 16, 1 / 2.35, 1 / 2.4)
 SAME = 4           # px: the two bars of a video are this equal
 SOFT_MAX = 0.12    # a dark side without a hard edge may still go up to this share of the picture: nothing shows in it
 
 
-def _hard_edge(g, n):
+def _hard_edge(g, n, step=EDGE_STEP, share=EDGE_SHARE):
     """g: grey lines from an outer edge inwards. Does the dark part of n lines end in a hard edge?"""
     if n < 3 or n + 3 > g.shape[0]:
         return False
-    return bool((np.abs(g[n + 1:n + 3].mean(0) - g[n - 3:n - 1].mean(0)) >= EDGE_STEP).mean() >= EDGE_SHARE)
+    return bool((np.abs(g[n + 1:n + 3].mean(0) - g[n - 3:n - 1].mean(0)) >= step).mean() >= share)
 
 
-def _plain(g, n):
+def _plain(g, n, spread=3.0, drift=2.0):
     """How many of the first n lines are one even tone, as a bar is. A dark sky has grain."""
-    even = (g[:n].std(1) < 3) & (np.abs(g[:n].mean(1) - g[0].mean()) < 2)
+    if not n:
+        return 0
+    mean = g[:n].mean(1)
+    even = (g[:n].std(1) < spread) & (np.abs(mean - np.median(mean[:FLAT_MIN])) < drift)
+    even[:2] = True                                        # an upload can have a stray line at its very edge
     return n if even.all() else int(np.argmin(even))
+
+
+def _near(across):
+    """px: how far off a bar may be measured in a picture this long."""
+    return max(SAME, across // 160)
+
+
+def _usual(n, across, along):
+    """Would two bars of n px leave one of the usual shapes: square, 4:3, 16:9 or a wide film (also one inside the other)?"""
+    return 0.05 * across <= n <= 0.25 * across and any(abs((across - along * k) / 2 - n) <= _near(across) for k in USUAL)
+
+
+def _sure_bar(g, n):
+    """How thick the bar at this edge is when the picture itself shows it; 0 when it can't be told from a dark side."""
+    if n < FLAT_MIN:
+        return 0
+    if _hard_edge(g, n, share=FULL_SHARE):
+        return n                                           # whatever is in it: a bar inside a bar has two tones
+    even = _plain(g, n)
+    for end in range(even, min(even + 3, n)) if even >= FLAT_MIN else ():
+        if _hard_edge(g, end) or _hard_edge(g, end, FAINT_STEP, EDGE_SHARE if _usual(end, *g.shape) else FULL_SHARE):
+            return end                                     # the picture beside the bar is dark as well
+    if _hard_edge(g, n):
+        return n
+    black = np.median(g[:FLAT_MIN]) <= BLACK and _plain(g, n, 1.5, 2.5) >= n - SAME
+    # A black picture ends in no edge, but bars come in few sizes. Above and below that isn't enough: a title on black starts there too.
+    return n if black and _usual(n, *g.shape) and (g.shape[0] > g.shape[1] or _hard_edge(g, n, share=PART_SHARE)) else 0
 
 
 def _only_bars(g, first, last):
@@ -77,14 +113,26 @@ def _only_bars(g, first, last):
     if abs(first - last) <= SAME:                          # bars come in pairs
         return first, last
     n, turned = [first, last], [g, g[::-1]]
-    hard = [_hard_edge(turned[i], n[i]) for i in (0, 1)]
+    thin = int(last < first)
+    wide = 1 - thin
     even = [_plain(turned[i], n[i]) for i in (0, 1)]
-    thin = int(n[1] < n[0])
-    if hard[thin] and n[thin] >= FLAT_MIN and (not hard[1 - thin] or abs(even[1 - thin] - n[thin]) <= SAME):
-        return n[thin], n[thin]                            # the picture beside the other bar is dark as well
-    if min(even) >= FLAT_MIN and abs(even[0] - even[1]) <= SAME:
-        return even[0], even[1]                            # ... or beside both
-    return tuple(v if hard[i] or v <= SOFT_MAX * g.shape[0] else 0 for i, v in enumerate(n))
+    hard = [_hard_edge(turned[i], n[i]) for i in (0, 1)]
+    if not _hard_edge(turned[wide], n[wide], share=FULL_SHARE):
+        if hard[thin] and n[thin] >= FLAT_MIN and (not hard[wide] or abs(even[wide] - n[thin]) <= SAME):
+            return n[thin], n[thin]                        # the picture beside the other bar is dark as well
+        if min(even) >= FLAT_MIN and abs(even[0] - even[1]) <= SAME:
+            return even[0], even[1]                        # ... or beside both
+    sure = [_sure_bar(turned[i], n[i]) for i in (0, 1)]
+    tone = [float(np.median(turned[i][:FLAT_MIN])) for i in (0, 1)]
+    out = [s or (v if v <= SOFT_MAX * g.shape[0] else 0) for s, v in zip(sure, n)]
+    for i in (0, 1):
+        bar = sure[1 - i]
+        if bar and not sure[i] and abs(tone[0] - tone[1]) < 2:   # the other edge's bar is here too, and a logo may cut it short
+            if even[i] >= bar - _near(g.shape[0]):
+                out[i] = min(bar, n[i])
+            elif n[i] < bar and (turned[i][:n[i]].std(1) < 3).mean() >= 0.9:
+                out[i] = n[i]
+    return tuple(out)
 
 
 # --- a bar with a logo in it (28 Dec 2026) --------------------------------------------------------------------
@@ -95,6 +143,7 @@ LOGO_MARK = 24     # grey levels above the bar's own tone that make a pixel part
 LOGO_WIDE = {1: 0.15, 2: 0.21}  # by rule: a logo takes at most this share of the bar's length ...
 LOGO_SIDE = 0.35   # ... and lies within this share of one end. A title or a caption is longer or sits in the middle: it stays
 LOGO_SLACK = SAME
+LOGO_DEEP = 0.25   # a wide logo reaches at least this far into its bar. Less is lettering that hangs over the picture's edge
 LOGO_BAR = 8       # px: the thinnest bar this looks at
 LOGO_OVER = 0.03   # a logo may stand this far into the picture (share of its height); that much is cut off with it. More is a title
 
@@ -161,7 +210,7 @@ def trim_logo_bars(im, box, rule=RULE):
         """a: the lines across this pair of bars; first, last: px trimmed at either end so far -> px to trim"""
         for i, (bar, other) in enumerate(((first, last), (last, first))):
             if bar - MARGIN >= LOGO_BAR and other < bar - LOGO_SLACK and a.shape[0] - 2 * bar >= MIN_KEEP * a.shape[0]:
-                cut = _logo_side(a if i else a[::-1], bar, rule)
+                cut = _logo_side(a if i else a[::-1], bar, rule if other <= (1 - LOGO_DEEP) * bar else 1)
                 if cut:
                     return (cut, bar) if i else (bar, cut)
         return first, last

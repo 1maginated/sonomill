@@ -692,6 +692,103 @@ class DarkSideTest(unittest.TestCase):
             self.assertEqual(common.trim_bars(im)[0], box)
             self.assertEqual(common.trim_bars(im, 1)[0], box)
 
+    # The rest copies what 3,091 real covers showed on 30 Dec 2026, when the first version of this rule put bars back.
+    def saved(self, im):
+        b = io.BytesIO()
+        im.save(b, "JPEG", quality=88)
+        return Image.open(b).convert("RGB")
+
+    def near(self, im, box, off=5):
+        got = common.trim_logo_bars(im, common.trim_bars(im)[0])
+        self.assertTrue(all(abs(x - y) <= off for x, y in zip(got, box)), (got, box))
+
+    def badge(self, im, box):
+        d = ImageDraw.Draw(im)
+        d.ellipse(box, fill=(30, 140, 220))
+        d.line((box[0] + 14, box[1] + 20, box[2] - 14, box[3] - 20), fill=(255,) * 3, width=7)
+        return im
+
+    def film(self, size, top, low, dim=1.0):
+        im = Image.new("RGB", size)
+        im.paste(scene(size[0], size[1] - top - low).point(lambda v: int(40 + v * 0.8 * dim)), (0, top))
+        return im
+
+    def test_a_black_square_picture_loses_the_bars_beside_it(self):
+        """Its own edge is as black as the bars: one side measures thicker, and no hard edge shows on either."""
+        for off, bars in ((0, 0), (30, 0), (-24, 2)):
+            im = Image.new("RGB", (1280, 720), (bars,) * 3)
+            art = np.asarray(scene(720, 720), np.float32)
+            y, x = np.mgrid[0:720, 0:720]
+            art = art * ((((x - 360 - off) / (355 - abs(off))) ** 2 + ((y - 360) / 380) ** 2) < 1)[..., None]
+            im.paste(Image.fromarray(art.astype(np.uint8)), (280, 0))
+            im = self.saved(im)
+            old = common.trim_bars(im, 1)[0]
+            self.assertTrue(old[0] > 270 and old[2] < 1010, old)
+            self.near(im, (282, 0, 998, 720), 12)
+
+    def test_a_logo_over_one_side_bar_leaves_the_other_one_to_be_cut(self):
+        im = Image.new("RGB", (1280, 720))
+        y, x = np.mgrid[0:720, 0:960]
+        lit = np.clip((900 - x) / 300 + (y > 420), 0, 1)[..., None]                      # dark at the right, but for the lower part
+        im.paste(Image.fromarray((np.asarray(scene(960, 720), np.float32) * lit).astype(np.uint8)), (160, 0))
+        ImageDraw.Draw(im).line([(34, 640), (70, 690), (100, 640), (140, 690), (180, 640), (230, 690)], fill=(255,) * 3, width=14)
+        im = self.saved(im)
+        self.assertEqual(common.trim_bars(im)[0][2], common.trim_bars(im, 1)[0][2])
+        self.assertLess(common.trim_bars(im)[0][2], 1125)
+
+    def test_a_film_bar_goes_though_the_picture_is_partly_dark_and_the_lower_bar_holds_a_logo(self):
+        im = self.film((1280, 720), 92, 92)
+        im.paste((0, 0, 0), (0, 92, 760, 200))                                           # an unlit ceiling
+        self.badge(im, (30, 560, 170, 692))
+        im = self.saved(im)
+        self.assertGreater(common.trim_bars(im, 1)[0][1], 85)
+        self.assertEqual(common.trim_bars(im)[0][1], common.trim_bars(im, 1)[0][1])
+
+    def test_a_bar_inside_a_bar_goes_whole(self):
+        """A wide film in a 16:9 upload in a 4:3 frame: the inner bar isn't quite as black, and the lower one holds a logo."""
+        for inner in (0, 6, 16):
+            im = Image.new("RGB", (640, 480))
+            im.paste((inner,) * 3, (0, 60, 640, 420))
+            im.paste(self.film((640, 260), 0, 0), (0, 110))
+            im = self.saved(self.badge(im, (20, 345, 100, 412)))
+            self.assertGreaterEqual(common.trim_bars(im)[0][1], 108, inner)
+            self.assertLessEqual(common.trim_bars(im)[0][3], 420, inner)
+
+    def test_a_bar_that_a_logo_cuts_short_goes_as_far_as_the_logo(self):
+        im = self.saved(self.badge(self.film((640, 480), 106, 106), (20, 330, 100, 410)))
+        self.assertEqual(common.trim_bars(im)[0], common.trim_bars(im, 1)[0])
+        self.assertLessEqual(common.trim_bars(im)[0][3], 412)
+
+    def test_a_bar_beside_a_dark_part_of_the_picture_ends_where_the_picture_starts(self):
+        """Only a few grey levels part them, but along the whole line."""
+        light = np.clip((np.arange(620) - 70) / 80, 0, 1)[:, None, None]
+        for floor in (8, 14):
+            a = np.asarray(scene(1280, 620), np.float32) * light + floor * (1 - light)
+            a += np.random.default_rng(1).normal(0, 1, a.shape)
+            im = Image.new("RGB", (1280, 720))
+            im.paste(Image.fromarray(a.clip(0, 255).astype(np.uint8)), (0, 50))
+            im = self.saved(im)
+            self.assertGreater(common.trim_bars(im, 1)[0][1], 110)
+            self.near(im, (0, 52, 1280, 668))
+
+    def test_a_picture_on_black_stays_whole(self):
+        """A figure or a title on black has no bars, however black it is around it."""
+        figure = Image.new("RGB", (1280, 720))
+        figure.paste(scene(150, 470), (560, 250))
+        title = Image.new("RGB", (1280, 720))
+        title.paste(scene(370, 370), (455, 171))
+        lettering(title, (455, 575, 860, 622), (230,) * 3)
+        for im in (figure, title):
+            self.assertGreater(common.trim_bars(self.saved(im), 1)[0][1], 100)
+            self.assertEqual(common.trim_bars(self.saved(im))[0], (0, 0, 1280, 720))
+
+    def test_lettering_that_hangs_over_the_pictures_lower_edge_is_not_a_logo(self):
+        im = Image.new("RGB", (1280, 720), (17,) * 3)
+        im.paste(scene(590, 583), (36, 71))
+        lettering(im, (960, 640, 1240, 659), (240,) * 3)
+        im = self.saved(im)
+        self.assertEqual(common.trim_logo_bars(im, (0, 73, 1280, 658)), (0, 73, 1280, 658))
+
 
 class GutterTest(Base):
     """trim_gutter() cuts a blank margin off a panel. Until 24 Dec 2026 it took lettering on plain white or black with it."""
