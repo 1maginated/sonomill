@@ -71,9 +71,15 @@ class Tracks(Base):
         self.assertEqual(r["name"], "Daily Mix 1")
         self.assertEqual(r["kind"], "daily")
         self.assertEqual([t["id"] for t in r["songs"]], ["s1", "s2", "s3"])
-        self.assertEqual(r["songs"][0], {"id": "s1", "title": "Song 1", "artist": "Artist 1", "duration": 121})
+        self.assertEqual(r["songs"][0], {"id": "s1", "title": "Song 1", "artist": "Artist 1", "duration": 121,
+                                         "cover": "c1", "loved": False, "played": None})
         self.assertTrue(r["copy_name"])
         self.assertEqual(P._kind(r["copy_name"]), "other")       # the suggested copy name is one Sonomill never remakes
+
+    def test_a_very_long_list_is_cut_and_says_so(self):
+        with mock.patch.object(P, "MAX_SONGS", 2):
+            r = P.tracks(self.s, "d1", Err)
+        self.assertEqual((len(r["songs"]), r["total"]), (2, 3))
 
     def test_someone_elses_list_is_refused(self):
         with self.assertRaises(Err) as e:
@@ -132,6 +138,46 @@ class Copy(Base):
         self.assertEqual(e.exception.code, 400)
 
 
+class TakeOut(Base):
+    """30 Dec 2026 (roadmap 79): one song out of a playlist of your own, and never out of one that would get it back."""
+    def go(self, pid, sid, at=0):
+        return P.takeout(self.s, {"playlist": pid, "song": sid, "at": at}, Err)
+
+    def removed(self):
+        return [c[1] for c in FakeSub.calls if c[0] == "updatePlaylist.view"]
+
+    def test_the_place_on_the_page_counts_when_a_song_is_there_twice(self):
+        FakeSub.plays["p1"] = [1, 2, 1, 3]
+        self.assertIn("Road trip", self.go("p1", "s1", 2)["message"])
+        self.assertEqual(self.removed(), [{"playlistId": "p1", "songIndexToRemove": 2}])
+
+    def test_a_list_that_changed_meanwhile_loses_the_right_song(self):
+        FakeSub.plays["p1"] = [9, 8, 1]
+        self.go("p1", "s1", 0)
+        self.assertEqual(self.removed(), [{"playlistId": "p1", "songIndexToRemove": 2}])
+
+    def test_a_song_that_is_gone_removes_nothing(self):
+        self.assertTrue(self.go("p1", "s7")["gone"])
+        self.assertEqual(self.removed(), [])
+
+    def test_lists_that_would_get_it_back_are_refused(self):
+        FakeSub.lists.append({"id": "yt", "name": "Gym", "owner": "lis", "songCount": 1, "comment": "Auto-imported from 'Music/Gym.m3u'"})
+        FakeSub.plays["yt"] = [1]
+        for pid, code in (("d1", 400), ("dz", 400), ("yt", 400), ("x9", 404)):
+            with self.assertRaises(Err) as e:
+                self.go(pid, "s1")
+            self.assertEqual(e.exception.code, code, pid)
+        self.assertEqual(self.removed(), [])
+        self.assertEqual([(t["synced"], t["editable"]) for t in (P.tracks(self.s, i, Err) for i in ("yt", "p1", "d1"))],
+                         [(True, False), (False, True), (False, False)])
+
+    def test_the_page_knows_hearts_covers_and_the_last_play(self):
+        with mock.patch.object(P, "_entries", return_value=[dict(song(1), starred="2026-12-01T00:00:00Z", played="2026-12-29T03:00:00Z"), song(2)]):
+            a, b = P.tracks(self.s, "p1", Err)["songs"]
+        self.assertEqual((a["loved"], a["cover"], a["played"]), (True, "c1", "2026-12-29T03:00:00Z"))
+        self.assertEqual((b["loved"], b["played"]), (False, None))
+
+
 class MixCards(Base):
     def test_mix_cards_carry_their_id(self):
         out = mydash.mixes(USER, FakeSub(USER))
@@ -139,29 +185,16 @@ class MixCards(Base):
 
 
 class ClientWiring(unittest.TestCase):
-    """The page loads the dialog and cards open it; no inline styles or raw colours (CSP and token rules)."""
+    """The cards open the list's page (its own tests: tests/test_library_page.py)."""
     STATIC = ROOT / "sonoweb" / "static"
-
-    def test_page_has_dialog_and_script(self):
-        html = (self.STATIC / "index.html").read_text(encoding="utf-8")
-        self.assertIn('id="mixDlg"', html)
-        self.assertLess(html.index("static/addto.js"), html.index("static/mixes.js"))
-        self.assertLess(html.index("static/mixes.js"), html.index("static/home.js"))
 
     def test_cards_open_the_mix(self):
         js = (self.STATIC / "home.js").read_text(encoding="utf-8")
         self.assertIn("data-mix=", js)
         mx = (self.STATIC / "mixes.js").read_text(encoding="utf-8")
-        for bit in ("/api/playlists/tracks?id=", "/api/playlists/copy", "/api/playlists/feedback", "data-addto=", "X-Sonomill"):
+        for bit in ("/api/playlists/tracks?id=", "/api/playlists/copy", "/api/playlists/feedback", "/api/playlists/takeout", "SonoAddTo.open(", "X-Sonomill"):
             self.assertIn(bit, mx)
         self.assertNotIn("style=", mx)
-
-    def test_new_css_uses_tokens_only(self):
-        import re
-        css = (self.STATIC / "style.css").read_text(encoding="utf-8")
-        block = css[css.index("(item 28a)"):]
-        block = block[:block.index("@media (max-width: 520px) { dialog.mixsheet")]
-        self.assertIsNone(re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(", block))
 
 
 if __name__ == "__main__":

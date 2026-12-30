@@ -17,6 +17,7 @@
   }
   let lists = null;                 // cached for this page; cleared after a new playlist
   const dlg = () => document.getElementById("addDlg");
+  const said = (b) => b && b.hasAttribute("data-addto");       // its own button says "Added"; the three dots stay as they are
 
   function close() { const d = dlg(); if (d && d.open) d.close(); }
 
@@ -46,7 +47,7 @@
       try {
         const r = await call("/api/playlists/add", { song, playlist: b.dataset.pick });
         close(); say(r.message);
-        if (opener && !r.already) { opener.textContent = "Added"; }
+        if (said(opener) && !r.already) { opener.textContent = "Added"; }
       } catch (x) { say(x.message); d.querySelectorAll("button").forEach((y) => { y.disabled = false; }); }
     }));
     const f = d.querySelector("#addNew");
@@ -56,7 +57,7 @@
       try {
         const r = await call("/api/playlists/new", { song, name: f.name.value.trim() });
         lists = null; close(); say(r.message);
-        if (opener) opener.textContent = "Added";
+        if (said(opener)) opener.textContent = "Added";
       } catch (x) { f.querySelector(".err").textContent = x.message; }
       finally { btn.disabled = false; }
     });

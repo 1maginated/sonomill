@@ -340,6 +340,11 @@ player on or off never moves a page: it adds or takes away the bar, the queue, t
 
 New with the player: the switch "Play music on this page", and Songs, Artists and Albums in Library.
 
+**Built, 30 Dec 2026:** Library as a page and a list's own page. The cards that were under your mixes (Release Radar, Discovery, Your
+taste, Describe a playlist) still stand under the lists there; the next step gives them their places. Every page has an address
+now (`#/library`, `#/list/<id>`), so Back and a reload stay inside Sonomill. A song can be taken out of a playlist of the listener's own,
+but not out of a mix or a list that follows a playlist elsewhere, since the next run would put it back.
+
 **Built in this order,** each step working by itself: Library as a page and a list's own page, then what moves from Home and You, then
 the computer's layout. Old links and the `/` key keep working. Before it ships, two or three people are asked to find eight things in
 it, as in item 78.
