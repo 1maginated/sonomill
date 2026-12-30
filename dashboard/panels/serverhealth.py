@@ -298,8 +298,8 @@ def feed():
     if st:
         alerts.append(st)
     checks = fk.bg("serverhealth.feeds", _feed_checks, 60) or []
-    alerts.extend(dict(a, link="#/system/backups") for a in checks if a.get("level") in ("warn", "bad"))
-    safety = [_stability_row(st)] + [{k: a.get(k) for k in ("key", "name", "level", "text")} for a in checks]
+    alerts.extend(dict(a, link=a.get("link") or "#/system/backups") for a in checks if a.get("level") in ("warn", "bad"))
+    safety = [_stability_row(st)] + [{k: a.get(k) for k in ("key", "name", "level", "text", "detail") if k != "detail" or a.get(k)} for a in checks]
     return {"alerts": alerts, "services": services,
             "metrics": {"cpu_pct": cpu, "ram_pct": rm[0] if rm else None, "ram_used_gb": rm[1] if rm else None, "ram_total_gb": rm[2] if rm else None,
                         "uptime_s": up, "containers": {"up": n_up, "total": len(dk["rows"]), "docker_ok": dk["ok"]},

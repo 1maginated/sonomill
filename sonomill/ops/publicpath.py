@@ -413,71 +413,79 @@ def set_port(new, dry=False):
 
 
 def health_row():
-    """One feedhealth row, key feed:direct; None when the direct path is not set up on this PC."""
+    """One feedhealth row, key feed:direct; None when the direct path is not set up on this PC. 30 Dec 2026: "text" says what to do in
+    a line that fits a list (it ran to 400 characters and the fix was cut off); "detail" holds the cause and the technical part."""
     s = status()
     if not s["configured"]:
         return None
     p = s["port"]
-    row = {"key": "feed:direct", "name": "direct link"}
-    bad, warn, bits = [], [], []
+    row = {"key": "feed:direct", "name": "direct link", "link": "#/settings/connect"}
+    bad, warn, bits = [], [], []                 # bad and warn: (what to do, what is behind it)
     fp = front_probe()
     if not s["service"]:
-        bad.append("Caddy service is not running, so the Funnel address is down for listeners too. Start-Service Caddy "
-                   "(admin), or roll back: tailscale funnel --bg 4533")
+        bad.append(("Start the Caddy service: listeners can't reach this server without it.",
+                    "The Funnel address goes through Caddy, and its service isn't running. In PowerShell as admin: Start-Service Caddy. "
+                    "To go around Caddy: tailscale funnel --bg 4533."))
+    port_moved = None
     if not s["https_ok"]:
         if s["error"] == CERT_MISMATCH:
             # 24 Nov 2026 (security review): the name answers, but not with Caddy's certificate. Songs stay on Funnel.
-            bad.append("the public name answers with a certificate that is NOT this server's: someone may have pointed the "
-                       "DuckDNS name elsewhere. Songs stay on Funnel (safe). Rotate the DuckDNS token (duckdns.org, then "
-                       "C:\\caddy\\save-duckdns-token.ps1)")
+            bad.append(("Change the DuckDNS token today: the public name answers as another server.",
+                        "The certificate it shows is NOT this server's, so someone may have pointed the DuckDNS name elsewhere. Songs stay on "
+                        "Funnel (safe). Get a new token at duckdns.org, then run C:\\caddy\\save-duckdns-token.ps1."))
         elif (s["error"] or "").startswith("Caddy's certificate not found"):
-            bad.append("%s, so the fast path stays off (songs on Funnel). Check that Caddy obtained its certificate "
-                       "(C:\\caddy\\logs, Caddy service)" % s["error"])
+            bad.append(("Check why Caddy has no certificate: songs can't go direct without one.",
+                        "%s. Its logs are in C:\\caddy\\logs. Songs use Funnel." % s["error"]))
         elif s["service"]:
             # 24 Nov 2026: Caddy up + timeout = the carrier side. the ISP moves the mapping to another outside port and the
             # router row still says Success. Listeners are on the Funnel address and need nothing.
-            bad.append("public HTTPS check failed (%s) on outside port %d with Caddy up: the ISP may have moved the port. Read "
-                       "External Port in the router's PCP row and enter it (%s). Listeners need no change"
-                       % (s["error"] or "?", p, SET_PORT_HOW))
+            port_moved = ("Port %d doesn't answer from outside (%s) while Caddy runs, so the internet provider has probably moved it. The new "
+                          "number is External Port in the router's PCP row (%s)." % (p, s["error"] or "?", SET_PORT_HOW))
+            if s["dns_ok"] is not False:
+                bad.append(("Enter your router's new outside port in Settings > Connections.", port_moved))
         else:
-            bad.append("public HTTPS check failed (%s)" % (s["error"] or "?"))
-    if s["dns_ok"] is False:
-        bad.append("DuckDNS name does not match the outside IP")
+            bits.append("public HTTPS check failed (%s)" % (s["error"] or "?"))
+    if s["dns_ok"] is False:                     # first things first: at the wrong address no port can answer
+        bad.append(("Check the DuckDNS updates: the public name points to another address.",
+                    "The DuckDNS name does not match the outside IP (task DuckDNS Update)."
+                    + (" If it still fails with the right address: %s" % port_moved if port_moved else "")))
     elif s["dns_ok"] is None:
-        warn.append("outside IP unknown, DNS not compared")
+        warn.append(("The outside address couldn't be read, so the public name wasn't checked.", ""))
     # 24 Nov 2026 (DX check-back): is the song redirect doing what the check says? Caddy cannot see a flag or port file
     # without the LOCAL SERVICE grant, and a failed sync used to leave no trace.
     if s["service"] and fp["up"] and FLAG.exists() and fp["to_port"] != p:
-        bad.append("redirect flag is on but Caddy sends songs to %s, not port %d: Caddy cannot read %s. As admin: icacls "
-                   "C:\\caddy\\%s /grant \"NT AUTHORITY\\LOCAL SERVICE:(R)\""
-                   % ("no port" if fp["redirect"] else "Navidrome", p,
-                      "public-port.txt" if fp["redirect"] else "direct-on.flag",
-                      "public-port.txt" if fp["redirect"] else "direct-on.flag"))
+        f = "public-port.txt" if fp["redirect"] else "direct-on.flag"
+        bad.append(("Let Caddy read %s again: songs don't take the direct link." % f,
+                    "The redirect is on but Caddy sends songs to %s, not port %d. In PowerShell as admin: icacls C:\\caddy\\%s /grant "
+                    "\"NT AUTHORITY\\LOCAL SERVICE:(R)\"." % ("no port" if fp["redirect"] else "Navidrome", p, f)))
     fs = flag_state()
     if fs is not None and fs["age_min"] > SYNC_STALE_MIN:
-        warn.append("redirect sync last ran %d min ago (tasks Direct Flag Sync, DuckDNS Update; C:\\caddy\\logs\\direct-flag.log)"
-                    % fs["age_min"])
+        warn.append(("The direct link was last checked %d min ago: see if the task Direct Flag Sync runs." % fs["age_min"],
+                     "The task DuckDNS Update checks it too. Log: C:\\caddy\\logs\\direct-flag.log."))
     # 9 Dec 2026: DuckDNS often fails its update call for 30-60 min. The record only matters when the outside IP changes,
     # and dns_ok already compares the name with it, so stay quiet while the name matches (for up to a day). A stale
     # updater (task not running) has no fail_min and always warns.
     dd = s["ddns_task"]
     if dd and not dd["ok"] and not (s["dns_ok"] is True and dd.get("fail_min", 1e9) < DDNS_QUIET_MIN):
-        warn.append(dd["why"])
+        warn.append((dd["why"] + ".", ""))
     if (s.get("lan") or {}).get("why"):
-        warn.append(s["lan"]["why"])
+        warn.append((s["lan"]["why"] + ".", ""))
     if s["cert_days"] is not None and s["cert_days"] < CERT_WARN_DAYS:
-        warn.append("certificate expires in %d days (renewal failing?)" % s["cert_days"])
+        warn.append(("Certificate expires in %d days (renewal failing?)." % s["cert_days"], ""))
     # 30 Dec 2026: with the redirect off, the front site plays every song through Funnel: slower, but nobody has to do anything. So a
     # fast path that doesn't work is then a warning. A certificate that isn't this server's stays a problem: that may be an attack.
+    level, told = "bad" if bad else "warn" if warn else "ok", bad + warn
     if bad and s["service"] and fp["up"] and not fp["redirect"] and s["error"] != CERT_MISMATCH:
-        warn, bad = ["Fast song path is off, songs use Funnel (slower)"] + bad + warn, []
+        level = "warn"
+        told = [("%s Songs use the slower link until then." % bad[0][0], bad[0][1])] + bad[1:] + warn
+        bits.append("the fast song path is off and songs use Funnel, so listeners need no change")
     elif fp["redirect"] and fp["to_port"] == p and not s["https_ok"]:
         bits.append("songs are still sent to port %d until the next sync turns the redirect off" % p)
     elif fp["redirect"] and fp["to_port"] == p:
         bits.append("songs go direct (port %d)" % p)
     elif fp["up"] and not fp["redirect"]:
         bits.append("songs go through Funnel (redirect off)")
-    if not bad and not warn:
+    if level == "ok":
         bits.append("HTTPS ok, name matches, certificate %d days left" % (s["cert_days"] or 0))
     try:
         from sonomill.ops import funnelstat
@@ -486,8 +494,11 @@ def health_row():
             bits.append("%d failed login(s) in 24 h (all paths)" % (f["web"] + f["api"]))
     except Exception:
         pass
-    level = "bad" if bad else ("warn" if warn else "ok")
-    return dict(row, level=level, text="; ".join(bad + warn + bits)[:400])
+    now = "; ".join(bits)
+    if level == "ok":
+        return dict(row, level=level, text=now[:400])
+    now = now[:1].upper() + now[1:] + "." if now else ""
+    return dict(row, level=level, text=" ".join(do for do, _why in told), detail=" ".join(x for x in [why for _do, why in told] + [now] if x))
 
 
 def _main(argv):
@@ -520,6 +531,8 @@ def _main(argv):
         return 0
     r = health_row()
     print("not configured" if r is None else "%-5s %-20s %s" % (r["level"], r["name"], r["text"]))
+    if r and r.get("detail"):
+        print(r["detail"])
     return 0
 
 

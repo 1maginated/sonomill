@@ -7,9 +7,10 @@ folder, the live navidrome.db and sonopaths are only patched, never touched):
   - sweep() removes old closed copies and their sidecars and orphan sidecars, keeps young copies, nd-snapshot.db and
     anything that is not a copy, and its dry run deletes nothing;
   - on Windows a copy that is still open is kept and counted as in use;
-  - a test or one-off source (not the live database) never sweeps the cache folder.
+  - a test or one-off source (not the live database) never sweeps the cache folder;
+  - (30 Dec 2026) many threads reading at once never trip over each other's copies, and share one copy instead of making one each.
 """
-import os, sqlite3, sys, tempfile, time, unittest
+import os, sqlite3, sys, tempfile, threading, time, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -50,7 +51,7 @@ class Sandbox(unittest.TestCase):
             return real_replace(a, b)
         self.block_shared = False
         for p in (mock.patch.object(ndread, "CACHE_DIR", self.cache), mock.patch.object(ndread, "SHARED", shared),
-                  mock.patch.object(ndread.sonopaths, "NDB", self.src), mock.patch.object(ndread, "_PRIVATE", []),
+                  mock.patch.object(ndread.sonopaths, "NDB", self.src), mock.patch.object(ndread, "_PRIVATE", type(ndread._PRIVATE)()),
                   mock.patch.object(ndread, "_LAST_SWEEP", [0.0]), mock.patch.object(ndread.time, "sleep", lambda s: None),
                   mock.patch.object(ndread.os, "replace", replace)):
             p.start()
@@ -81,7 +82,7 @@ class PrivateCopies(Sandbox):
         self.assertEqual(Path(con.execute("pragma database_list").fetchone()[2]).name, "nd-snapshot.db")
         con.close()
         self.assertEqual(_copies(self.cache), [])
-        self.assertEqual(ndread._PRIVATE, [])
+        self.assertFalse(ndread._PRIVATE)
 
     def test_one_off_source_never_sweeps(self):
         other = self.tmp / "other.db"
@@ -91,6 +92,142 @@ class PrivateCopies(Sandbox):
             snap = con.execute("pragma database_list").fetchone()[2]
             con.close()
         os.unlink(snap)
+
+
+class ManyThreads(Sandbox):
+    """30 Dec 2026: the dashboard reads the database from many threads. Two of them deleted the same old copy, the second one's
+    list.remove() raised ValueError, and the read that was about to start failed: the check that keeps listeners apart said
+    "check failed: ValueError" 8 or 9 times a day."""
+    def together(self, n, fn):
+        """fn(i) on n threads at the same moment -> what each returned; an error in any of them fails the test."""
+        gate, out, errors = threading.Barrier(n), [None] * n, []
+
+        def run(i):
+            gate.wait()
+            try:
+                out[i] = fn(i)
+            except Exception as e:
+                errors.append(e)
+        ts = [threading.Thread(target=run, args=(i,)) for i in range(n)]
+        [t.start() for t in ts]
+        [t.join(30) for t in ts]
+        self.assertEqual(errors, [])
+        return out
+
+    def read(self, max_age=0):
+        con = ndread.connect(max_age=max_age, row_factory=None)
+        try:
+            self.assertEqual(con.execute("select x from t").fetchone()[0], 1)
+            return con.execute("pragma database_list").fetchone()[2]
+        finally:
+            con.close()
+
+    def test_two_threads_clearing_the_same_copy(self):
+        self.block_shared = True
+        self.read()                                                   # leaves one closed copy behind
+        self.assertEqual(len(ndread._PRIVATE), 1)
+        real, gate = ndread._remove_copy, threading.Barrier(2)
+
+        def slow(p):                                                  # both threads reach the delete before either is done with it
+            try:
+                gate.wait(0.5)
+            except threading.BrokenBarrierError:
+                pass
+            return real(p)
+        with mock.patch.object(ndread, "_remove_copy", slow):
+            self.together(2, lambda i: ndread._housekeep())
+        self.assertFalse(ndread._PRIVATE)
+
+    def test_reads_at_the_same_time_all_work(self):
+        self.block_shared = True
+        for _ in range(5):
+            self.together(12, lambda i: self.read(max_age=0 if i % 2 else 300))
+            time_ago = time.time() - 400                              # the next round finds every copy out of date
+            for n in _copies(self.cache):
+                os.utime(self.cache / n, (time_ago, time_ago))
+
+    def test_threads_share_one_copy(self):
+        self.block_shared = True
+        made, real = [], ndread.dbsnap.snapshot
+
+        def snapshot(src, dst, *a):
+            made.append(dst)
+            return real(src, dst, *a)
+        with mock.patch.object(ndread.dbsnap, "snapshot", snapshot):
+            self.together(12, lambda i: self.read(max_age=300))
+            self.assertEqual(len(made), 1)
+            self.read(max_age=300)                                    # still young enough: used again
+            self.assertEqual(len(made), 1)
+            self.read(max_age=0)                                      # "a fresh one, please" is never answered with an older one
+            self.assertEqual(len(made), 2)
+
+    def test_a_fresh_read_never_gets_a_copy_begun_before_it_asked(self):
+        """Someone wrote to the database and wants to see it: a copy another thread began earlier may miss that."""
+        for blocked in (True, False):
+            with self.subTest(blocked=blocked):
+                self.block_shared = blocked
+                begun, go, real, first = threading.Event(), threading.Event(), ndread.dbsnap.snapshot, []
+
+                def snapshot(src, dst, *a):
+                    r = real(src, dst, *a)
+                    if not first:
+                        first.append(dst)
+                        begun.set()
+                        go.wait(10)                                   # the first copy is made, and not handed out yet
+                    return r
+
+                def count():
+                    con = ndread.connect(max_age=0, row_factory=None)
+                    try:
+                        return con.execute("select count(*) from t").fetchone()[0]
+                    finally:
+                        con.close()
+                before = count()
+                seen = {}
+                with mock.patch.object(ndread.dbsnap, "snapshot", snapshot):
+                    a = threading.Thread(target=lambda: seen.update(a=count()))
+                    a.start()
+                    begun.wait(10)
+                    c = sqlite3.connect(self.src); c.execute("insert into t values (2)"); c.commit(); c.close()
+                    b = threading.Thread(target=lambda: seen.update(b=count()))
+                    b.start()
+                    go.set()
+                    a.join(30); b.join(30)
+                self.assertEqual(seen, {"a": before, "b": before + 1})
+
+    def test_a_copy_about_to_be_opened_is_not_deleted(self):
+        self.block_shared = True
+        real, inside = ndread.sqlite3.connect, []
+
+        def connect(name, *a, **k):
+            if "mode=ro" in str(name) and "/nd-" in str(name) and not inside:
+                inside.append(1)
+                ndread._housekeep()                                   # another thread clears up at this very moment
+            return real(name, *a, **k)
+        with mock.patch.object(ndread.sqlite3, "connect", connect):
+            self.read()
+        self.assertEqual(inside, [1])
+
+    def test_a_path_given_out_stays_for_a_while(self):
+        self.block_shared = True
+        p = ndread.snapshot_path(max_age=0)                           # the caller opens it by itself, a moment later
+        ndread._housekeep()
+        self.assertTrue(p.exists())
+        with mock.patch.object(ndread, "HELD_S", -1):
+            p2 = ndread.snapshot_path(max_age=0)
+            ndread._PRIVATE[str(p)] = 0.0
+            ndread._housekeep()
+        self.assertFalse(p.exists() or p2.exists())
+
+    def test_a_long_wait_for_a_reader_is_not_repeated_by_everyone(self):
+        """The shared snapshot stays open in another program: the first read waits up to 7.5 s for it, the next ones don't."""
+        self.block_shared = True
+        slept = []
+        with mock.patch.object(ndread.time, "sleep", slept.append), mock.patch.object(ndread, "_BUSY", [0.0]):
+            self.read()
+            first, slept[:] = sum(slept), []
+            self.read()
+            self.assertEqual((first, sum(slept)), (7.5, 0.5))
 
 
 class Sweep(Sandbox):

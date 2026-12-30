@@ -30,7 +30,8 @@ BACKUP_MAX_H = 26          # Navidrome writes one at 06:00 UTC (ND_BACKUP_SCHEDU
 QUIET_INFO_H = 72          # no browser listen or AmpSonic start for 3 days: shown as info, never an alert
 SYS_FREE_WARN_GB = 20      # 23 Nov 2026 (OPS-09): C: holds Docker, the DB snapshots, git and every nightly job; warn under this
 SYS_FREE_BAD_GB = 8        # ... and alert under this (on 22 Nov leaked snapshot copies took C: from 62 to 35 GB in a day)
-SNAP_COPIES_WARN = 10      # more private ndread copies than this in the cache folder means the leak is back
+SNAP_COPIES_WARN = 10      # more private ndread copies than this, each older than SNAP_OLD_S, means the leak is back
+SNAP_OLD_S = 3600          # a younger copy is in use or about to be cleared away (ndread sweeps closed ones after 10 minutes)
 
 
 def _age_h(path):
@@ -398,8 +399,10 @@ def _system_drive_label(osname=None, env=None):
 
 
 def _system_disk_row():
-    """23 Nov 2026 (OPS-09 leftover): free space on the system drive, plus a count of leftover ndread snapshot copies so a
-    returning leak shows before the space does. Fix for many copies: `python ndread.py sweep` (dry run), then `--apply`."""
+    """23 Nov 2026 (OPS-09 leftover): free space on the system drive, plus the temporary copies of Navidrome's database (ndread) that
+    nothing cleared away, so a returning leak shows before the space does.
+    30 Dec 2026: it counted every copy, also those in use that minute, so the warning came and went ten times a day with 39 GB free.
+    ndread deletes closed copies after ten minutes; one that is still there after an hour is held open, or its cleaning stopped."""
     import shutil
     try:
         label = _system_drive_label()
@@ -410,15 +413,21 @@ def _system_disk_row():
     try:
         from sonomill.core import ndread
         for p in ndread.CACHE_DIR.glob("nd-*.db"):
-            if p.name != "nd-snapshot.db":
+            try:
+                st = p.stat()
+            except OSError:                              # cleared away this very moment
+                continue
+            if p.name != ndread.SHARED.name and time.time() - st.st_mtime > SNAP_OLD_S:
                 copies += 1
-                copy_gb += p.stat().st_size / 1e9
+                copy_gb += st.st_size / 1e9
     except Exception:
         pass
-    level = "bad" if free < SYS_FREE_BAD_GB else "warn" if free < SYS_FREE_WARN_GB or copies > SNAP_COPIES_WARN else "ok"
+    piling = copies > SNAP_COPIES_WARN
+    level = "bad" if free < SYS_FREE_BAD_GB else "warn" if free < SYS_FREE_WARN_GB or piling else "ok"
     text = "%s %.1f GB free (warn under %d, alert under %d)" % (label, free, SYS_FREE_WARN_GB, SYS_FREE_BAD_GB)
-    if copies:
-        text += "; %d leftover DB snapshot copies (%.1f GB)%s" % (copies, copy_gb, ": run `python ndread.py sweep`" if copies > SNAP_COPIES_WARN else "")
+    if piling:
+        old = "%d old copies of Navidrome's database (%.1f GB) aren't being cleared away: restart this computer to free them" % (copies, copy_gb)
+        text = "%s. %s" % (text, old) if free < SYS_FREE_WARN_GB else "%s. %s" % (old, text)
     return {"key": "feed:system-disk", "name": "system drive", "level": level, "text": text}
 
 
