@@ -135,12 +135,41 @@ class Kept(Home, TS.ServerTest):
         self.assertEqual(self.call("GET", "/admin/", cookie=ck)[0], 303)        # to the password, and then back
         self.assertEqual(self.call("GET", "/admin/api/state", cookie=ck)[0], 401)
 
-    def test_a_password_changed_somewhere_else_ends_it_within_a_day(self):
+    def test_the_box_never_makes_a_sign_in_shorter(self):
+        self.set_cfg(listener_web={"keep_days": 1})
+        ck, _w, _d = self.sign_in()
+        self.older(ck, 2.5, 2.4)                                                # an ordinary one lasts three days, used or not
+        self.assertEqual(self.me(ck), 200)
+        self.older(ck, 3.5, 1.1)
+        self.assertEqual(self.me(ck), 401)
+
+    def test_somebody_taken_off_the_list_or_paused_is_no_listener_any_more(self):
+        ck, _w, _d = self.sign_in()
+        self.assertEqual(self.call("GET", "/api/me/look", cookie=ck)[0], 200)
+        with mock.patch.object(server, "uid_for", lambda nd: None):
+            with mock.patch("sonomill.core.users.load_error", return_value="users.json: half written"):
+                self.assertTrue(self.call("GET", "/api/me", cookie=ck)[1]["user"]["listener"])          # says nothing about anybody
+            self.assertFalse(self.call("GET", "/api/me", cookie=ck)[1]["user"]["listener"])
+            self.assertEqual(self.call("GET", "/api/home", cookie=ck)[0], 403)
+        self.assertTrue(self.call("GET", "/api/me", cookie=ck)[1]["user"]["listener"])                  # and back again
+
+    def test_somebody_who_is_no_admin_any_more_is_treated_like_everyone_within_the_hour(self):
+        ck, _w, _d = self.sign_in("boss")
+        s = self.session(ck)
+        s["checked"] -= HOUR + 1
+        self.ping.return_value = {"user": {"adminRole": True}}
+        self.assertEqual((self.me(ck), s["user"]["is_admin"]), (200, True))
+        s["checked"] -= HOUR + 1
+        self.ping.return_value = {"user": {"adminRole": False}}
+        self.assertEqual((self.me(ck), s["user"]["is_admin"]), (200, False))
+        self.assertEqual(self.call("GET", "/api/admin/requests", cookie=ck)[0], 403)
+
+    def test_a_password_changed_somewhere_else_ends_it_within_an_hour(self):
         ck, _w, _d = self.sign_in()
         self.ping.reset_mock()
         self.assertEqual(self.me(ck), 200)
         self.ping.assert_not_called()                                           # just signed in
-        self.session(ck)["checked"] = time.time() - DAY - 1
+        self.session(ck)["checked"] = time.time() - HOUR - 1
         self.ping.side_effect = ndclient.NDError("down", None)
         self.assertEqual(self.me(ck), 200)                                      # Navidrome is restarting: nobody is signed out
         self.session(ck)["checked"] -= 601
@@ -215,6 +244,15 @@ class Page(unittest.TestCase):
         self.assertNotIn("data-others", two)
         self.assertIn("Used 2 days ago", three)
         self.assertIn("data-others", three)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_a_late_answer_does_not_undo_a_tick(self):
+        js = (STATIC / "devices.js").read_text(encoding="utf-8")
+        out = subprocess.run(["node", "-e", """global.window = {}; const el = { keepBox: { hidden: true }, keepT: {}, loginForm: { keep: { checked: true } } };
+            global.document = { getElementById: (i) => el[i] };""" + js + """;const S = window.SonoDevices, f = el.loginForm.keep, out = [];
+            S.offer(30); out.push(f.checked); f.checked = true; S.offer(30); out.push(f.checked); S.offer(0); out.push(f.checked); S.offer(30, true); out.push(f.checked); console.log(JSON.stringify(out))"""],
+            capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), [False, True, False, True])
 
     def test_the_box_is_never_ticked_beforehand(self):
         html = (STATIC / "index.html").read_text(encoding="utf-8")

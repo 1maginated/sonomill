@@ -46,8 +46,8 @@
     // days: listener_web.keep_days, 0 = not offered. Never ticked beforehand on a new sign-in
     offer(days, ticked) {
       const box = document.getElementById("keepBox"), f = document.getElementById("loginForm");
+      if (box.hidden || !days || ticked) f.keep.checked = !!days && !!ticked;       // a late answer from the page behind it doesn't undo a tick
       box.hidden = !days;
-      f.keep.checked = !!days && !!ticked;
       if (days) document.getElementById("keepT").textContent = `Only tick this on your own device. You stay signed in until you haven't used it for ${n(days, "day")}.`;
     },
     // Admin sent somebody back here whose sign-in is kept but old: the password again, and then on to Admin

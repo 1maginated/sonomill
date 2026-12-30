@@ -11,9 +11,11 @@ Changing the password, apps' passwords and turning two-step sign-in off ask for 
 
 What ends it, for a lost or shared device:
     - You > Where you're signed in: any device, or all others at once
-    - a new password, set here, by a reset or by an admin. One set in Navidrome itself is noticed within a day: the kept sign-in's
-      own login is tried once a day, as is a login that was deleted. A login the admin blocks is out at once.
+    - a new password, set here or by a reset. One set by an admin or in Navidrome itself is noticed within an hour of use: the kept
+      sign-in's own login is tried that often, so a login that was deleted ends too. A login the admin blocks is out at once.
     - Sign out on the device itself
+Whoever the admin took off Sonomill's list, or paused, keeps the sign-in but is no listener any more, from their next request
+(server.listener_now()). Somebody who is no longer a Navidrome admin loses that within the hour too.
 
 The cookie is as before: HttpOnly, SameSite=Strict, Secure over HTTPS. The server keeps only its hash.
 """
@@ -24,7 +26,7 @@ from sonoweb import ndclient, settings as S
 DAY = 86400
 MAX_DAYS = 180
 SEEN_EVERY = 3600                   # how exactly "last used" is kept
-CHECK_EVERY, CHECK_AGAIN = DAY, 600
+CHECK_EVERY, CHECK_AGAIN = 3600, 600
 AGAIN = "You signed in on this device a while ago. Type your password again to do that: sign out and in again."
 
 
@@ -39,7 +41,7 @@ def cookie_age(kept):
 def over(s, now):
     """Has this sign-in ended by itself? Taking the box away (keep_days 0) turns kept sign-ins into ordinary ones."""
     w = S.web()
-    if s.get("kept") and w["keep_days"]:
+    if s.get("kept") and w["keep_days"] and now - s["t"] > w["session_hours"] * 3600:      # never shorter than without the box
         return now - s.get("seen", s["t"]) > w["keep_days"] * DAY or now - s["t"] > MAX_DAYS * DAY
     return now - s["t"] > w["session_hours"] * 3600
 
@@ -50,16 +52,20 @@ def stale(s, now):
 
 
 def welcome(s, now, blocked):
-    """Does a kept sign-in's own login still work? Asked once a day; while Navidrome doesn't answer nobody is signed out."""
+    """Does a kept sign-in's own login still work? Asked once an hour; while Navidrome doesn't answer nobody is signed out."""
     if not s.get("kept"):
         return True
     if blocked(s["user"].get("username")):
         return False
     if now - s.get("checked", 0) < CHECK_EVERY:
         return True
-    s["checked"] = now
+    s["checked"], u = now, s["user"]
     try:
-        ndclient.Subsonic(s["user"]).call("ping.view")
+        sub = ndclient.Subsonic(u, timeout=5)                   # somebody's page is waiting for this
+        if u.get("is_admin"):
+            u["is_admin"] = bool((sub.call("getUser.view", username=u["username"]).get("user") or {}).get("adminRole"))
+        else:
+            sub.call("ping.view")
     except ndclient.NDError as e:
         if e.code in (40, 41, 44, 401, 403):
             return False

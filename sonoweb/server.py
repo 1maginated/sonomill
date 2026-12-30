@@ -88,6 +88,21 @@ def uid_for(nd_id):
         return None
 
 
+def listener_now(user):
+    """Keep a session's listener right while it lasts. 15 Dec 2026 (roadmap 44b): an admin who links their login to Owner from Get
+    started is a listener from their next request. 30 Dec 2026: and somebody the admin took off the list or paused no longer is,
+    now that a kept sign-in can last half a year. A users.json that can't be read changes nothing."""
+    if not user.get("id"):
+        return
+    uid = uid_for(user["id"])
+    if uid:
+        user["uid"] = uid
+    elif user.get("uid"):
+        from sonomill.core import users
+        if users.load_error() is None:
+            user["uid"] = None
+
+
 def not_listener_note(nd_id):
     """Why a signed-in Navidrome account isn't a Sonomill listener, in one sentence for the page (21 Dec 2026, onboarding
     testing 8: a listener the admin had added read "isn't set up ... yet" while multi-user was off)."""
@@ -939,12 +954,7 @@ class Handler(BaseHTTPRequestHandler):
         if not s:
             raise ApiError(401, "Please sign in.", keep_days=S.web()["keep_days"])
         u = s["user"]
-        if not u.get("uid") and u.get("id"):
-            # 15 Dec 2026 (roadmap 44b): an admin who links their login to Owner from the Admin tab's Get started is a listener
-            # from their next request, without signing out and back in. uid_for() reads users.json (cached by its mtime).
-            uid = uid_for(u["id"])
-            if uid:
-                u["uid"] = uid
+        listener_now(u)                                # uid_for() reads users.json (cached by its mtime)
         if admin and reqqueue.role(u) == "admin":
             self._typed_lately(s)
         if admin and (reqqueue.role(u) != "admin" or not still_admin(s)):

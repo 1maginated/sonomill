@@ -225,7 +225,8 @@ box away) and 180 days at most.
 | Whoever has it can | use that listener's pages: play, search, ask for songs, change their mixes and look |
 | After three days they can't | open the Admin tab, decide about requests, set up two-step sign-in, or confirm a password reset |
 | They never can, without the password or a code | change the password, see or make app passwords, turn two-step sign-in off |
-| The listener ends it | on You > Where you're signed in, or by changing the password. One changed in Navidrome itself is noticed within a day |
+| The listener ends it | on You > Where you're signed in, or by changing the password. One set by an admin or in Navidrome itself is noticed within an hour |
+| The admin ends it | by blocking the login (at once), deleting it in Navidrome (within an hour), or taking the person off the list, which leaves the sign-in but none of the listener's pages |
 
 ### Picking the next song
 
