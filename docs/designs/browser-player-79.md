@@ -170,6 +170,7 @@ Supersonic and others), papers on skips and repeats, and what their users ask fo
 | 4 | The player: bar, full view, queue and the station (79d), with each listener's own choice to have it | 1, 2 |
 | 5 | Home's rows (79e) | 4 |
 | 6 | Windows: installed, media keys (79f) | 4 |
+| 7 | The dash's new layout: Library in place of Mixes, and what moves (below) | the owner's pick |
 | Later | New songs inside the station | the listening test (79c) |
 
 Everything sits behind one admin setting, `listener_web.player`, that starts off. With it off the listener page is as it was and
@@ -184,7 +185,7 @@ library, is asked at the first sign-in, and can change it either way at any time
 
 | | Play music here | Only manage my library |
 |---|---|---|
-| Home | Starts with the station, then the player's rows (79e) | As it is today |
+| Home | Starts with the station, then the player's rows (79e) | Nearly the cards it has today |
 | Songs, mixes, playlists and Find | A song can be played where it's listed | As today. Playing stays in the listener's own app |
 | Bar, full view, queue, orbit | There | Not there, and their code isn't loaded |
 | Mixes, requests, listening numbers, settings | The same | The same |
@@ -242,6 +243,76 @@ plain picker for four weeks, inside the same sessions, so the two can be compare
   can switch the orbit off and gets one big cover with the next song beside it. It stands still when the device asks for reduced
   motion, and the ring stays readable on busy covers.
 - **Home:** at most five rows, the station first, no empty rows.
+
+### One app for playing and managing: the dash's layout
+
+30 Dec 2026. The owner asked for the dash to be laid out like the existing music apps, where the player and the library live in
+one place. The colours, cards and wallpaper stay; only the structure changes. **The computer layout waits for the owner's pick**
+between a side list and today's top bar. Everything else here is the same for both.
+
+**What the existing apps do**
+
+| | Computer | Phone | Settings |
+|---|---|---|---|
+| Spotify | [Library on the left, what's playing on the right](https://newsroom.spotify.com/?p=23515), both can be resized | Library is a tab | [Behind the profile picture](https://support.spotify.com/us/article/storage-information/) |
+| YouTube Music | [Side list](https://9to5google.com/2023/06/15/youtube-music-web-redesign/) with Home, Explore, Library and up to 50 playlists; it folds to icons and remembers that | [Home, Search, Library](https://9to5google.com/2026/11/17/youtube-music-no-samples-tab/) since late 2026 | Not checked |
+| Apple Music on the web | Side list with Library and Playlists; [the listener chooses what is in it](https://support.apple.com/guide/music-web/customize-the-sidebar-apdm81dfae8d/1.0/web/1.0) | Not checked | Not checked |
+
+Managing sits next to the thing it manages: Apple's [add and delete](https://support.apple.com/guide/music-web/add-or-delete-music-apdm4cb7b117/web)
+are in the item's own menu. Android's guide asks for [three to five places](https://developer.android.com/design/ui/mobile/guides/layout-and-content/layout-and-nav-patterns)
+in the bar at the bottom, and a side rail in place of it on big screens. Spotify's side library was also
+[disliked](https://community.spotify.com/t5/Your-Library/Desktop-New-Your-Library-sidebar/td-p/5571384/page/39): too narrow to manage in,
+a limit on pins, and lists that changed order. So here the side list is only the short way in, Library is also a full page,
+and the order is the listener's own.
+
+**Four places, the same with and without the player:** Home, Find, Library, You. Only Mixes changes its name. So switching the
+player on or off never moves a page: it adds or takes away the bar, the queue, the play buttons and the station.
+
+- **Home** is for listening. With the player: the station, where you left off, today's songs, mixes, new songs. Without it: the
+  cards it has today, with one swapped (in the table).
+- **Find** stays as it is: search, paste a link, browse by genre, ask for songs. With the player, a song found can be played.
+- **Library** is everything that is yours, and where managing happens. Three things to handle at the top (On the way, New songs to
+  try, Where your music comes from), then Lists, Songs, Artists and Albums. A list opens as a page of its own, no longer a small
+  window. One **Add music** button holds all the ways in.
+- **You** is your numbers and your settings. The number on Library counts only what waits for an answer from the listener.
+- **A song's menu** is the same everywhere, on a right click, the three dots, or a long press.
+- **The player bar** is at the bottom on every page: full width on a computer, above the tabs on a phone.
+
+**Where everything goes.** Every card and action of the dash on 30 Dec 2026:
+
+| Today | Then |
+|---|---|
+| Home: Playing now or last played, Love, Find more like this | Without the player: Home, as now. With it: the bar and the full view do this. What plays in another app shows as one line on Home |
+| Home: Your week | Without the player: Home and You. With it: You |
+| Home: Made for you | Home, and all of them in Library > Lists |
+| Home: On the way | Library, at the top. Without the player also on Home, as now |
+| Home: Where your music comes from | Library, at the top. Without the player, New songs to try takes its place on Home |
+| Home: look back card, the year's story and its banner | The banner and card stay on Home while they are new. The pages open from You |
+| Home: Long YouTube mixes question | Home, once, as now |
+| Home: Plays per day, this month, top artists, when you listen, top genres | You, under Your listening |
+| Find: search, get it, request an album and its songs, artist's top 10, paste a link, browse by genre | Find, as now |
+| Find: On the way | Find, as now. Library's card opens the same list |
+| Mixes: your mixes and other playlists | Library > Lists, and the side list on a computer |
+| A mix's window: Add to, Keep a copy, Open in Navidrome, Refresh now, More or Less like this | The list's own page: the first two as buttons, the rest behind the three dots on a phone |
+| Mixes: Describe a playlist, and your box playlists | Library > Add music. The lists themselves are in Lists |
+| Mixes: Release Radar, leave out and take back an artist | Library > New songs to try |
+| Mixes: Discovery, Play, Keep, Not for me, take back | Library > New songs to try |
+| Mixes: Your taste | You, under Your listening |
+| You: source playlists, add and remove, the YouTube and Spotify steps, playlists from a file | Library > Where your music comes from, and Add music |
+| You: Preferences | You > What Sonomill picks for you |
+| You: Music you play elsewhere, count YouTube plays in a browser | You > Music you play elsewhere |
+| You: Appearance | You > Appearance |
+| You: Password, two-step sign-in, was it you | You > Sign-in and password |
+| You: apps that play as you, sign in with a code, send your plays on | You > Your music apps |
+| You: starting picks, pick again, clear them | You > What Sonomill picks for you |
+| You: install on this phone, Server settings, Sign out | You |
+| The Admin link and, without the admin dashboard, the Requests tab | Beside the listener's name in the side list; on a phone, on You |
+
+New with the player: the switch "Play music on this page", and Songs, Artists and Albums in Library.
+
+**Built in this order,** each step working by itself: Library as a page and a list's own page, then what moves from Home and You, then
+the computer's layout. Old links and the `/` key keep working. Before it ships, two or three people are asked to find eight things in
+it, as in item 78.
 
 ### To try on real devices
 

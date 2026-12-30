@@ -1129,7 +1129,8 @@ with any check still to run on the server named.
     - 79d. The station, from songs the listener has: playing full songs, picking the next one, a sign-in that lasts, then the
       player itself, behind an admin setting that starts off. Each listener chooses at the first sign-in whether their page is
       also a player or only manages their library, and can change it later. **Second gate:** four weeks of real use. (Should)
-    - 79e. Home's rows, from the mixes and lists there are. (Should)
+    - 79e. Home's rows, from the mixes and lists there are, and the whole dash laid out as one app for playing and managing:
+      Home, Find, Library, You. The plan lists where every card goes. (Should)
     - 79f. Windows: the same page, installed. (Could)
     - 79g. Android, only if the player is used daily **[owner]**. (Could)
     Done when the owner's normal listening at the computer happens in it.
