@@ -536,6 +536,22 @@ def video(bar=93, logo=None, colour=(235, 235, 235), dark=1.0, side=False, logo_
     return Image.open(b).convert("RGB")
 
 
+def wordmark(bar, low, box, dark=1.0):
+    """A wide film between bars of `bar` and `low` px, with a big white wordmark at the box, drawn with leaning and round strokes."""
+    im = Image.new("RGB", (1280, 720))
+    im.paste(scene(1280, 720 - bar - low).point(lambda v: int(v * dark)), (0, bar))
+    d, (l, t, r, b), step = ImageDraw.Draw(im), box, (box[2] - box[0]) // 4
+    for n in range(4):
+        x = l + n * step
+        if n % 2:
+            d.ellipse((x + 2, t, x + step - 6, b), outline=(255,) * 3, width=11)
+        else:
+            d.line((x + 6, t, x + step // 2, b, x + step - 8, t), fill=(255,) * 3, width=12)
+    out = io.BytesIO()
+    im.save(out, "JPEG", quality=85)
+    return Image.open(out).convert("RGB")
+
+
 class LogoBarTest(Base):
     """A channel's logo in the lower black bar kept that whole bar in the cover (28 Dec 2026)."""
     LOGO = (40, 660, 150, 695)
@@ -566,6 +582,34 @@ class LogoBarTest(Base):
             old, new = self.cut(video(logo=box))
             self.assertEqual(new, old, name)
             self.assertGreaterEqual(new[3], box[3] - common.MARGIN, name)
+
+    def test_a_wide_logo_right_against_the_picture_goes(self):
+        """30 Dec 2026: 18 to 19% of the width, and as high as the space between the picture and the edge allows."""
+        for dark in (1.0, 0.3):
+            for name, bar, low, top in (("its top on the bar's first lines", 93, 93, 628), ("a few lines below", 93, 93, 632),
+                                        ("a little into the picture", 93, 93, 617), ("a lower bar 3 px thinner", 93, 90, 631),
+                                        ("a lower bar 3 px thicker", 93, 96, 625), ("thinner bars", 60, 60, 655)):
+                im = wordmark(bar, low, (60, top, 300, top + 54), dark)
+                old = common.trim_bars(im, 1)[0]
+                self.assertEqual(common.trim_logo_bars(im, old, 1), old, "nothing to fix: " + name)
+                l, t, r, b = self.cut(im)[1]
+                self.assertEqual((l, t, r), (0, bar + common.MARGIN, 1280), name)
+                self.assertLessEqual(b, min(720 - low, top + 3), name)                  # nothing of the bar or the logo is left
+                self.assertGreater(b, min(720 - low, top) - 8, name)                    # and hardly more than that is gone
+
+    def test_a_logo_far_into_the_picture_stays(self):
+        old, new = self.cut(wordmark(93, 93, (60, 590, 300, 660)))
+        self.assertEqual(new, old)
+
+    def test_a_cover_cut_by_an_older_rule_is_measured_where_it_is(self):
+        b = io.BytesIO()
+        wordmark(93, 93, (60, 628, 300, 682)).save(b, "JPEG", quality=95)
+        R.save_original("bar", b.getvalue(), covers=self.cov)
+        high = {}
+        for bars in (True, 2):
+            l, t, r, low = A.look("bar", ROW, self.cov, self.whole, {"box": [0, 0, 0, 0], "bars": bars})[2]
+            high[bars] = low - t
+        self.assertGreater(high[True], high[2] + 30)
 
     def test_a_title_in_the_picture_near_its_edge_stays(self):
         box = (60, 560, 600, 615)
@@ -602,6 +646,51 @@ class LogoBarTest(Base):
         before = A.look("bar", ROW, self.cov, self.whole, {"box": [0, 273, 1024, 751]})[2]
         now = A.look("bar", ROW, self.cov, self.whole, {"box": [0, 0, 0, 0], "bars": True})[2]
         self.assertGreater(before[3] - before[1], now[3] - now[1] + 30)
+
+
+class DarkSideTest(unittest.TestCase):
+    """trim_bars() took the unlit part of a picture for a bar, and part of a face went with it (30 Dec 2026)."""
+    def picture(self, light, bar=0, floor=6):
+        """A scene of which only `light` (0 to 1 for each pixel) is lit, with or without bars above and below."""
+        a = np.asarray(scene(1280, 720 - 2 * bar), np.float32) * light + floor * (1 - light)
+        a += np.random.default_rng(1).normal(0, 1.5, a.shape)
+        im = Image.new("RGB", (1280, 720))
+        im.paste(Image.fromarray(a.clip(0, 255).astype(np.uint8)), (0, bar))
+        b = io.BytesIO()
+        im.save(b, "JPEG", quality=85)
+        return Image.open(b).convert("RGB")
+
+    def fade(self, end=0.6, soft=160):
+        k = np.clip((end * 1280 - np.arange(1280)) / soft + 0.5, 0, 1)
+        return (k * k * (3 - 2 * k))[None, :, None]
+
+    def test_a_dark_side_stays(self):
+        for bar in (0, 93):
+            for light in (self.fade(), self.fade()[:, ::-1]):
+                im, edge = self.picture(light, bar), bar + common.MARGIN if bar else 0
+                l, t, r, b = common.trim_bars(im, 1)[0]
+                self.assertLess(r - l, 900, "nothing to fix in this picture")
+                self.assertEqual(common.trim_bars(im)[0], (0, edge, 1280, 720 - edge))
+
+    def test_the_outline_of_a_face_is_not_the_edge_of_a_bar(self):
+        y, x = np.mgrid[0:720, 0:1280]
+        face = ((x - 480) / 350) ** 2 + ((y - 360) / 560) ** 2 < 1
+        self.assertLess(common.trim_bars(self.picture(face[..., None], floor=2), 1)[0][2], 900)
+        self.assertEqual(common.trim_bars(self.picture(face[..., None], floor=2))[0][2], 1280)
+
+    def test_a_dark_sky_beside_a_bar_stays(self):
+        light = np.clip((np.arange(534) - 150) / 60, 0, 1)[:, None, None]
+        im = self.picture(light, 93)
+        self.assertGreater(common.trim_bars(im, 1)[0][1], 200)
+        self.assertEqual(common.trim_bars(im)[0], (0, 95, 1280, 625))
+
+    def test_real_bars_still_go(self):
+        art = Image.new("RGB", (1280, 720))
+        art.paste(scene(800, 720), (0, 0))                                              # only on one side
+        for im, box in ((video(), (0, 95, 1280, 625)), (video(dark=0.2), (0, 95, 1280, 625)), (video(200, side=True), (202, 0, 1078, 720)),
+                        (art, (0, 0, 798, 720))):
+            self.assertEqual(common.trim_bars(im)[0], box)
+            self.assertEqual(common.trim_bars(im, 1)[0], box)
 
 
 class GutterTest(Base):
