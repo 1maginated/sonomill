@@ -215,7 +215,7 @@
     if (full.hidden) return;
     full.hidden = true; behind(false); showQueue(false, false);
     if (back && history.state && history.state.player) history.back();
-    if (!bar.hidden) bar.querySelector(".plwhat").focus({ preventScroll: true });
+    if (!bar.hidden && app.dataset.view !== "login") bar.querySelector(".plwhat").focus({ preventScroll: true });
   }
   addEventListener("popstate", () => closeFull(false));
   function showQueue(on, focus = true) {
@@ -295,7 +295,15 @@
   for (const r of [...bar.querySelectorAll("[data-plr]"), ...full.querySelectorAll("[data-plr]")]) {
     const seek = r.dataset.plr === "seek";
     r.addEventListener("input", () => { r.style.setProperty("--p", (seek ? r.value / 10 : r.value) + "%"); if (seek) { r.dataset.held = "1"; each("[data-at]", (el) => { el.textContent = clock(r.value / 1000 * g().length); }); } else P.volume(r.value / 100, false); });
-    if (seek) r.addEventListener("change", () => { delete r.dataset.held; P.seek(r.value / 1000 * g().length); });
+    if (!seek) continue;
+    r.addEventListener("change", () => { delete r.dataset.held; P.seek(r.value / 1000 * g().length); });
+    // let go where it was picked up, there is no change to hear about: the slider still has to follow the song again
+    for (const up of ["pointerup", "pointercancel", "blur"]) r.addEventListener(up, () => setTimeout(() => { if (r.dataset.held) { delete r.dataset.held; drawTime(); } }, 150));
+    // a thousandth of a song is no step for a keyboard
+    r.addEventListener("keydown", (e) => {
+      const st = g(), to = { ArrowRight: st.at + 5, ArrowUp: st.at + 5, ArrowLeft: st.at - 5, ArrowDown: st.at - 5, PageUp: st.at + 30, PageDown: st.at - 30 }[e.key];
+      if (to != null) { e.preventDefault(); P.seek(Math.min(to, Math.max(0, st.length - 1))); }
+    });
   }
   document.addEventListener("keydown", (e) => {
     if (!g().live || document.querySelector("dialog[open]")) return;
@@ -303,6 +311,10 @@
     if (e.key === "Tab" && !full.hidden && !queue.hidden && phone.matches && !queue.contains(document.activeElement)) { e.preventDefault(); queue.querySelector("button").focus(); }
     if (e.key === " " && g().now && (document.activeElement === document.body || !document.activeElement)) { e.preventDefault(); P.toggle(); }
   });
+
+  // whoever has to sign in again needs the form: nothing of the player stands over it or keeps it from being used
+  const app = document.getElementById("app");
+  new MutationObserver(() => { if (app.dataset.view !== "login") return; P.pause(); if (dlg.open) dlg.close(); closeFull(); showQueue(false, false); }).observe(app, { attributes: true, attributeFilter: ["data-view"] });
 
   // ------------------------------------------------------------------------------------------ put on the page
   function mount(on) {

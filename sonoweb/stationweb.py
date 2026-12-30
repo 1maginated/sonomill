@@ -95,8 +95,9 @@ def songs_of(snap, uid):
         for k in [k for k in _SONGS if k[0] != id(snap)]:
             del _SONGS[k]
         _HISTORY.clear()
-        _SONGS[(id(snap), lib)] = station.Songs.of(snap, lib, video_mixes.stems())
-    return _SONGS[(id(snap), lib)], lib
+        # the snapshot is kept with its songs: once it were gone, the next one could get the same id, and with it the old songs
+        _SONGS[(id(snap), lib)] = (snap, station.Songs.of(snap, lib, video_mixes.stems()))
+    return _SONGS[(id(snap), lib)][1], lib
 
 
 def _plays(uid, lib):

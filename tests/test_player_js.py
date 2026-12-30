@@ -152,6 +152,35 @@ class Trouble(unittest.TestCase):
         self.assertEqual((out["next"], out["reason"], out["playing"]), ("s2", "error", False))
         self.assertIn("Check the connection", out["said"])
 
+    def test_a_server_that_does_not_answer_keeps_the_song_and_the_second(self):
+        for status in (503, 0):
+            out = run("const NO = %d;" % status + self.FAST + """const f0 = fetch; globalThis.fetch = async (u, o) => { if (!SONG) throw new TypeError("no connection"); return f0(u, o); };
+                await begin(); P.playStation(); await settle(); hear(20); SONG = NO; for (let i = 0; i < 6; i++) await fail(); out.waits = [g().now.id, g().playing, Math.round(a.currentTime)];
+                SONG = 206; hear(6); SONG = NO; for (let i = 0; i < 7; i++) await fail(); out.still = g().playing; await fail();
+                out.stop = [g().now.id, g().playing, Math.round(g().at)]; out.said = TOASTS.pop(); out.ends = reports().filter((r) => r.reason).length; out.past = g().past;
+                SONG = 206; P.toggle(); await settle(); out.back = [g().playing, Math.round(a.currentTime)]""")
+            self.assertEqual(out["waits"], ["s1", True, 20])
+            self.assertTrue(out["still"])                                       # it had played again, so it gets the whole patience again
+            self.assertEqual((out["stop"], out["ends"], out["past"], out["back"]), (["s1", False, 26], 0, 0, [True, 26]))
+            self.assertIn("Check the connection", out["said"])
+
+    def test_a_song_that_breaks_while_it_is_paused_waits_for_play(self):
+        out = run(self.FAST + """await begin(); P.playStation(); await settle(); hear(20); P.pause(); SONG = 502; for (let i = 0; i < 4; i++) await fail(); out.paused = [g().now.id, g().playing, g().past];
+            SONG = 206; P.toggle(); await settle(); out.on = [g().now.id, g().playing, Math.round(a.currentTime)]""")
+        self.assertEqual(out, {"paused": ["s1", False, 0], "on": ["s1", True, 20]})
+
+    def test_a_long_song_may_stumble_more_than_twice(self):
+        out = run(self.FAST + """await begin(); P.playStation(); await settle(); for (let i = 0; i < 5; i++) { hear(10); SONG = 502; await fail(); SONG = 206; } out.now = g().now.id; out.at = Math.round(g().at)""")
+        self.assertEqual(out, {"now": "s1", "at": 50})
+
+    def test_the_second_is_not_lost_when_the_browser_puts_the_clock_at_nought_first(self):
+        # the HTML standard: loading another song sets the time to 0 and says "timeupdate", before anything of the song is known
+        out = run("""Object.defineProperty(a, "src", { set(v) { this.attrs.src = v; this.currentTime = 0; this.readyState = 0; this.fire("timeupdate"); }, get() { return this.attrs.src; }, configurable: true });
+            a.play = function () { this.paused = false; this.fire("timeupdate"); setImmediate(() => { this.readyState = 4; this.fire("loadedmetadata"); this.fire("playing"); }); return Promise.resolve(); };
+            await begin(); P.playStation(); await settle(); hear(20); P.notForMe(); await settle(); hear(4); UNDO.back(); await settle(); out.undo = Math.round(a.currentTime);
+            P.skip(); P.seek(90); await settle(); out.early = Math.round(a.currentTime)""")
+        self.assertEqual(out, {"undo": 20, "early": 90})                        # and a jump before the song is there counts too
+
     def test_a_song_that_is_gone_makes_way_at_once_and_a_lost_sign_in_asks(self):
         out = run(self.FAST + """await begin(); P.playStation(); await settle(); SONG = 404; await fail(); out.now = g().now.id; out.said = TOASTS.pop(); SONG = 401; await fail(); out.shown = SHOWN; out.playing = g().playing; out.still = g().now.id""")
         self.assertEqual(out, {"now": "s2", "said": "T s1 isn't in your library any more.", "shown": ["login"], "playing": False, "still": "s2"})
@@ -163,6 +192,11 @@ class Trouble(unittest.TestCase):
     def test_the_sleep_timer_can_wait_for_the_end_of_the_song(self):
         out = run("""await begin(); P.playStation(); await settle(); P.setSleep(1); await finish(); out.playing = g().playing; out.next = g().now.id; out.sleep = g().sleep""")
         self.assertEqual(out, {"playing": False, "next": "s2", "sleep": 0})
+
+    def test_a_sleep_timer_that_ran_out_in_a_pause_does_not_stop_the_morning(self):
+        out = run("""let T = 1e12; Date.now = () => T; await begin(); P.playStation(); await settle(); P.setSleep(30); hear(3); P.pause(); T += 8 * 3600e3; P.toggle(); await settle(); hear(3); out.morning = [g().playing, g().sleep];
+            P.setSleep(15); T += 16 * 60e3; await finish(); hear(1); out.night = [g().playing, g().sleep]""")
+        self.assertEqual(out, {"morning": [True, 0], "night": [False, 0]})      # while music plays it does stop it, also between two songs
 
 
 @unittest.skipUnless(NODE, "node is not installed")

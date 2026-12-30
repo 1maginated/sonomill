@@ -1,6 +1,7 @@
 /* player.css - the player on the listener page (30 Dec 2026, roadmap 79d; playerview.js). Loaded only for a listener who plays music here.
    Colours, type, glass and radii are the page's own (tokens.css, glass.css); the only colour of its own is the cover behind the full view. */
 :root { --plbar: 88px; }
+#app[data-view="login"] ~ .plbar { display: none; }
 html[data-player] main { padding-bottom: calc(var(--plbar) + 56px); }
 html[data-player] #toast { bottom: calc(var(--plbar) + 32px); width: max-content; }
 html[data-player]:has(.plfull:not([hidden])) #toast { top: calc(max(16px, env(safe-area-inset-top)) + 56px); bottom: auto; }     /* clear of the buttons it is about */

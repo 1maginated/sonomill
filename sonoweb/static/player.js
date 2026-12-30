@@ -10,11 +10,11 @@
 // so a reload brings them back, paused.
 "use strict";
 (() => {
-  const WANT = 6, KEPT = 50, EVERY = 30, OLD = 12 * 3600e3, SAME_PLAY = 3600e3, GIVE_UP = 3, MORE_WAIT = 2000, MORE_TRIES = 30;
+  const WANT = 6, KEPT = 50, EVERY = 30, OLD = 12 * 3600e3, SAME_PLAY = 3600e3, GIVE_UP = 3, AGAIN = [1, 2, 4, 8, 15, 15, 15], NO_ANSWER = 60e3, MORE_WAIT = 2000, MORE_TRIES = 30;
   const audio = new Audio(); audio.preload = "auto";
   const empty = () => ({ now: null, at: 0, from: "", next: [], station: [], keep: false, start: null, begun: 0, ask: [], state: "", play: "", heard: 0, past: [], t: 0 });
   let S = empty(), who = "", mine = { orbit: true, share: "balanced" }, live = false;
-  let loaded = false, want = false, waiting = false, told = 0, last = 0, clock = 0, tries = 0, failed = 0, filling = null, round = 0, sleep = 0, sent = Promise.resolve();
+  let loaded = false, want = false, waiting = false, told = 0, last = 0, clock = 0, tries = 0, failed = 0, since = 0, filling = null, round = 0, sleep = 0, sent = Promise.resolve();
   let vol = 1, muted = false;
   const listeners = [];
   const tellAll = (what) => { for (const f of listeners) f(what); };
@@ -38,15 +38,17 @@
   }
 
   // ------------------------------------------------------------------------------------------ the server
+  // a laptop that was closed can leave a question open for ever, and the reports and the station wait for one another
+  const patience = () => (window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(NO_ANSWER) : undefined);
   async function call(path, body, last_ = false) {
-    const r = await fetch(U(path), { method: "POST", credentials: "same-origin", keepalive: last_, headers: { "Content-Type": "application/json", "X-Sonomill": "1" }, body: JSON.stringify(body) });
+    const r = await fetch(U(path), { signal: patience(), method: "POST", credentials: "same-origin", keepalive: last_, headers: { "Content-Type": "application/json", "X-Sonomill": "1" }, body: JSON.stringify(body) });
     let d = {};
     try { d = await r.json(); } catch (e) { /* empty body */ }
     if (r.status === 401) signIn();
     if (!r.ok) throw Object.assign(new Error(d.error || "Something went wrong. Try again."), { status: r.status });
     return d;
   }
-  function signIn() { pause(); show("login"); }
+  function signIn() { pause(); if (window.SonoDevices && ME) window.SonoDevices.offer(ME.keep_days); show("login"); }
 
   // how a play is going, or how it ended. One after the other, so the station knows about an ending before it picks again
   function report(p, reason = "", closing = false) {
@@ -66,14 +68,16 @@
     tellAll("song"); media(); save(); fill();
   }
   function open(paused) {
-    loaded = true; want = !paused;
+    if (!paused) awake();
+    loaded = true; want = !paused; since = S.heard;
     audio.src = U("/api/play/song/" + encodeURIComponent(S.now.id)) + (tries ? "?again=" + tries : "");
-    if (S.at > 0) audio.addEventListener("loadedmetadata", () => { audio.currentTime = Math.min(S.at, (audio.duration || S.at + 1) - .5); }, { once: true });
     last = S.at; clock = performance.now();
     if (want) start();
   }
+  // a sleep timer that ran out while nothing played is over: Play in the morning isn't stopped by last night's
+  function awake() { if (!want && sleep > 1 && Date.now() >= sleep) setSleep(0); }
   function start() {
-    want = true;
+    awake(); want = true;
     if (!loaded) { S.play = S.play || name(); told = S.heard; tries = 0; open(false); return; }
     const p = audio.play();
     if (p) p.catch((e) => { if (e.name === "NotAllowedError") { want = false; tellAll("state"); } });        // the browser wants a press first
@@ -97,7 +101,7 @@
   function skip(reason = "next") { if (!S.now) return; clear(reason); advance(); }
   function prev() {
     if (!S.now) return;
-    if (audio.currentTime > 3 || !S.past.length) { seek(0); if (!want) start(); return; }
+    if (S.at > 3 || !S.past.length) { seek(0); if (!want) start(); return; }
     const back = S.past.pop();
     report(current(), "chosen"); (S.from === "station" ? S.station : S.next).unshift(S.now);
     begin(back, "back");
@@ -182,25 +186,27 @@
   // seconds really heard between two looks: the song moved on, and not faster than the clock did
   function step(at, was, wall) { const d = at - was; return d > 0 && d <= wall * 1.25 + .5 ? d : 0; }
   audio.addEventListener("timeupdate", () => {
-    if (!loaded || !S.now || audio.seeking) return;
+    if (!loaded || !S.now || audio.seeking || !audio.readyState) return;        // a new address puts the clock at 0 and says so, before the song is there
     const t = performance.now();
     if (!audio.paused) S.heard += step(audio.currentTime, last, (t - clock) / 1000);
     last = S.at = audio.currentTime; clock = t;
     if (S.heard - told >= EVERY) { told = S.heard; report(current()); save(); }
-    if (S.heard > 5) failed = 0;
+    if (S.heard - since > 5) failed = tries = 0;                    // it plays again: an old failure no longer counts
     if (sleep > 1 && Date.now() >= sleep) { setSleep(0); pause(); }
     tellAll("time");
   });
+  audio.addEventListener("loadedmetadata", () => { if (loaded && S.at > 0) audio.currentTime = Math.min(S.at, (audio.duration || S.at + 1) - .5); });       // where it was left, or where the listener went meanwhile
   audio.addEventListener("seeking", () => { last = audio.currentTime; clock = performance.now(); });
   audio.addEventListener("playing", () => { if (S.heard === 0) { S.heard = .1; report(current()); } last = audio.currentTime; clock = performance.now(); tellAll("state"); media(true); });
   audio.addEventListener("waiting", () => tellAll("state"));
   // paused by something else: a call, a headphone pulled out, another app
-  audio.addEventListener("pause", () => { if (want && loaded && !audio.ended && !audio.error) { want = false; tellAll("state"); save(); } });
+  audio.addEventListener("pause", () => { if (want && loaded && audio.paused && !audio.ended && !audio.error) { want = false; tellAll("state"); save(); } });
   audio.addEventListener("ended", () => {
     const stop = sleep === 1;
     clear("finished"); if (stop) setSleep(0);
     advance(); if (stop) pause();
   });
+  function halt() { failed = 0; loaded = false; pause(); toast("Songs can't be played right now. Check the connection, then press Play.", { ms: 6000 }); }
   audio.addEventListener("error", async () => {
     if (!loaded || !S.now || !audio.getAttribute("src")) return;
     const song = S.now, play_ = S.play;
@@ -208,9 +214,13 @@
     try { status = (await fetch(U("/api/play/song/" + encodeURIComponent(song.id)), { headers: { Range: "bytes=0-0" }, credentials: "same-origin" })).status; } catch (e) { /* no connection */ }
     if (S.play !== play_) return;
     if (status === 401) return signIn();
-    if (status !== 404 && tries < 2) { tries++; setTimeout(() => { if (S.play === play_ && loaded) open(!want); }, 1000 * tries); return; }       // the same song at the same second
+    if (!want) { loaded = false; return; }                          // it was paused: Play fetches it again, at the same second
+    // No answer, or a server that is busy or restarting: every song would fail, so this one waits for it. Anything else is about the song
+    const away = !status || status === 503, wait = away ? AGAIN[tries] : status !== 404 && tries < 2 && tries + 1;
+    if (wait) { tries++; tellAll("state"); setTimeout(() => { if (S.play !== play_ || !loaded) return; if (want) open(false); else loaded = false; }, 1000 * wait); return; }       // the same song at the same second
+    if (away) return halt();
     failed++;
-    if (failed >= GIVE_UP) { failed = 0; loaded = false; pause(); toast("Songs can't be played right now. Check the connection, then press Play.", { ms: 6000 }); return; }
+    if (failed >= GIVE_UP) return halt();
     toast(status === 404 ? `${song.title} isn't in your library any more.` : `${song.title} can't be played.`);
     skip("error");
   });
@@ -224,7 +234,7 @@
     const length = audio.duration || S.now.duration;
     if (m.setPositionState && isFinite(length) && length > 0) try { m.setPositionState({ duration: length, position: Math.min(S.at, length), playbackRate: 1 }); } catch (e) { /* an odd length */ }
   }
-  const KEYS = { play: () => start(), pause, previoustrack: prev, nexttrack: () => skip(), seekto: (d) => seek(d.seekTime), stop: pause };
+  const KEYS = { play: () => { if (!want) toggle(); }, pause, previoustrack: prev, nexttrack: () => skip(), seekto: (d) => seek(d.seekTime), stop: pause };
   function keys(on) { if (navigator.mediaSession) for (const [k, f] of Object.entries(KEYS)) try { navigator.mediaSession.setActionHandler(k, on ? f : null); } catch (e) { /* not known here */ } }
 
   // one sound at a time: another tab's player, and the small players on this page (Discovery, the welcome steps)

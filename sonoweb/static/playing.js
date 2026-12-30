@@ -27,7 +27,7 @@
     const before = mine;
     mine = Object.assign({}, mine, changes); follow();
     try { mine = await api("/api/play/choice", changes); if (changes.on) await run(); }
-    catch (e) { mine = before; toast(e.message); }
+    catch (e) { mine = before; toast(e.message); if (mine.on) run().catch(() => {}); }       // back to a player that was just stopped
     follow();
   }
   function follow() {

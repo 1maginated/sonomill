@@ -2,8 +2,10 @@ r"""The player's station and choices on the listener page (roadmap 79d, sonoweb/
 next songs, and what it is told about each. The library, the plays and Navidrome are made up; nothing here reads the live server.
     python -m unittest tests.test_player_station_web -v
 """
+import gc
 import time
 import unittest
+import weakref
 from unittest import mock
 
 import numpy as np
@@ -11,6 +13,7 @@ import numpy as np
 from sonomill.audio import similar_service
 from sonomill.core import ndread, users
 from sonomill.listening import skipdata
+from sonomill.mixes import station
 from sonoweb import mydash, ndclient, playweb, stationweb
 from tests import test_sonoweb as base
 
@@ -197,6 +200,25 @@ class Station(base.ServerTest):
                 self.assertEqual(self.call("GET", "/api/play/station", cookie=self.ck)[1]["state"], state)
         self.assertNotIn("OSError", str(self.more()))
         self.assertEqual(self.call("GET", "/api/play/station", cookie=self.ck)[1], {"state": "ready", "songs": N})
+
+    def test_songs_worked_out_for_a_library_never_meet_another_one(self):
+        """They are found by the snapshot's id, which Python gives to the next object once the snapshot is gone."""
+        old = weakref.ref(stationweb._INDEX.snap)
+        self.more(n=2)
+        stationweb._INDEX.snap = None
+        gc.collect()
+        self.assertIsNotNone(old())
+        stationweb._INDEX.snap = snapshot()
+        self.more(n=2)
+        gc.collect()
+        self.assertIsNone(old())                                                # and no longer than they are needed
+
+    def test_a_very_big_library_keeps_fewer_likenesses(self):
+        songs = station.Songs(["k%d" % i for i in range(60)])
+        with mock.patch.object(station, "KEPT_LIKES", (500, 60 * 20)):
+            for i in range(60):
+                songs.like(i)
+                self.assertLessEqual(len(songs._like), 20)
 
     # ---------------------------------------------------------------------------- why
     def test_the_reason_is_a_true_line_or_nothing(self):
