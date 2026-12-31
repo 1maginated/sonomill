@@ -364,6 +364,7 @@ def _why(songs, taste, session, i, pool, rule):
     if pool == "step":
         return {"kind": "other", "genre": songs.group_names[songs.group[i]]}
     guides = [(session.last, 1)] if rule == "near" and session.last is not None else session.guides
+    guides = [(g, w) for g, w in guides if songs.families[g] != songs.families[i]]   # never itself or a version of it
     if rule in ("near", "recipe") and guides and songs.row[i] >= 0:
         sound, g = max((w * songs.like(g)[i], g) for g, w in guides)
         if sound >= 0.4:                                            # about as close as neighbours in a library get

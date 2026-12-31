@@ -218,7 +218,7 @@ def today(p):
 
 def _why(p, why, key):
     like = p.shown((why or {}).get("song")) if (why or {}).get("kind") == "like" else None
-    if like:
+    if like and like.title != p.shown(key).title:
         return "Like " + like.title
     last = float(p.taste.last[p.songs.pos[key]])
     return stationweb.why(None if (why or {}).get("kind") in ("like", "other") else why, "", last if np.isfinite(last) else None, p.k.now)

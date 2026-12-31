@@ -82,6 +82,20 @@ out.shown = shown; out.urls = hist.map((h) => h.url); out.at = at;""")
 
 
 @unittest.skipUnless(NODE, "node is not installed")
+class Rows(unittest.TestCase):
+    def test_a_press_anywhere_in_a_song_row_reaches_its_play_button(self):
+        """The button lies under the whole row. What is drawn over it (anything with a position after it) must let presses through."""
+        row = (ST / "mixes.js").read_text(encoding="utf-8").split('class="srow', 1)[1].split("</li>", 1)[0]
+        parts = [c for c in re.findall(r'\n\s+<span class="(\w+)"|</span><span class="(\w+)"', row) for c in c if c]
+        self.assertLessEqual({"snum", "sart", "what", "splayed", "stime"}, set(parts))
+        css = re.sub(r"/\*.*?\*/", "", "".join((ST / f).read_text(encoding="utf-8") for f in ("style.css", "rows.css")), flags=re.S)
+        rules = [(who.strip(), what) for whos, what in re.findall(r"([^{}]+)\{([^{}]*)\}", css) for who in whos.split(",")]
+        for part in parts:
+            mine = " ".join(what for who, what in rules if re.search(r"(^|[\s>+~])\.%s$" % part, who))
+            if re.search(r"position: *(relative|absolute|sticky)|z-index|transform:", mine):
+                self.assertIn("pointer-events: none", mine, part + " swallows the press")
+
+
 class Lists(unittest.TestCase):
     LISTS = json.dumps([
         {"id": "r", "name": "New in your rotation", "kind": "rotation", "songs": 25, "at": "2026-12-28T08:00:00Z", "changed": "2026-12-28"},
