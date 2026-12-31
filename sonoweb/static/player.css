@@ -43,14 +43,33 @@ html[data-player]:has(.plfull:not([hidden])) #toast { top: calc(max(16px, env(sa
 .pltime { display: flex; align-items: center; gap: 10px; color: var(--text-meta); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* a slider that shows how far it is; --p is set by playerview.js */
-input.plrange { --p: 0%; appearance: none; -webkit-appearance: none; flex: 1; width: 100%; height: 24px; min-height: 24px; margin: 0; border-radius: 99px; cursor: pointer; }
-.plrange::-webkit-slider-runnable-track { height: var(--th, 4px); transition: height .25s var(--spring); border-radius: 99px; background: linear-gradient(90deg, var(--ink) var(--p), color-mix(in srgb, var(--text) 22%, transparent) var(--p)); }
-.plrange::-moz-range-track { height: var(--th, 4px); transition: height .25s var(--spring); border-radius: 99px; background: linear-gradient(90deg, var(--ink) var(--p), color-mix(in srgb, var(--text) 22%, transparent) var(--p)); }
+input.plrange { appearance: none; -webkit-appearance: none; flex: 1; width: 100%; height: 24px; min-height: 24px; margin: 0; border-radius: 99px; cursor: pointer; }
+.plrange::-webkit-slider-runnable-track { height: var(--th, 4px); transition: height .25s var(--spring); border-radius: 99px; background: var(--own, linear-gradient(90deg, var(--ink) var(--p), color-mix(in srgb, var(--text) 22%, transparent) var(--p))); }
+.plrange::-moz-range-track { height: var(--th, 4px); transition: height .25s var(--spring); border-radius: 99px; background: var(--own, linear-gradient(90deg, var(--ink) var(--p), color-mix(in srgb, var(--text) 22%, transparent) var(--p))); }
 .plrange::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: calc(var(--th, 4px) / 2 - 7px); transition: scale .3s var(--spring); border: 0; border-radius: 50%; background: var(--ink); }
 .plrange::-moz-range-thumb { width: 14px; height: 14px; transition: scale .3s var(--spring); border: 0; border-radius: 50%; background: var(--ink); }
 @media (hover: hover) { .plrange:hover { --th: 7px; } }
 .plrange:active { --th: 7px; } .plrange:active::-webkit-slider-thumb { scale: 1.45; } .plrange:active::-moz-range-thumb { scale: 1.45; }
 .plrange:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
+
+/* the song's own slider: over it the time (and the part of a mix) under the pointer, and for a mix a line that is cut where a part begins */
+.plseek { --p: 0%; position: relative; flex: 1; display: block; }
+.plseek .plrange { position: relative; display: block; }
+.plcuts { display: none; position: absolute; left: 0; right: 0; top: 50%; height: var(--th, 4px); translate: 0 -50%; border-radius: 99px; pointer-events: none; transition: height .25s var(--spring);
+          background: linear-gradient(90deg, var(--ink) var(--p), color-mix(in srgb, var(--text) 26%, transparent) var(--p)); -webkit-mask: var(--cuts); mask: var(--cuts); }
+.plseek[data-parts] { --th: 6px; --own: none; } .plseek[data-parts] .plcuts { display: block; }
+@media (hover: hover) { .plseek[data-parts]:hover { --th: 10px; } } .plseek[data-parts]:has(:active) { --th: 10px; }
+.plseek[data-parts] .plrange { --th: inherit; }
+.pltip { position: absolute; z-index: 3; left: var(--left, 0); bottom: calc(100% + 6px); translate: -50% 0; display: flex; gap: var(--s2); max-width: min(340px, 80vw); width: max-content; padding: 6px 10px; border-radius: 10px;
+         background: var(--ink); color: var(--on-ink); font-size: var(--fs-small); line-height: var(--lh-small); box-shadow: 0 6px 20px rgb(0 0 0 / .28); pointer-events: none; }
+.pltip b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pltip b:empty { display: none; } .pltip span { flex: none; font-variant-numeric: tabular-nums; }
+.plpart { flex: 0 1 auto; gap: var(--s2); min-width: 0; min-height: 44px; margin: -14px 0; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text); font-size: var(--fs-small); line-height: var(--lh-small); }
+.plpart:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 9%, transparent); transform: none; }
+.plpart b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .plpart span { flex: none; color: var(--text-meta); }
+.plbar .pltip { bottom: calc(100% + 60px); }      /* clear of the buttons over it */
+.pltime > span[data-at], .pltime > span[data-len] { flex: none; }
+.plparts { max-height: min(56dvh, 440px); overflow: auto; overscroll-behavior: contain; } .plparts .plrow { margin-left: 0; }
+.plparts .plt { flex: 0 0 52px; text-align: left; } .plparts [aria-current] { background: color-mix(in srgb, var(--text) 12%, transparent); } .plparts .what span:empty { display: none; }
 
 /* ------------------------------------------------------------------------------------------ the bar */
 .plbar { position: fixed; z-index: 11; left: 16px; right: 16px; bottom: 16px; height: var(--plbar); padding: 0 var(--s4) 0 14px;
@@ -128,7 +147,7 @@ html[data-player] .plclear.glass, html[data-player] .plqueue.infull.glass.thick 
 .pltxt h2 { font: var(--fw-press) var(--fs-page)/var(--lh-page) var(--display); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: 5px; }
 .pltxt p { margin: 0; color: var(--text-2); font-size: var(--fs-lead); line-height: var(--lh-lead); }
 .pltxt .plwhy { flex: 0 1 auto; max-width: 42%; text-align: right; font-size: var(--fs-body); line-height: var(--lh-body); }
-.plprog .plrange { display: block; } .plprog .pltime { justify-content: space-between; }
+.plprog .pltime { justify-content: space-between; }
 .plbigc { gap: var(--s4); width: fit-content; margin: 0 auto; padding: 8px 18px; }
 .plbigc .plplay { width: 72px; height: 72px; } .plbigc .plplay .ic { width: 30px; height: 30px; }
 .plbigc .plib { width: 56px; height: 56px; } .plbigc .plib .ic { width: 28px; height: 28px; }

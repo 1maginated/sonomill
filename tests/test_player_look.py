@@ -91,5 +91,26 @@ class Movement(unittest.TestCase):
         self.assertIn("[data-sounding] .plmoon", self.css)
 
 
+class Parts(unittest.TestCase):
+    """A long mix on the progress bar (playerview.js): asked for once, and only where there can be parts."""
+    js = (STATIC / "playerview.js").read_text(encoding="utf-8")
+
+    def test_only_long_songs_are_asked_about(self):
+        long = int(re.search(r"const LONG = (\d+)", self.js).group(1))
+        self.assertLessEqual(long, 360)                    # mix_detect.py keeps the parts of files of six minutes and more
+        self.assertIn("s.duration >= LONG", self.js)
+        self.assertIn("PARTS.has(s.id)", self.js)
+
+    def test_names_are_never_put_in_as_html(self):
+        for use in re.findall(r"\$\{([^{}]*(?:p\.title|p\.artist|nameOf\()[^{}]*)\}", self.js[self.js.index("function partsSheet"):self.js.index("function tip(")]):
+            self.assertIn("esc(", use)
+
+    @unittest.skipUnless(NODE, "node is not installed")
+    def test_hours_are_shown_as_hours(self):
+        line = next(x for x in self.js.splitlines() if x.strip().startswith("const two ="))
+        r = subprocess.run([NODE, "-e", line + "; console.log([0, 65.9, 600, 3599, 3600, 40205].map(clock).join(' '))"], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.stdout.strip(), "0:00 1:05 10:00 59:59 1:00:00 11:10:05")
+
+
 if __name__ == "__main__":
     unittest.main()

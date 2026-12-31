@@ -1135,8 +1135,8 @@ with any check still to run on the server named.
     - 79e. Home's rows, from the mixes and lists there are, and the whole dash laid out as one app for playing and managing:
       Home, Find, Library, You. The plan lists where every card goes. (Should)
     - 79h. What the owner missed on the first try (31 Dec), one pull request each: ten seconds back and on, volume, shuffle, repeat,
-      the whole queue and songs that fit after a single song; then the look and motion of the full view (both built 31 Dec); then chapters of a
-      mix on the progress bar; then the player on the website. (Should)
+      the whole queue and songs that fit after a single song; then the look and motion of the full view, then chapters of a
+      mix on the progress bar (all built 31 Dec); then the player on the website. (Should)
     - 79i. What other players have, in this order: sort Up next, Play last and what played before; words that move along; even
       loudness; take back Not for me; the queue on another device; songs kept on the device; speed.
       The list, the reasons and what is left out are in the plan. (Should for the first four, Could for the rest)
