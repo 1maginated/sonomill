@@ -32,6 +32,7 @@ from bisect import bisect_right
 
 HERE = sonomill.listening.app_folder()
 CHAPTERS = HERE / "digest" / "mix-chapters.json"         # written by mix-detect
+GAP_S = 20.0                                             # a stretch this long between two recognised parts is a part without a name
 HEARD_SHARE, HEARD_S = 0.5, 240.0                        # a chapter counts from half its length or 4 minutes, whichever is less
 DUP_S = 10 * 60                                          # a browser play this close to a scrobble of the same mix is that play
 LEAD = re.compile(r"^\s*(?:[\[(]?\d{1,2}(?::\d{2}){1,2}[\])]?\s*[-\u2013\u2014|:]?\s*|#?\d{1,3}\s*[.)](?!\d)\s*|#\d{1,3}\s+|\d{1,3}\s*[-\u2013\u2014:|]\s+)")
@@ -109,6 +110,50 @@ def segments(item):
     # and the parts recognised by their sound, where no chapter names a song
     out += [tuple(f) for f in item.get("found") or [] if not any(s < f[1] and f[0] < e for s, e, _a, _t in out)]
     return sorted(out)
+
+
+def parts(item):
+    """[(start, artist, title)] of every part of a chaptered file, for showing where they are (the player's progress bar): unlike
+    segments(), a part whose name says no song ("Intro", "Track 3") stays, under the name its sound gave it or its own. A mix without
+    chapters has the parts that were recognised, and what lies between them without a name. [] with fewer than two."""
+    total, found = float(item.get("seconds") or 0), sorted(tuple(f) for f in item.get("found") or [])
+    marks = {}
+    for row in item["chapters"]:
+        try:
+            start = float(row[0])
+            if 0 <= start < (total or start + 1):
+                marks.setdefault(start, re.sub(r"[<>\s]+", " ", str(row[1] or "")).strip())
+        except (TypeError, ValueError, IndexError):
+            continue
+    starts, out = sorted(marks), []
+    if not starts:
+        at = 0.0
+        for start, end, artist, title in found:
+            if start - at > GAP_S:
+                out.append((at, "", ""))
+            out.append((start if out else 0.0, artist, title))
+            at = end
+        if found and total - at > GAP_S:
+            out.append((at, "", ""))
+        return out if len(out) > 1 else []
+    for start, end in zip(starts, starts[1:] + [max(total, starts[-1])]):
+        title = clean_title(marks[start])
+        named = None if title else max(((min(e, end) - max(s, start), a, t) for s, e, a, t in found if min(e, end) > max(s, start)), default=None)
+        out.append((start,) + (named[1:] if named else ("", title or TAIL.sub("", LEAD.sub("", marks[start])).strip() or marks[start])))
+    return out if len(out) > 1 else []
+
+
+_parts = {}                                              # the two files as read last: {"stamp", "items", "found"}
+
+
+def parts_of(key, path=None):
+    """parts() of one song key, from the files mix-detect and mixid write. Talk with chapters counts here too: only its bar changes."""
+    path = path or CHAPTERS
+    stamp = [(p, p.stat().st_mtime_ns if p.exists() else 0) for p in (path, path.with_name("mix-found.json"))]
+    if _parts.get("stamp") != stamp:
+        _parts.update(stamp=stamp, items=load(path), found=heard_names(path))
+    item = _parts["items"].get(key)
+    return parts(dict(item, found=_parts["found"].get(key))) if item else []
 
 
 def match_chapter(lib, artist, title, mix_artist="", skip=()):

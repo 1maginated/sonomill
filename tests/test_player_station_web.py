@@ -3,6 +3,8 @@ next songs, and what it is told about each. The library, the plays and Navidrome
     python -m unittest tests.test_player_station_web -v
 """
 import gc
+import json
+import sqlite3
 import time
 import unittest
 import weakref
@@ -12,7 +14,7 @@ import numpy as np
 
 from sonomill.audio import similar_service
 from sonomill.core import ndread, users
-from sonomill.listening import skipdata
+from sonomill.listening import mixsongs, skipdata
 from sonomill.mixes import station
 from sonoweb import mydash, ndclient, playweb, stationweb
 from tests import test_sonoweb as base
@@ -70,6 +72,22 @@ class Station(base.ServerTest):
         st, d, _ = self.call("POST", "/api/play/" + what, body, cookie=self.ck)
         self.assertEqual(st, want, d)
         return d
+
+    def test_the_parts_of_a_mix(self):
+        """/api/play/chapters: asked in Navidrome as the listener first, then read from what mix-detect wrote."""
+        db = self.tmp / "nd.db"
+        con = sqlite3.connect(db)
+        con.execute("create table media_file (id, path)"); con.execute("insert into media_file values ('n001', 'Up/dQw4w9WgXcQ.mp3')"); con.commit(); con.close()
+        f = self.tmp / "mix-chapters.json"
+        f.write_text(json.dumps({"items": {"dQw4w9WgXcQ": {"seconds": 900, "chapters": [[0, "Alpha - One"], [300.26, "Beta - Two"]]}}}), encoding="utf-8")
+        ask = lambda song: self.call("GET", "/api/play/chapters/" + song, cookie=self.ck)[:2]  # noqa: E731
+        with mock.patch.object(ndread, "connect", lambda **k: sqlite3.connect(db)), mock.patch.object(mixsongs, "CHAPTERS", f):
+            self.assertEqual(ask("n001"), (200, {"parts": [{"start": 0.0, "artist": "", "title": "Alpha - One"}, {"start": 300.3, "artist": "", "title": "Beta - Two"}]}))
+            self.assertEqual(self.asked[-1], ("getSong.view", {"id": "n001"}))
+            self.assertEqual(ask("n002"), (200, {"parts": []}))
+            self.gone.add("n001")
+            self.assertEqual(ask("n001")[0], 404)          # not theirs: nothing of it is told
+            self.assertEqual(ask("bad!")[0], 400)
 
     def more(self, want=200, **body):
         return self.post("more", body, want)
