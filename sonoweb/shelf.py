@@ -11,6 +11,8 @@ Everything comes from one walk through the listener's songs, asked as themselves
 with an empty query gives all songs in one fixed order, but it can't sort them by title or date, and its list of artists leaves out
 whoever is only a guest on a song. So the songs are kept in memory for a while (a shelf) and sorted here; artists and albums are made
 from the same songs, so the numbers always agree. A shelf is read again after Navidrome scanned the library, or after LASTS.
+Further pages of a list come from the shelf they started on, so rows don't move while somebody scrolls. But every CHECK seconds
+Navidrome is asked which of its libraries the listener may open (31 Dec 2026), and a shelf made with others is never shown again.
 """
 import re
 import threading
@@ -25,6 +27,7 @@ PAGE = 100                          # rows in one answer
 CHUNK = 1000                        # songs in one question to Navidrome
 MAX_SONGS = 100_000
 CHECK, LASTS = 60, 600              # seconds before Navidrome is asked whether something changed, and before a shelf is read again anyway
+REFUSED = (40, 41, 44, 50)          # Subsonic's "wrong login" and "not allowed": an answer, not an outage
 SHELVES = 12                        # listeners kept at once; the one that was used longest ago goes first
 SORTS = {"songs": ("new", "name", "artist", "plays"), "artists": ("name", "songs", "plays"), "albums": ("new", "name", "artist")}
 
@@ -87,11 +90,12 @@ class Song:
 
 
 class Shelf:
-    """One listener's songs, with the artists and albums they make up. `state` is what Navidrome said of its last scan."""
+    """One listener's songs, with the artists and albums they make up. `state` is what Navidrome said of its last scan, `may` the
+    libraries the listener could open then; `checked` and `asked` are when each was last compared."""
 
-    def __init__(self, songs, state, now):
+    def __init__(self, songs, state, now, may=None):
         self.songs = {s.id: s for s in songs}
-        self.state, self.read, self.checked, self.used = state, now, now, now
+        self.state, self.may, self.read, self.checked, self.asked, self.used = state, may, now, now, now, now
         self.artists, self.albums, self._sorted = {}, {}, {}
         for s in self.songs.values():
             for p in s.people:
@@ -149,6 +153,16 @@ def _state(sub):
         return None
 
 
+def _may(sub):
+    """The ids of Navidrome's libraries this listener may open now, or None when it isn't answering."""
+    try:
+        return sorted(str(f.get("id")) for f in (sub.call("getMusicFolders.view").get("musicFolders") or {}).get("musicFolder") or [])
+    except ndclient.NDError as e:
+        if e.code in REFUSED:
+            raise
+        return None
+
+
 def _walk(user, sub):
     folders, songs, at = _folders(user), [], 0
     more = {"musicFolderId": folders} if folders else {}
@@ -161,8 +175,44 @@ def _walk(user, sub):
     return songs
 
 
-def _good(shelf, now):
-    return shelf is not None and now - shelf.checked < CHECK
+def _good(shelf, now, keep=False):
+    return shelf is not None and now - (shelf.asked if keep else shelf.checked) < CHECK
+
+
+def _drop(me):
+    with _LOCK:
+        _SHELVES.pop(me, None)
+
+
+def _fresh(user, kept, keep, now, ApiError):
+    """The shelf to show after asking Navidrome: `kept` when it still holds, else one that is read now."""
+    sub, me = ndclient.Subsonic(user), user["id"]
+    try:
+        may = _may(sub)
+        if kept and may is not None and may != kept.may:
+            _drop(me)                                   # another set of libraries: not one more page from the old one
+            kept = None
+        if kept and keep:                               # only the access counts here: a scan waits until the list is opened again
+            kept.asked = now                            # also during an outage, or every page would wait for the time-out
+            return kept
+        state = _state(sub)
+        if kept and now - kept.read < LASTS and state == kept.state:
+            kept.checked = kept.asked = now
+            return kept
+        new = Shelf(_walk(user, sub), state, now, may)
+    except ndclient.NDError as e:
+        if e.code in REFUSED:
+            _drop(me)
+            raise ApiError(401, "Please sign in again.") from None
+        if kept:                                        # an outage: what was read before is better than nothing
+            return kept
+        raise ApiError(503, "The music server isn't answering. Try again in a minute.") from None
+    with _LOCK:
+        _SHELVES[me] = new
+        for old in sorted(_SHELVES, key=lambda k: _SHELVES[k].used)[:-SHELVES]:
+            _SHELVES.pop(old)
+            _READING.pop(old, None)
+    return new
 
 
 def shelf_of(user, ApiError, keep=False, now=None):
@@ -171,26 +221,12 @@ def shelf_of(user, ApiError, keep=False, now=None):
     me = user["id"]
     with _LOCK:
         kept, reading = _SHELVES.get(me), _READING.setdefault(me, threading.Lock())
-    if not (kept and keep) and not _good(kept, now):
+    if not _good(kept, now, keep):
         with reading:                                   # two questions at once read the library once
             with _LOCK:
                 kept = _SHELVES.get(me)
-            if not _good(kept, now):
-                sub = ndclient.Subsonic(user)
-                state = _state(sub)
-                if kept and now - kept.read < LASTS and state == kept.state:
-                    kept.checked = now
-                else:
-                    try:
-                        kept = Shelf(_walk(user, sub), state, now)
-                    except ndclient.NDError:
-                        if not kept:
-                            raise ApiError(503, "The music server isn't answering. Try again in a minute.") from None
-                    with _LOCK:
-                        _SHELVES[me] = kept
-                        for old in sorted(_SHELVES, key=lambda k: _SHELVES[k].used)[:-SHELVES]:
-                            _SHELVES.pop(old)
-                            _READING.pop(old, None)
+            if not _good(kept, now, keep):
+                kept = _fresh(user, kept, keep, now, ApiError)
     kept.used = now
     return kept
 
