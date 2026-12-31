@@ -38,12 +38,16 @@ input.plrange { --p: 0%; appearance: none; -webkit-appearance: none; flex: 1; wi
          display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); align-items: center; gap: var(--s5); }
 .plwhat { justify-content: flex-start; gap: 12px; min-width: 0; width: fit-content; max-width: 100%; padding: 0; border: 0; border-radius: 14px; background: transparent; }
 .plwhat:hover:not(:disabled) { background: transparent; transform: none; }
+.plwhat [data-art] { flex: none; }
 .plwhat .plth { display: block; width: 60px; height: 60px; border-radius: 14px; }
 .plwhat .plblank { display: grid; }
 .plwhat .what b { font-size: var(--fs-lead); line-height: 22px; }
 .plmid { display: grid; }
 .plend { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
-.plend .plvol { flex: 0 1 88px; }
+.plend .plloud { flex: 0 1 140px; }
+.plloud { display: flex; align-items: center; min-width: 0; } .plloud[hidden] { display: none; }
+.plloud .plvol { min-width: 0; }
+.plib text { fill: currentColor; stroke: none; font: 700 7.4px/1 var(--font); text-anchor: middle; font-variant-numeric: tabular-nums; }
 .plhair { display: none; }
 
 /* ------------------------------------------------------------------------------------------ the orbit: the ring of Sonomill's mark, 94 by 34, turned 18 degrees */
@@ -92,10 +96,10 @@ button.plmoon:hover:not(:disabled), button.plmoon:active:not(:disabled) { backgr
 .plbigc { gap: var(--s5); }
 .plbigc .plplay { width: 72px; height: 72px; } .plbigc .plplay .ic { width: 30px; height: 30px; }
 .plbigc .plib { width: 56px; height: 56px; } .plbigc .plib .ic { width: 28px; height: 28px; }
-.plfb { display: flex; justify-content: center; gap: var(--s2); }
-.plfb button { background: var(--g-fill); }
-.plfb button:hover:not(:disabled) { background: var(--g-fill-2); }
-.plfb button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); border-color: transparent; }
+/* what is pressed now and then: small, on one line. The volume takes the room that is left */
+.pltools { display: flex; align-items: center; justify-content: center; gap: var(--s1); }
+.pltools .plloud { flex: 0 1 200px; margin: 0 var(--s3); }
+.pltools [aria-pressed="false"], .pltools .plq, .plqb [aria-pressed="false"] { color: var(--text-2); }
 .plnx { display: none; justify-content: flex-start; gap: 12px; width: 100%; padding: var(--s4) 0 0; border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; background: transparent; }
 .plnx:hover:not(:disabled) { background: transparent; transform: none; }
 .plnx .plth { display: block; } .plnx .plblank { display: grid; }
@@ -115,9 +119,12 @@ button.plmoon:hover:not(:disabled), button.plmoon:active:not(:disabled) { backgr
 .plqtop h2 { font: var(--fw-press) var(--fs-figure)/var(--lh-figure) var(--display); }
 .plqtop .plib { margin-right: -10px; }
 .plkeep { display: flex; align-items: center; gap: var(--s2); margin: 0; flex: none; }
-.plqueue [data-note]:empty { display: none; }
+.plqb { display: flex; align-items: center; flex: none; } .plqb .linkbtn { margin-left: var(--s2); }
+.plqueue [data-note]:empty, .plqueue [data-rest]:empty { display: none; }
+.plmore { height: 1px; }
 .pllist { list-style: none; margin: 0 0 var(--s3); padding: 0; }
 .pllist li { display: flex; align-items: center; }
+.plqueue .pllist li:not(.plmore) { content-visibility: auto; contain-intrinsic-size: auto 60px; }
 .plrow { flex: 1; min-width: 0; justify-content: flex-start; gap: 12px; min-height: 60px; padding: 6px 8px; margin-left: -8px; border: 0; border-radius: var(--r-row); background: transparent; }
 .plrow:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 8%, transparent); transform: none; }
 .plrow .what { flex: 1; }
@@ -142,6 +149,7 @@ button.plmoon:hover:not(:disabled), button.plmoon:active:not(:disabled) { backgr
 /* ------------------------------------------------------------------------------------------ narrower */
 @media (max-width: 1099px) {
   .withq .plbody { transform: none; }
+  .plbar .pl10 { display: none; }
   .plstation { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: var(--s5); padding: var(--s5); }
   .plstack { transform: scale(.76); transform-origin: left center; }
 }
@@ -150,7 +158,7 @@ button.plmoon:hover:not(:disabled), button.plmoon:active:not(:disabled) { backgr
   .plone .plside { gap: var(--s5); width: 100%; }
   .plone .pltxt { display: grid; gap: var(--s2); } .plone .pltxt .plwhy { text-align: left; max-width: none; }
   .plone .pltxt h2 { font-size: var(--fs-feature); line-height: var(--lh-feature); }
-  .plone .plctl, .plone .plfb { justify-content: flex-start; }
+  .plone .plctl, .plone .pltools { justify-content: flex-start; }
 }
 @media (min-width: 1100px) { .plfull:not(.plone) .plq { display: none; } .plfull:not(.plone) ~ .plqueue.infull .plqtop { display: none; } }
 @media (max-width: 767px) {
@@ -160,7 +168,7 @@ button.plmoon:hover:not(:disabled), button.plmoon:active:not(:disabled) { backgr
   .plbar { left: 12px; right: 12px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); display: flex; gap: 2px; padding: 0 8px; border-radius: 22px; overflow: hidden; }
   .plwhat { flex: 1; } .plwhat .plth { width: 48px; height: 48px; border-radius: 14px; } .plwhat .what b { font-size: var(--fs-body); line-height: 20px; }
   .plmid, .plend { display: contents; }
-  .plmid .pltime, .plmid [data-pl="prev"], .plend > :not([data-pl="no"]) { display: none; }
+  .plmid .pltime, .plmid [data-pl="prev"], .plmid .pl10, .plend > :not([data-pl="no"]) { display: none; }
   .plmid .plctl { order: 2; gap: 2px; }
   .plhair { display: block; position: absolute; left: 22px; right: 22px; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--ink) var(--p, 0%), color-mix(in srgb, var(--text) 18%, transparent) var(--p, 0%)); }
   .plfull { padding: max(12px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom)); }
@@ -170,7 +178,8 @@ button.plmoon:hover:not(:disabled), button.plmoon:active:not(:disabled) { backgr
   .plbig { width: min(100%, calc(100dvh - 470px)); } .plbig .plart { border-radius: 28px; }
   .plside { gap: var(--s4); }
   .pltxt { display: grid; gap: 4px; } .pltxt .plwhy { text-align: left; max-width: none; }
-  .plfb { display: grid; grid-template-columns: 1fr 1fr; } .plfb button { padding: 0 8px; } .plfb .plq { display: none; }
+  .plbigc { gap: 0; justify-content: space-between; }
+  .pltools { justify-content: space-between; gap: 0; margin: 0 -10px; } .pltools .plloud { flex: 0 1 132px; margin: 0; } .pltools .plq { display: none; }
   .plnx { display: flex; } .plnx .plth { width: 44px; height: 44px; }
   .plqueue, .plqueue.infull { z-index: 26; inset: max(8px, env(safe-area-inset-top)) 0 0; width: auto; border-radius: var(--r-card) var(--r-card) 0 0; background-color: var(--shell-solid); padding-bottom: max(20px, env(safe-area-inset-bottom)); }
   html[data-player]:has(.plqueue:not([hidden])) #toast { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 12px); }

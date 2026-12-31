@@ -554,7 +554,7 @@ dialog.menusheet::backdrop { background: transparent; }
 /* 30 Dec 2026 (roadmap 79): Library's four parts, and the page of an artist or an album (static/shelf.js). The parts and the order stand on one
    line over the rows. Artists are round, albums are square, and neither has a card of its own: they stand on the page's glass. */
 .lists { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s4) var(--s3); align-items: center; }
-.lcard { display: contents; } .lsub { display: flex; align-items: center; justify-content: flex-end; gap: var(--s4); min-height: 44px; } #lBody { grid-column: 1 / -1; min-width: 0; }
+.lshuffle { margin-right: auto; } .lcard { display: contents; } .lsub { display: flex; align-items: center; justify-content: flex-end; gap: var(--s4); min-height: 44px; } #lBody { grid-column: 1 / -1; min-width: 0; }
 .libseg { background: color-mix(in srgb, var(--text) 7%, transparent); }
 .shtiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: var(--s4) var(--s2); }
 .shtile { display: grid; gap: var(--s3); width: 100%; padding: var(--s3); border: 0; border-radius: var(--r-tile); background: transparent; text-align: left; font-weight: var(--fw-regular); }

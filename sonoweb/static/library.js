@@ -69,7 +69,7 @@
     const at = part(), many = at || (Array.isArray(m) && m.length > 1), now = at ? shelf().order(at) : sortBy(), title = at ? shelf().PARTS[at].title : "Playlists and mixes";
     const seg = shelf() ? `<div class="seg libseg" role="group" aria-label="Show">${[["", "Lists"], ...Object.entries(shelf().PARTS).map(([k, p]) => [k, p.title])].map(([k, l]) => `<button type="button" data-libpart="${k}" aria-pressed="${k === at}">${l}</button>`).join("")}</div>` : "";
     return `<section class="lists" id="hMixes" aria-labelledby="hMixT"><h2 class="sr" id="hMixT">${title}</h2>${seg}
-      <div class="lcard"><div class="lsub"><span class="muted small" id="lCount" role="status">${!at && many ? `${nf(m.length)} lists` : ""}</span>${many
+      <div class="lcard"><div class="lsub"><span class="muted small" id="lCount" role="status">${!at && many ? `${nf(m.length)} lists` : ""}</span>${at === "songs" ? '<button type="button" class="linkbtn playonly lshuffle" data-shuffle="#lBody .songs">Shuffle all</button>' : ""}${many
       ? `<label class="lsort"><span class="sr">Order</span><select id="lSort">${(at ? shelf().PARTS[at].orders : SORTS).map(([k, l]) => `<option value="${k}"${k === now ? " selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}</div>
       <div id="lBody">${at ? "" : body(m, sources)}</div></div></section>`;
   }

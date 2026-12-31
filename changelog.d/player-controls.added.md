@@ -1,0 +1,3 @@
+- Player: ten seconds back and on (also the left and right arrow keys), shuffle and repeat, and a volume slider in the full view.
+- Player: the queue shows everything that is coming, all songs of a playlist and the next 20 of your station.
+- Listener page: a Shuffle button on playlists, mixes and albums, and Shuffle all in Library > Songs.

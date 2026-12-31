@@ -82,6 +82,7 @@
     const el = body(), mix = m.kind !== "other" && m.kind !== "box", nav = navidromeLink(m.id);
     const acts = `<div class="row listacts">
         <button type="button" class="primary playonly" data-playlist${m.songs.length ? "" : " disabled"}>${icon("play")}<span>Play</span></button>
+        <button type="button" class="dots playonly" data-shuffle${m.songs.length ? "" : " disabled"} aria-label="Shuffle" title="Shuffle">${icon("shuffle")}</button>
         <button type="button" data-keep aria-expanded="false" aria-controls="mixKeep"${m.songs.length ? "" : " disabled"}>${icon("copy")}Keep a copy</button>
         ${m.refresh ? `<button type="button" data-refresh ${m.refresh.pending || !m.refresh.left ? "disabled" : ""}>${icon("again")}<span>${m.refresh.pending ? "Refreshing..." : "Refresh now"}</span></button>` : ""}
         ${mix ? `<div class="seg listvote" role="group" aria-label="Steer your next mixes">
@@ -127,15 +128,18 @@
   // ------------------------------------------------------------------------------------------ playing it (player.js)
   const player = () => { const p = window.SonoPlayer; return p && p.get().live ? p : null; };
   const playWords = (s, on) => `${on ? "Pause" : "Play"} ${s.title}${s.artist ? " by " + s.artist : ""}`;
-  const here = (st, m) => !!(st && st.of && st.of.id === m.id && st.now);       // is it this list that plays?
-  // at: the song that was pressed, null = the whole list. A press on what plays from here pauses it
-  function play(m, at) {
+  // is it this list that plays? Songs in Library is no playlist: whatever plays, plays from there
+  const here = (st, m) => !!(st && st.now && (m.kind === "library" || (st.of && st.of.id === m.id)));
+  // at: the song that was pressed, null = the whole list. mixed: in any order. A press on what plays from here pauses it
+  function play(m, at, mixed) {
     if (!m || !window.SonoPlaying) return;
     window.SonoPlaying.press(() => {
       const p = player(), st = p && p.get(); if (!p) return;
-      if (here(st, m) && (at == null || m.songs[at].id === st.now.id)) return p.toggle();
-      const songs = m.songs.filter((s) => !s.out), i = at == null ? 0 : songs.indexOf(m.songs[at]);
-      if (!songs[i]) return;
+      if (mixed) p.setShuffle(true);
+      else if (here(st, m) && (at == null || m.songs[at].id === st.now.id)) return p.toggle();
+      if (m.kind === "library" && at != null) return p.play(m.songs[at]);              // one song: what comes after it is picked for the listener
+      const songs = m.songs.filter((s) => !s.out), i = at == null ? null : songs.indexOf(m.songs[at]);
+      if (!songs[i || 0]) return;
       const mark = p.playList(songs, i, { id: m.id, name: L().nameOf(m) });
       if (m.rest) m.rest((more) => p.listMore(mark, more));          // Songs in Library: the page holds only the rows it has shown
     });
@@ -291,6 +295,7 @@
     else if (b.hasAttribute("data-listback")) { if (typeof goBack === "function") goBack("library"); }
     else if (b.hasAttribute("data-listmenu")) listMenu(b);
     else if (b.hasAttribute("data-playlist")) play(listOf(b), null);
+    else if (b.hasAttribute("data-shuffle")) play(b.dataset.shuffle ? $l(b.dataset.shuffle, document).songsOf : listOf(b), null, true);
     else if (b.hasAttribute("data-playsong")) play(listOf(b), +b.closest("[data-at]").dataset.at);
     else if (b.classList.contains("heart")) { const li = b.closest("[data-at]"); const m = li && listOf(li); if (m) love(m.songs[+li.dataset.at], li); }
   });

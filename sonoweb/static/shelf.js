@@ -69,7 +69,7 @@
     head();
   }
 
-  // A song was pressed in Songs: the player gets the rest of the library too, in the order on the page. to() says no when it plays something else by now
+  // Shuffle all was pressed in Songs: the player gets the rest of the library too. to() says no when it plays something else by now
   const MOST = 5000;                                        // songs in the queue
   async function rest(s, to) {
     const have = new Set(s.items.map((x) => x.id));         // what the player has already; the page may show more rows meanwhile
@@ -120,6 +120,8 @@
   const title = (el) => { const t = el.querySelector("h1"); if (t) t.focus({ preventScroll: true }); };
   const playButton = `<button type="button" class="primary playonly" data-playlist><span></span></button>`;            // mixes.js writes Play or Pause in it
 
+  const mixButton = `<button type="button" class="dots playonly" data-shuffle aria-label="Shuffle" title="Shuffle">${icon("shuffle")}</button>`;
+
   async function load(what, id, name) {
     const el = document.getElementById(what), mark = ++asked, at = `${what}/${id}`, kept = KEPT.get(at); if (!el) return;
     for (const w of ["artist", "album"]) if (w !== what) document.getElementById(w).innerHTML = "";      // one of these pages at a time, so nothing on it is there twice
@@ -143,7 +145,7 @@
     const len = M().long(d.songs.reduce((t, s) => t + (s.duration || 0), 0));
     if (what === "album") {
       const who = d.artist_id ? `<button type="button" class="linkbtn shwho" data-artist="${h(d.artist_id)}" data-name="${h(d.artist)}">${h(d.artist)}</button>` : h(d.artist);
-      el.innerHTML = top(d.name, `${who ? `<span class="shby">${who}</span>` : ""}<span>${[d.year, songs(d.songs.length) + (len ? `, ${len}` : "")].filter(Boolean).join(". ")}.</span>`, d.cover, false, `<div class="row listacts">${playButton}</div>`)
+      el.innerHTML = top(d.name, `${who ? `<span class="shby">${who}</span>` : ""}<span>${[d.year, songs(d.songs.length) + (len ? `, ${len}` : "")].filter(Boolean).join(". ")}.</span>`, d.cover, false, `<div class="row listacts">${playButton}${mixButton}</div>`)
         + `<ol class="songs">${d.songs.map((s, i) => M().row(s, i, undefined, s.track || i + 1)).join("")}</ol></div>`;
     } else {
       const all = d.songs.length <= FEW + 2, few = all ? d.songs : d.songs.slice(0, FEW);
