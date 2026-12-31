@@ -299,7 +299,7 @@
     else if (b.hasAttribute("data-playsong")) play(listOf(b), +b.closest("[data-at]").dataset.at);
     else if (b.classList.contains("heart")) { const li = b.closest("[data-at]"); const m = li && listOf(li); if (m) love(m.songs[+li.dataset.at], li); }
   });
-  for (const root of ["listBody", "library", "artist", "album"].map((id) => document.getElementById(id))) {
+  for (const root of ["listBody", "library", "artist", "album", "home"].map((id) => document.getElementById(id))) {
     if (!root) continue;
     window.SonoMenu.rows(root, songMenu);
     // Without the player a row has no button, so the keyboard isn't led past 2,000 of them, but a press still says how to play here

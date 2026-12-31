@@ -276,7 +276,7 @@ plain picker for four weeks, inside the same sessions, so the two can be compare
 - **Look (picked by the owner, 29 Dec):** the ring from Sonomill's mark carries the next four songs around the cover. Each listener
   can switch the orbit off and gets one big cover with the next song beside it. It stands still when the device asks for reduced
   motion, and the ring stays readable on busy covers.
-- **Home:** at most five rows, the station first, no empty rows.
+- **Home:** the station first, then rows in a fixed order, no empty rows. (Until 31 Dec 2026: at most five rows. See "Home's rows" below.)
 
 **As built (30 Dec 2026),** the bar, the queue, the full view and the station. `static/playing.js` is on every page and holds the
 listener's two switches; `player.js` (the playing), `playerview.js` (the look) and `player.css` are fetched only for a listener who
@@ -343,6 +343,42 @@ Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/fei
 - **A waveform as the progress bar** (Feishin, Supersonic) means reading every file once. Chapters say more about a long mix.
 - **Casting** (Chromecast, DLNA): the speaker would need an address of the song that works without the listener's sign-in.
 - **Internet radio and podcasts:** radio is out by the plan, and Navidrome's own page has it.
+
+### Home's rows (79e)
+
+31 Dec 2026. The owner asked for "Made for you" to be split into many rows: playlists, albums, mixes, songs and artists, like the big apps.
+
+**Why more than five rows now.** The limit of five came from one eye tracking study on films, where only the first two rows got real attention.
+That speaks for a good order more than for few rows: whoever scrolls on is browsing, and there each row is another way in. So the first rows are the
+ones for playing at once, the order never changes, a row with fewer than four things isn't shown, and each row can be hidden from its menu, which
+answers the clutter Spotify's listeners complained about.
+
+| | Row | Made from |
+|---|---|---|
+| 1 | Jump back in | playlists and mixes started here, and the artists and albums played in the last three weeks |
+| 2 | Recommended today | 20 songs the station would pick, from five of the listener's tastes in turn, each with its reason |
+| 3 | Made for you | Daily mixes and Sonomill's other lists |
+| 4 | New from artists you play | Release Radar, only while the listener has it on |
+| 5 | More like an artist | songs by others that sound like one of the artists played most lately |
+| 6 | Stations for you | three or four artists who sound alike, each a station that starts from all of them |
+| 7 | Played lately, New in your library | side by side on a computer |
+| 8 | Artists you play most | the last 30 days |
+| 9 | Not heard for a while | liked (a heart or five plays) and not played for 60 days |
+| 10 | Albums with songs you like | |
+| 11 | More like another artist | |
+| 12 | Your playlists, Your top mixes | the second counts what was started here, so it needs a few weeks |
+
+**As built,** in `sonoweb/homerows.py` and `static/rows.js`:
+
+1. The picks are made once a day and written down (`home_picks` in the player's database), so Home doesn't change between two looks and needs no sound
+   data after a restart. A song stands in one of the picked rows only, and Not for me takes it out of all of them at once.
+2. A song pressed in a row plays, and songs like it follow. Play in the row's head plays the row in its order.
+3. Home itself never waits for the rows: they are asked for apart (`/api/home/rows`), and the cards of `/api/home` stand there first. In a try with
+   invented songs the first answer took 1.8 seconds with 6,000 songs, later ones 0.02.
+4. With the player off, Home stays as it was, and none of this is loaded.
+
+**Left out for now:** *today's hits across all listeners* shows other people's plays, so each of them has to say yes first, and a song from somebody else's
+library has to be playable: a step of its own **[owner]**. *More like a playlist* and *focus and genre rows* can follow. Music videos stay out.
 
 ### One app for playing and managing: the dash's layout
 
@@ -424,7 +460,7 @@ where things stand, and `home.js` still draws the cards.
 2. The side list keeps the order picked in Library. From 1200 px it remembers whether it is folded; under that it starts folded each time.
 3. Phones have no bar on top any more: the page's title stands there, and the Admin link is on You.
 4. You has the groups of the table, with a row of buttons that jump to them.
-5. With the player, Home has the station, one line for a song in another app, and Made for you. Your week is on You.
+5. With the player, Home has the station, one line for a song in another app, and the rows (above). Your week is on You.
 6. The Requests tab, for servers without the admin dashboard, still stands with the places.
 
 **As built (30 Dec 2026),** Songs, Artists and Albums in Library, with and without the player. `sonoweb/shelf.py` answers, `static/shelf.js` draws.

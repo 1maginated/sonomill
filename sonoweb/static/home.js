@@ -674,7 +674,7 @@
   });
   function homePage(d) {
     const top = `${window.SonoStory && d.lookback ? window.SonoStory.banner(d.lookback.story) : ""}${useAsk() || videoAsk(d.prefs)}`;                  // one question at a time
-    if (plays()) return `${top}${nowPart(d)}${lookCard(d.lookback)}${shelf(d.mixes)}`;
+    if (plays()) return `${top}${nowPart(d)}${lookCard(d.lookback)}<div id="homeRows">${shelf(d.mixes)}</div>`;             // rows.js takes the place of the one row
     const mini = tryMini(d.discovery);
     return `${top}<div class="hero">${nowPart(d)}${weekCard(d.numbers, d.stats)}</div>${lookCard(d.lookback)}${shelf(d.mixes)}
       <div class="pair${mini ? "" : " alone"}"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button type="button" class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${mini}</div>`;
@@ -684,6 +684,7 @@
     const held = document.activeElement && document.activeElement.dataset.libpart;          // Songs was pressed, and the page is drawn again under it
     const home = q("#homeBody"), lib = q("#libraryBody"), you = q("#youBody"), tryout = q("#tryoutBody"), src = q("#sourcesBody"), picks = q("#startPicks");
     home.innerHTML = homePage(d);
+    if (window.SonoRows) window.SonoRows.draw();
     lib.innerHTML = libraryPage(d);
     if (tryout) tryout.innerHTML = discoveryCard(d.discovery) + radarCard(d.radar);
     if (src) src.innerHTML = sourcesCard(d.sources, d);
@@ -721,7 +722,7 @@
   const REDRAW = {
     now: (d) => swap(".nowcard", nowPart(d)),
     numbers: (d) => swap(".weekcard", weekCard(d.numbers, d.stats)),
-    mixes: (d) => { swap(".shelfwrap", shelf(d.mixes)); lists(d); },
+    mixes: (d) => { swap(".shelfwrap", shelf(d.mixes)); if (window.SonoRows) window.SonoRows.draw(); lists(d); },
     sources: (d) => {
       lists(d);
       const el = q("#srcBody"); if (el) { el.innerHTML = sourcesBody(d.sources); wireRemove(el, d); }
@@ -738,7 +739,7 @@
     }));
   }
 
-  window.SonoHome = { q, qa, h, nf, pct, call, say, art, coverUrl, columns, hbars, heatmap, applySizes, wireTips, countUp, periodName, periodTitle };      // lookback.js draws with these
+  window.SonoHome = { q, qa, h, nf, pct, call, say, art, coverUrl, columns, hbars, heatmap, applySizes, wireTips, countUp, periodName, periodTitle, data: () => DATA };      // lookback.js and rows.js draw with these
   let DATA = null, at = 0, busy = null;
   window.loadHome = async function (view) {
     const root = q("#homeBody"); if (!root) return;
