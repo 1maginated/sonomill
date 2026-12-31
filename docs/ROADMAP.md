@@ -1136,6 +1136,8 @@ with any check still to run on the server named.
       Home, Find, Library, You. The plan lists where every card goes. (Should)
     - 79f. Windows: the same page, installed. (Could)
     - 79g. Android, only if the player is used daily **[owner]**. (Could)
+    - 79j. Popular here: a row of what this server's listeners play most, counting only those who agree, once four do. Planned (31 Dec) in
+      docs/designs/hits-79j.md, with the choices that are the owner's **[owner]**. First a count on the server **[PC]**. (Could)
     Done when the owner's normal listening at the computer happens in it.
 
 **Cloud queue, in order (14 Dec):** 35 personal removal, 27 forgot password, 40 Find page "Add to", 29 update
