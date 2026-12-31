@@ -27,7 +27,7 @@ from . import mydash, ndclient, playweb, songsearch
 CHOICE = {"on": False, "orbit": True, "share": "balanced"}
 SITTING = 1800                      # half an hour without music starts a new sitting, as in station_score.py
 LOOK_BACK = 12 * 3600
-MOST, QUEUE = 10, 50                # songs in one answer; ids the page may send
+MOST, QUEUE = 25, 50                # songs in one answer; ids the page may send
 FRESH = 300                         # seconds a listener's history is kept before it is read again
 STARTS, TOGETHER = 5, 4             # songs that stand for an artist, and artists one station can start from
 KEEP_PICKS = 400 * 86400

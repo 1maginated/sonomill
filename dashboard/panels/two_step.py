@@ -78,20 +78,24 @@ def _locked():
 
 
 def get():
-    err = ""
+    err = problem = ""
     try:
         people = _people()
+    except twostep.Unreadable as e:            # 31 Dec 2026: nobody can sign in on the listener page; this is where it says why
+        people, problem = [], str(e)
     except Exception as e:
         people, err = [], type(e).__name__
     need = X.load()[KEY] is True
     without = _without(people)
     n = sum(1 for p in people if p["on"])
-    summary = "%d of %d accounts have it on" % (n, len(people)) if people else "the account list can't be read right now"
+    summary = "%d of %d accounts have it on" % (n, len(people)) if people else \
+        "its file on the server can't be read, so nobody can sign in on the listener page" if problem else "the account list can't be read right now"
     if need:
         summary += "; required for admins" + (", %d still without it" % len(without) if without else "")
-    return {"status": "ok", "summary": summary,
-            "data": {"people": people, "required": need, "locked": _locked(), "error": err},
-            "blocks": [{"type": "kv", "items": [["Accounts with it on", str(n)], ["Required for admins", "yes" if need else "no"]]}]}
+    return {"status": "bad" if problem else "ok", "summary": summary,
+            "data": {"people": people, "required": need, "locked": _locked(), "error": err, "problem": problem},
+            "alerts": [{"level": "bad", "text": problem}] if problem else [],
+            "blocks": [{"type": "text", "text": problem, "tone": "bad"}] if problem else [{"type": "kv", "items": [["Accounts with it on", str(n)], ["Required for admins", "yes" if need else "no"]]}]}
 
 
 def _same_user(ctx, login):
@@ -101,6 +105,13 @@ def _same_user(ctx, login):
 
 
 def act(action, body, ctx):
+    try:
+        return _act(action, body, ctx)
+    except twostep.Unreadable as e:
+        return 503, {"error": str(e)}
+
+
+def _act(action, body, ctx):
     body = body if isinstance(body, dict) else {}
     if action == "require":
         on = body.get("on")

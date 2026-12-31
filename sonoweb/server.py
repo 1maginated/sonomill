@@ -423,8 +423,13 @@ def forget_places(nd_id):
 
 
 def two_step_status(uid):
-    """twostep.status() plus where no code is asked: {"places": {"browsers", "networks"}, "remember_days"}."""
-    st, days = twostep.status(uid), S.web()["two_step_days"]
+    """twostep.status() plus where no code is asked: {"places": {"browsers", "networks"}, "remember_days"}. 31 Dec 2026:
+    {"unknown": True} when its file can't be read, so somebody who is signed in keeps the page and their music."""
+    days = S.web()["two_step_days"]
+    try:
+        st = twostep.status(uid)
+    except twostep.Unreadable:
+        st = {"on": False, "since": None, "recovery_left": 0, "unknown": True}
     return dict(st, remember_days=days, places=places.count(uid, days) if st["on"] and days else {"browsers": 0, "networks": 0})
 
 
@@ -683,8 +688,26 @@ def setup_unfinished() -> bool:
 
 def needs_two_step(user) -> bool:
     """22 Dec 2026 (roadmap 56): True for an admin without two-step sign-in while admin_web.require_two_step is on. They
-    keep the listener page, where they turn it on; everything that needs an admin waits until then."""
+    keep the listener page, where they turn it on; everything that needs an admin waits until then. twostep.Unreadable when
+    nobody can tell, and then the Admin tab stays closed too."""
     return bool(S.admin()["require_two_step"]) and reqqueue.role(user) == "admin" and not twostep.is_on(user.get("id"))
+
+
+def asks_two_step(user) -> bool:
+    """needs_two_step() for the page's own card: False while nobody can tell, the card then says why (two_step.unknown)."""
+    try:
+        return needs_two_step(user)
+    except twostep.Unreadable:
+        return False
+
+
+def two_step_down(e) -> str:
+    """31 Dec 2026: what the page says when two-step sign-in's file or key can't be read. The file's name and the repair are
+    for the admin: in this log, and on the dashboard under Settings > Sign-in and security."""
+    log("two-step: %s" % e)
+    return ("Codes from an authenticator app can't be checked right now. One of your recovery codes still works. " if e.about_key else
+            "Two-step sign-in can't be checked right now, so nobody can sign in here for the moment. ") + \
+        "If it stays like this, tell the admin: the dashboard on the server says what to do, under Settings, Sign-in and security."
 
 
 def admins_see_titles() -> bool:
@@ -1004,6 +1027,8 @@ class Handler(BaseHTTPRequestHandler):
             if path and path.startswith("/admin"):          # 30 Nov 2026: why the Admin tab stays on "Loading the dashboard"
                 log("admin %s %d %s (%s)" % (self.command, e.code, path[:100], e.msg))
             return self._send(e.code, dict(e.more, error=e.msg))
+        except twostep.Unreadable as e:                    # 31 Dec 2026: never "it's off"
+            return self._send(503, {"error": two_step_down(e)})
         except _Streamed:
             return
         except _Ping:
@@ -1078,6 +1103,8 @@ class Handler(BaseHTTPRequestHandler):
             if path and path.startswith("/admin"):          # 30 Nov 2026: why the Admin tab stays on "Loading the dashboard"
                 log("admin %s %d %s (%s)" % (self.command, e.code, path[:100], e.msg))
             return self._send(e.code, dict(e.more, error=e.msg))
+        except twostep.Unreadable as e:                    # 31 Dec 2026: never "it's off"
+            return self._send(503, {"error": two_step_down(e)})
         except Exception as e:
             log("POST %s: %s\n%s" % (path, e, traceback.format_exc()))
             return self._send(500, {"error": "Something went wrong on the server."})
@@ -1399,7 +1426,7 @@ class Handler(BaseHTTPRequestHandler):
         return {"user": public_user(u), "admin_dashboard": bool(S.admin()["enabled"] and reqqueue.role(u) == "admin"),
                 "admin_again": reqqueue.role(u) == "admin" and staying.stale(s, time.time()),   # 30 Dec 2026: Admin asks for the password
                 "keep_days": S.web()["keep_days"],
-                "admin_two_step": needs_two_step(u),         # 22 Dec 2026 (roadmap 56): the You page's card says so
+                "admin_two_step": asks_two_step(u),         # 22 Dec 2026 (roadmap 56): the You page's card says so
                  "onboarding": {"enabled": S.onboarding()["enabled"], "done": done},
                 "admins_see_titles": admins_see_titles(),     # 20 Dec 2026 (roadmap 67): the You page says so
                 "requests": {"enabled": req["enabled"] and (req["who"] != "off" or reqqueue.role(u) == "admin"),

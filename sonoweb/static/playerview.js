@@ -16,12 +16,18 @@
     vol: '<path d="M4 9.500v5h3.500l4.5 4v-13l-4.5 4zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', mute: '<path d="M4 9.500v5h3.500l4.5 4v-13l-4.5 4zM16 9.500l5 5M21 9.500l-5 5"/>',
     down: '<path d="m6 9 6 6 6-6"/>', moon: '<path d="M20 14.500A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.500z"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
     dots: '<circle class="fill" cx="5" cy="12" r="1.5"/><circle class="fill" cx="12" cy="12" r="1.5"/><circle class="fill" cx="19" cy="12" r="1.5"/>',
+    shuffle: '<path d="M4 7h3.200c1.300 0 2.500.700 3.200 1.800l3.200 6.400A3.600 3.600 0 0 0 16.800 17H20M4 17h3.200c1.300 0 2.500-.700 3.200-1.800M13.600 8.800A3.600 3.600 0 0 1 16.800 7H20M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500"/>',
+    repeat: '<path d="M4.500 11V9.500A3 3 0 0 1 7.500 6.500h11M16 4l2.500 2.500L16 9M19.500 13v1.500a3 3 0 0 1-3 3h-11M8 20l-2.500-2.500L8 15"/>',
+    one: '<path d="M4.500 11V9.500A3 3 0 0 1 7.500 6.500h11M16 4l2.500 2.500L16 9M19.500 13v1.500a3 3 0 0 1-3 3h-11M8 20l-2.500-2.500L8 15"/><path d="m11 10.800 1.300-.800v4"/>',
+    back10: '<path d="M7.200 5.700A8.200 8.200 0 1 1 3.800 12M7.600 2.500 7 5.900l3.400.600"/><text x="12" y="15.200">10</text>',
+    on10: '<path d="M16.800 5.700A8.200 8.200 0 1 0 20.200 12M16.400 2.500 17 5.900l-3.400.600"/><text x="12" y="15.200">10</text>',
     disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
   };
   const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
-  const btn = (act, icon, label, cls = "plib") => `<button type="button" class="${cls}" data-pl="${act}" aria-label="${label}">${ic(icon)}</button>`;
+  const btn = (act, icon, label, cls = "plib") => `<button type="button" class="${cls}" data-pl="${act}" aria-label="${label}" title="${label}">${ic(icon)}</button>`;
+  const call = (b, words) => { if (b.getAttribute("aria-label") !== words) { b.setAttribute("aria-label", words); b.title = words; } };
   const art = (s, size) => (s && s.cover ? U("/api/cover/") + encodeURIComponent(s.cover) + (size ? "?size=800" : "") : "");
-  const pic = (s, cls, size) => (art(s) ? `<img class="${cls}" alt="" src="${art(s, size)}">` : `<span class="${cls} plblank">${ic("disc")}</span>`);
+  const pic = (s, cls, size, lazy) => (art(s) ? `<img class="${cls}" alt=""${lazy ? ' loading="lazy" decoding="async"' : ""} src="${art(s, size)}">` : `<span class="${cls} plblank">${ic("disc")}</span>`);
   const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   const make = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; };
   const title = (st) => (st.start && st.start.label ? "Songs like " + st.start.label : "Your station");
@@ -84,13 +90,14 @@
   }
 
   // ------------------------------------------------------------------------------------------ the parts, made once
-  const CTL = `<div class="plctl">${btn("prev", "prev", "Previous song")}${btn("toggle", "play", "Play", "plplay")}${btn("skip", "next", "Next song")}</div>`;
+  const CTL = `<div class="plctl">${btn("back10", "back10", "Back 10 seconds", "plib pl10")}${btn("prev", "prev", "Previous song")}${btn("toggle", "play", "Play", "plplay")}${btn("skip", "next", "Next song")}${btn("on10", "on10", "On 10 seconds", "plib pl10")}</div>`;
+  const VOL = `<div class="plloud">${btn("mute", "vol", "Mute")}<input type="range" class="plrange plvol" data-plr="vol" min="0" max="100" step="1" aria-label="Volume"></div>`;
+  const ORDER = btn("shuffle", "shuffle", "Shuffle") + btn("repeat", "repeat", "Repeat");
   const TIMES = (inner) => `<div class="pltime"><span data-at></span>${inner}<span data-len></span></div>`;
   const bar = make(`<section class="plbar glass thick" id="plBar" aria-label="Player" hidden>
       <button type="button" class="plwhat" data-pl="full" aria-label="Open the player"><span data-art></span><span class="what"><b data-title></b><span data-artist></span></span></button>
       <div class="plmid">${CTL}${TIMES(place())}</div>
-      <div class="plend">${btn("no", "no", "Not for me")}${btn("more", "more", "More like this")}${btn("queue", "queue", "Queue")}${btn("mute", "vol", "Mute")}
-        <input type="range" class="plrange plvol" data-plr="vol" min="0" max="100" step="1" aria-label="Volume"></div>
+      <div class="plend">${btn("no", "no", "Not for me")}${btn("more", "more", "More like this")}${btn("queue", "queue", "Queue")}${VOL}</div>
       <i class="plhair" aria-hidden="true"></i></section>`);
   const full = make(`<section class="plfull" id="plFull" role="dialog" aria-modal="true" aria-label="Player" hidden>
       <div class="plbg" aria-hidden="true"></div>
@@ -98,12 +105,12 @@
       <div class="plbody"><div class="plstage"></div>
         <div class="plside"><div class="pltxt"><div><h2 data-title></h2><p data-artist></p></div><p class="plwhy" data-why></p></div>
           <div class="plprog">${place()}${TIMES("")}</div>${CTL.replace("plctl", "plctl plbigc")}
-          <div class="plfb"><button type="button" data-pl="no">${ic("no")}Not for me</button><button type="button" data-pl="more" aria-pressed="false">${ic("more")}More like this</button><button type="button" class="plq" data-pl="queue">${ic("queue")}Queue</button></div>
+          <div class="pltools">${btn("no", "no", "Not for me")}${btn("more", "more", "More like this")}${ORDER}${VOL}${btn("queue", "queue", "Queue", "plib plq")}</div>
           <button type="button" class="plnx" data-pl="queue" aria-label="Next in the queue"><span class="muted small">Next</span><span data-nart></span><span class="what"><b data-ntitle></b><span data-nartist></span></span></button></div></div></section>`);
   const queue = make(`<aside class="plqueue glass thick" id="plQueue" aria-label="Queue" hidden>
       <div class="plqh plqtop"><h2>Queue</h2>${btn("closeq", "x", "Close the queue")}</div>
       <div data-nextbox><div class="plqh"><h2>Up next</h2><button type="button" class="linkbtn" data-pl="clear">Clear</button></div><ul class="pllist" data-list="next"></ul></div>
-      <div data-listbox><div class="plqh"><h2 data-from3></h2><button type="button" class="linkbtn" data-pl="clearlist">Clear</button></div><ul class="pllist" data-list="list"></ul><p class="muted small" data-rest></p></div>
+      <div data-listbox><div class="plqh"><h2 data-from3></h2><div class="plqb">${ORDER}<button type="button" class="linkbtn" data-pl="clearlist">Clear</button></div></div><p class="muted small" data-rest></p><ul class="pllist" data-list="list"></ul></div>
       <div class="plqh"><h2 data-from2></h2><label class="plkeep"><span class="muted small">Keep playing</span><input type="checkbox" class="switch" role="switch" data-keep></label></div>
       <p class="muted small" data-note role="status"></p><ul class="pllist" data-list="station"></ul></aside>`);
   const card = make(`<section class="plstation glass thick rise" id="plStation" aria-labelledby="plStationT">
@@ -113,12 +120,13 @@
   const dlg = make(`<dialog class="glass thick addsheet plsheet" aria-labelledby="plDlgT"></dialog>`);
   let bigLook = null, homeLook = null, count = null, told = "";
 
-  const LISTS = ["next", "list", "station"], SHOWN = 50;            // in the order they play; songs of a long list the queue shows
-  const ahead = (st) => LISTS.flatMap((l) => st[l].slice(0, SHOWN));
+  const LISTS = ["next", "list", "station"], FIRST = 100, NEAR = 8;            // in the order they play; how many rows of a long list are drawn at first
+  let drawn = FIRST;                                                // the rest is drawn as the listener scrolls to it
+  const ahead = (st) => LISTS.flatMap((l) => st[l].slice(0, NEAR));
   const each = (sel, f) => { for (const root of [bar, full, queue, card]) root.querySelectorAll(sel).forEach(f); };
   const put = (root, sel, words) => { const el = root.querySelector(sel); if (el && el.textContent !== words) el.textContent = words; };
   function row(s, list, i) {
-    return `<li><button type="button" class="plrow" data-jump="${list}" data-i="${i}" aria-label="Play ${esc(s.title)}${s.artist ? " by " + esc(s.artist) : ""}">${pic(s, "plth")}<span class="what"><b>${esc(s.title)}</b><span>${esc(s.artist)}</span></span><span class="plt">${clock(s.duration)}</span></button>
+    return `<li><button type="button" class="plrow" data-jump="${list}" data-i="${i}" aria-label="Play ${esc(s.title)}${s.artist ? " by " + esc(s.artist) : ""}">${pic(s, "plth", false, true)}<span class="what"><b>${esc(s.title)}</b><span>${esc(s.artist)}</span></span><span class="plt">${clock(s.duration)}</span></button>
       ${list === "ask" ? "" : `<button type="button" class="plib plrm" data-drop="${list}" data-i="${i}" aria-label="Take ${esc(s.title)} out of the queue">${ic("x")}</button>`}</li>`;
   }
 
@@ -130,7 +138,7 @@
       full.classList.toggle("plone", !st.orbit);
     }
   }
-  function pressMoon(i) { const st = g(); for (const l of LISTS) { if (i < st[l].length) return P.jump(l, i); i -= st[l].length; } }
+  function pressMoon(i) { const st = g(); for (const l of LISTS) { const n = Math.min(NEAR, st[l].length); if (i < n) return P.jump(l, i); i -= n; } }
 
   function drawSong() {
     const st = g(), s = st.now, after = ahead(st);
@@ -144,7 +152,7 @@
     if (s) bigLook.draw(s, after);
     if (window.SonoMixes) window.SonoMixes.playing();
     each('[data-pl="more"]', (b) => b.setAttribute("aria-pressed", String(!!(s && s.more))));
-    each('[data-pl="no"], [data-pl="more"], [data-pl="skip"], [data-pl="prev"]', (b) => { b.disabled = !s; });
+    each('[data-pl="no"], [data-pl="more"], [data-pl="skip"], [data-pl="prev"], .pl10', (b) => { b.disabled = !s; });
     drawLists(); drawState(); drawTime();
   }
   function drawLists() {
@@ -155,8 +163,11 @@
     queue.querySelector("[data-nextbox]").hidden = !st.next.length;
     queue.querySelector('[data-list="next"]').innerHTML = st.next.map((s, i) => row(s, "next", i)).join("");
     queue.querySelector("[data-listbox]").hidden = !st.list.length; put(queue, "[data-from3]", st.of ? "From " + st.of.name : "");
-    queue.querySelector('[data-list="list"]').innerHTML = st.list.slice(0, SHOWN).map((s, i) => row(s, "list", i)).join("");
-    put(queue, "[data-rest]", st.list.length > SHOWN ? `And ${(st.list.length - SHOWN).toLocaleString()} more.` : "");
+    queue.querySelector('[data-list="list"]').innerHTML = st.list.slice(0, drawn).map((s, i) => row(s, "list", i)).join("") + (st.list.length > drawn ? '<li class="plmore" aria-hidden="true"></li>' : "");
+    const end = queue.querySelector(".plmore"); if (end && near) { near.disconnect(); near.observe(end); }
+    put(queue, "[data-rest]", st.list.length ? `${st.list.length.toLocaleString()} ${st.list.length === 1 ? "song" : "songs"} to go${st.repeat === "list" ? ", then from the top" : ""}.` : "");
+    each('[data-pl="shuffle"]', (b) => { b.setAttribute("aria-pressed", String(st.shuffle)); b.disabled = !st.of; call(b, st.of || !full.contains(b) ? "Shuffle" : "Shuffle is for a playlist"); });
+    each('[data-pl="repeat"]', (b) => { b.setAttribute("aria-pressed", String(!!st.repeat)); if (b.dataset.rep !== (b.dataset.rep = st.repeat || "off")) b.innerHTML = ic(st.repeat === "one" ? "one" : "repeat"); call(b, st.repeat === "one" ? "Repeats this song" : st.repeat ? "Repeats the list" : "Repeat"); });
     put(queue, "[data-from2]", st.start && st.start.label ? title(st) : "From your station"); queue.querySelector("[data-keep]").checked = st.keep;
     queue.querySelector('[data-list="station"]').innerHTML = st.ask.length ? st.ask.map((s, i) => row(s, "ask", i)).join("") : st.keep ? st.station.map((s, i) => row(s, "station", i)).join("") : "";
     put(queue, "[data-note]", note(st));
@@ -164,10 +175,20 @@
     if (held && !queue.contains(document.activeElement)) { const l = held.drop || held.jump, to = l && [...queue.querySelectorAll(`[data-${held.drop ? "drop" : "jump"}="${l}"]`)]; (to && to[Math.min(+held.i, to.length - 1)] || queue.querySelector("[data-keep]")).focus({ preventScroll: true }); }
     drawCard(st);
   }
+  // the next part of a long list, before the listener gets there
+  const near = window.IntersectionObserver ? new IntersectionObserver((l) => { if (l.some((x) => x.isIntersecting)) further(); }, { root: queue, rootMargin: "800px" }) : null;
+  if (!near) drawn = Infinity;
+  function further() {
+    const end = queue.querySelector(".plmore"), all = g().list, from = drawn; if (!end) return;
+    drawn += 200; end.insertAdjacentHTML("beforebegin", all.slice(from, drawn).map((s, i) => row(s, "list", from + i)).join(""));
+    near.unobserve(end); if (drawn >= all.length) end.remove(); else near.observe(end);       // asked again, in case it is still in sight
+  }
   function note(st) {
+    if (st.repeat === "one") return "This song plays again until you press Next.";
+    if (st.repeat === "list") return "";
     if (st.ask.length) return "Nothing right so far? Start again from one of these.";
     if (!st.keep) return st.next.length || st.list.length ? "Music stops after the songs above." : "Music stops after this song.";
-    if (st.list.length && !st.station.length) return "Your station goes on after the songs above.";
+    if (st.list.length && !st.station.length) return "Songs picked for you go on after the ones above.";
     if (st.state === "loading" || (st.thinking && !st.station.length)) return "Reading your library. This takes a moment the first time.";
     if (st.state === "error") return st.message;
     if (st.state === "empty" && !st.station.length) return "That's every song that fits for now. Songs you just heard come back after a rest.";
@@ -175,7 +196,7 @@
   }
   function drawState() {
     const st = g(), off = st.sleep;
-    each(".plplay", (b) => { b.innerHTML = ic(st.playing ? "pause" : "play"); b.setAttribute("aria-label", st.playing ? "Pause" : "Play"); b.toggleAttribute("data-busy", st.busy); });
+    each(".plplay", (b) => { b.innerHTML = ic(st.playing ? "pause" : "play"); call(b, st.playing ? "Pause" : "Play"); b.toggleAttribute("data-busy", st.busy); });
     if (window.SonoMixes) window.SonoMixes.playing();
     full.querySelector('[data-pl="sleep"]').toggleAttribute("data-on", !!off);
     full.querySelector('[data-pl="sleep"]').setAttribute("aria-label", off === 1 ? "Sleep timer: stops after this song" : off ? `Sleep timer: stops at ${new Date(off).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "Sleep timer");
@@ -188,8 +209,10 @@
     bar.querySelector(".plhair").style.setProperty("--p", part * 100 + "%");
   }
   function drawVolume() {
-    const st = g(), v = st.muted ? 0 : Math.round(st.vol * 100), r = bar.querySelector(".plvol"), b = bar.querySelector('[data-pl="mute"]');
-    r.value = v; r.style.setProperty("--p", v + "%"); b.innerHTML = ic(v ? "vol" : "mute"); b.setAttribute("aria-label", v ? "Mute" : "Sound on");
+    const st = g(), v = st.muted ? 0 : Math.round(st.vol * 100);
+    each(".plloud", (el) => { el.hidden = !st.loud; });
+    each(".plvol", (r) => { r.value = v; r.style.setProperty("--p", v + "%"); r.setAttribute("aria-valuetext", v + "%"); });
+    each('[data-pl="mute"]', (b) => { b.innerHTML = ic(v ? "vol" : "mute"); call(b, v ? "Mute" : "Sound on"); });
   }
   function drawCard(st) {
     looks(st);
@@ -231,7 +254,7 @@
     queue.hidden = !on; queue.classList.toggle("infull", !full.hidden); full.classList.toggle("withq", on);
     document.documentElement.toggleAttribute("data-queue", on && full.hidden);          // a wide page makes room for it (player.css)
     each('[data-pl="queue"]', (b) => { if (!b.classList.contains("plnx")) b.setAttribute("aria-expanded", String(on)); });
-    if (on) drawLists();
+    if (on) drawLists(); else if (near) drawn = FIRST;
     if (on && focus) queue.querySelector('[data-pl="closeq"]').focus({ preventScroll: true });
     if (!on && focus) { const b = (full.hidden ? bar : full).querySelector('[data-pl="queue"]'); if (b) b.focus({ preventScroll: true }); }
   }
@@ -282,7 +305,8 @@
 
   // ------------------------------------------------------------------------------------------ presses
   const ACTS = {
-    toggle: P.toggle, prev: P.prev, skip: () => P.skip(), no: P.notForMe, more: P.moreLike, clear: P.clearNext, clearlist: P.clearList, full: openFull, close: () => closeFull(), sleep: sleepSheet, dots: songSheet, from: fromSheet,
+    toggle: P.toggle, prev: P.prev, skip: () => P.skip(), back10: () => P.nudge(-10), on10: () => P.nudge(10), shuffle: () => P.setShuffle(!g().shuffle), no: P.notForMe, more: P.moreLike, clear: P.clearNext, clearlist: P.clearList, full: openFull, close: () => closeFull(), sleep: sleepSheet, dots: songSheet, from: fromSheet,
+    repeat: () => { const st = g(); P.setRepeat(!st.repeat ? (st.of ? "list" : "one") : st.repeat === "list" ? "one" : ""); },
     mute: () => P.volume(null, !g().muted), queue: () => showQueue(queue.hidden), closeq: () => showQueue(false),
     station: () => { const st = g(); if (st.now && st.from === "station") P.toggle(); else P.playStation(st.start, null); },
   };
@@ -320,6 +344,9 @@
     if (e.key === "Escape") { if (!queue.hidden && !(wide.matches && !full.hidden)) showQueue(false); else if (!full.hidden) closeFull(); return; }
     if (e.key === "Tab" && !full.hidden && !queue.hidden && phone.matches && !queue.contains(document.activeElement)) { e.preventDefault(); queue.querySelector("button").focus(); }
     if (e.key === " " && g().now && (document.activeElement === document.body || !document.activeElement)) { e.preventDefault(); P.toggle(); }
+    // the arrows jump inside the song, except where they already have a job: a field, a slider, a group of choices, a menu
+    const way = { ArrowLeft: -10, ArrowRight: 10 }[e.key], el = document.activeElement;
+    if (way && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey && g().now && (!el || el === document.body || ((bar.contains(el) || full.contains(el)) && el.tagName !== "INPUT"))) { e.preventDefault(); P.nudge(way); }
   });
 
   // whoever has to sign in again needs the form: nothing of the player stands over it or keeps it from being used

@@ -67,13 +67,31 @@ class Lists(unittest.TestCase):
             hear(3); await finish(); out.second = g().now.id; out.playing = g().playing; out.full = ids("station").length;
             out.queue = CALLS.filter((c) => c[0] === "more").pop()[1].queue""")
         self.assertEqual(out["before"], [None, 6, False])                       # songs wait, nothing sounds by itself
-        self.assertEqual((out["first"], out["left"], out["second"], out["playing"], out["full"]), ("s1", 6, "s2", True, 6))
+        self.assertEqual((out["first"], out["left"], out["second"], out["playing"], out["full"]), ("s1", 20, "s2", True, 20))
         self.assertEqual(out["queue"][0], "s2")                                 # the song that plays now counts as heard
 
-    def test_a_pressed_song_never_starts_a_station(self):
-        out = run("""await begin(); P.play(song("x")); await settle(); out.keep = g().keep; await finish();
-            out.now = g().now.id; out.playing = g().playing""")
-        self.assertEqual(out, {"keep": False, "now": "x", "playing": False})
+    def test_a_song_pressed_by_itself_is_followed_by_songs_like_it(self):
+        out = run("""await begin(); P.play(song("x")); out.now = [g().now.id, !a.paused]; await settle(); const m = CALLS.filter((c) => c[0] === "more").pop()[1];
+            out.start = m.start; out.waiting = ids("station").length; out.label = g().start.label; await finish(); out.next = [g().from, g().playing]""")
+        self.assertEqual(out, {"now": ["x", True], "start": {"song": "x"}, "waiting": 20, "label": "T x", "next": ["station", True]})
+
+    def test_with_keep_playing_off_it_plays_alone(self):
+        out = run("""await begin(); P.setKeep(false); P.play(song("x")); await settle(); out.a = [g().now.id, ids("station")]; await finish(); out.b = [g().now.id, g().playing]""")
+        self.assertEqual(out, {"a": ["x", []], "b": ["x", False]})
+
+    def test_a_song_the_station_cannot_start_from_still_gets_songs_after_it(self):
+        out = run("""const f0 = fetch; globalThis.fetch = async (u, o) => { const b = o && o.body ? JSON.parse(o.body) : {}; if (String(u).endsWith("/more") && b.start) return { ok: false, status: 404, json: async () => ({ error: "Not there." }) }; return f0(u, o); };
+            await begin(); P.play(song("x")); await settle(); out.pressed = [g().state, ids("station").length, g().start]; P.playStation({ artist: "A", label: "A" }); await settle(); out.asked = [g().state, g().message]""")
+        self.assertEqual(out, {"pressed": ["ready", 20, None], "asked": ["error", "Not there."]})       # a station by an artist who isn't there says so
+
+    def test_a_skip_has_the_far_end_of_the_station_picked_again(self):
+        out = run("""await begin(); P.playStation(); await settle(); const was = ids("station"); P.skip(); await settle(); const now = ids("station");
+            out.stay = now.slice(0, 4).join() === was.slice(1, 5).join(); out.other = now.slice(4).every((x) => !was.includes(x)); out.n = now.length; await finish(); out.finished = ids("station").slice(0, 19).join() === now.slice(1).join()""")
+        self.assertEqual(out, {"stay": True, "other": True, "n": 20, "finished": True})
+
+    def test_ten_seconds_on_and_back_stay_inside_the_song(self):
+        out = run("""await begin(); P.playStation(); await settle(); hear(5); P.nudge(-10); out.a = g().at; P.nudge(10); P.nudge(10); out.b = g().at; P.seek(195); P.nudge(10); out.c = g().at; P.nudge(10); out.d = [g().at, g().now.id]""")
+        self.assertEqual(out, {"a": 0, "b": 20, "c": 199, "d": [199, "s1"]})
 
     def test_up_next_comes_before_the_station_and_is_never_refilled(self):
         out = run("""await begin(); P.playStation(); await settle(); P.playNext(song("x")); P.playNext(song("s4")); out.next = ids("next"); out.station = ids("station");
@@ -116,11 +134,11 @@ class AListThatPlays(unittest.TestCase):
     """A song pressed in a playlist or mix, and what comes after it (mixes.js hands over the list)."""
 
     def test_it_goes_on_with_the_rest_and_then_stops(self):
-        out = run(GYM + """await begin(); P.playList(L, 3, of); await settle(); out.first = [g().now.id, g().from, g().playing, ids("list"), g().of];
+        out = run(GYM + """await begin(); P.setKeep(false); P.playList(L, 3, of); await settle(); out.first = [g().now.id, g().from, g().playing, ids("list"), g().of];
             await finish(); await finish(); out.last = [g().now.id, ids("list")]; await finish(); out.end = [g().playing, g().now.id, g().keep, g().of];
             out.source = reports().map((r) => r.source)""")
         self.assertEqual(out["first"], ["g3", "list", True, ["g4", "g5"], {"id": "p1", "name": "Gym"}])
-        self.assertEqual((out["last"], out["end"]), (["g5", []], [False, "g5", False, None]))              # nobody asked for a station
+        self.assertEqual((out["last"], out["end"]), (["g5", []], [False, "g5", False, None]))
         self.assertEqual(set(out["source"]), {"list"})
 
     def test_the_rest_of_a_long_list_comes_after_it_unless_something_else_plays_by_then(self):
@@ -140,7 +158,7 @@ class AListThatPlays(unittest.TestCase):
             P.playList(L, 0, of); await settle(); out.waits = [ids("station").length, asked() - n]; await finish(); await finish(); await finish(); out.near = [g().now.id, ids("station").length];
             await finish(); await finish(); await finish(); out.end = [g().from, g().playing, g().of]""")
         self.assertEqual(out["waits"], [0, 0])
-        self.assertEqual(out["near"], ["g3", 6])
+        self.assertEqual(out["near"], ["g3", 20])
         self.assertEqual(out["end"], ["station", True, None])
 
     def test_a_station_or_the_clear_button_ends_the_list(self):
@@ -152,10 +170,30 @@ class AListThatPlays(unittest.TestCase):
         out = run(GYM + """await begin(); P.playList([L[0], L[1], L[0], L[2]], 0, of); await settle(); P.notForMe(); out.a = [g().now.id, ids("list")]; UNDO.back(); out.b = [g().now.id, ids("list")]""")
         self.assertEqual((out["a"], out["b"]), (["g1", ["g2"]], ["g0", ["g1", "g2"]]))
 
+    def test_shuffle_plays_every_song_once_and_can_be_taken_back(self):
+        out = run(GYM + """await begin(); P.setKeep(false); P.playList(L, 2, of); await settle(); P.setShuffle(true); out.left = ids("list").sort(); P.setShuffle(false); out.back = ids("list");
+            P.setShuffle(true); P.playList(L, 2, of); await settle(); const seen = [g().now.id]; out.all = ids("list").length; for (let i = 0; i < 5; i++) { await finish(); seen.push(g().now.id); } out.first = seen[0]; out.seen = seen.sort();
+            P.playList(L, null, of); await settle(); P.setShuffle(false); const i = +g().now.id[1]; out.order = ids("list").join() === L.slice(i + 1).map((s) => s.id).join()""")
+        self.assertEqual((out["left"], out["back"]), (["g3", "g4", "g5"], ["g3", "g4", "g5"]))
+        self.assertEqual((out["first"], out["all"], out["seen"]), ("g2", 5, ["g0", "g1", "g2", "g3", "g4", "g5"]))      # the songs before it too
+        self.assertTrue(out["order"])
+
+    def test_repeat_starts_the_whole_list_over(self):
+        out = run(GYM + """await begin(); P.setRepeat("list"); out.none = g().repeat; P.playList(L, 4, of); await settle(); out.on = [g().repeat, ids("station").length]; await finish(); await finish(); out.top = [g().now.id, ids("list")];
+            P.jump("list", 2); await settle(); P.prev(); await settle(); await finish(); await finish(); await finish(); await finish(); out.again = [g().now.id, ids("list").length]; P.clearList(); out.off = g().repeat""")
+        self.assertEqual((out["none"], out["on"], out["off"]), ("", ["list", 0], ""))         # without a list there is nothing to start over
+        self.assertEqual(out["top"], ["g0", ["g1", "g2", "g3", "g4", "g5"]])
+        self.assertEqual(out["again"][1], 5)                                    # nothing got lost on the way, back and forth
+
+    def test_repeat_one_plays_the_song_again_as_a_play_of_its_own_until_next(self):
+        out = run(GYM + """await begin(); P.playList(L, 0, of); await settle(); P.setRepeat("one"); hear(5); await finish(); out.same = [g().now.id, g().playing, Math.round(g().at), g().past]; const r = reports().filter((x) => x.song === "g0");
+            out.plays = new Set(r.map((x) => x.play)).size; out.end = r.filter((x) => x.reason).map((x) => x.reason); P.skip(); await settle(); out.next = g().now.id""")
+        self.assertEqual(out, {"same": ["g0", True, 0, 0], "plays": 2, "end": ["finished"], "next": "g1"})
+
     def test_a_long_list_comes_back_after_a_reload(self):
         first = run("""await begin(); P.playList(Array.from({ length: 300 }, (_x, i) => Object.assign(song("g" + i), { people: [{}], played: "x" })), 1, { id: "p1", name: "Gym" }); hear(5); page.pagehide(); out.store = store;
             out.keys = Object.keys(g().list[0])""")
-        self.assertEqual(first["keys"], ["id", "title", "artist", "duration", "cover"])                       # only what the player shows
+        self.assertEqual(first["keys"], ["id", "title", "artist", "duration", "cover", "n"])                       # only what the player shows
         out = run("""await begin(); out.a = [g().now.id, g().playing, g().list.length, g().of.name]; P.toggle(); await finish(); out.b = [g().now.id, g().from]""", first["store"])
         self.assertEqual((out["a"], out["b"]), (["g1", False, 298, "Gym"], ["g2", "list"]))
 
@@ -261,6 +299,11 @@ class Kept(unittest.TestCase):
         self.assertEqual((out["station"], out["at"], out["play"]), (first["station"], 40, first["play"]))
         self.assertGreater(out["listened"], 65)                                 # the same play goes on, so it still counts once
 
+    def test_keep_playing_starts_on_also_where_it_was_off_before_it_meant_this(self):
+        out = run("""await begin(); out.old = g().keep; P.setKeep(false); page.pagehide(); out.store = store""", {"sono.player@lis": json.dumps({"keep": False, "t": 1})})
+        self.assertTrue(out["old"])
+        self.assertFalse(run("await begin(); out.keep = g().keep", out["store"])["keep"])      # and an off from now on stays
+
     def test_every_listener_has_their_own(self):
         first = run("""await begin(); P.playStation(); await settle(); out.store = store""")
         out = run("""P.start({ on: true, orbit: true, share: "balanced" }, "someone"); out.now = g().now""", first["store"])
@@ -281,6 +324,10 @@ class Page(unittest.TestCase):
         for f in ("player.js", "playerview.js", "player.css"):
             self.assertNotIn("static/" + f, html)
             self.assertTrue((STATIC / f).is_file())
+
+    def test_no_lock_screen_seconds(self):
+        # an iPhone would show them in place of the previous and next song
+        self.assertNotRegex((STATIC / "player.js").read_text(encoding="utf-8"), r"seek(backward|forward):")
 
     def test_no_inline_styles_and_no_raw_colours(self):
         for f in ("playing.js", "playerview.js"):

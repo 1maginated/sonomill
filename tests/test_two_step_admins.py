@@ -73,6 +73,17 @@ class OnTheListenerPage(Store, A.AdminProxyTest):
         self.assertEqual(self.raw("GET", "/sonomill/admin/", ck)[0], 200)
         self.assertFalse(self.call("GET", "/api/me", cookie=ck)[1]["admin_two_step"])
 
+    def test_a_damaged_file_keeps_the_admin_tab_closed(self):
+        ck, _me = self.login("boss")
+        turn_on("other", "sam")
+        self.require()
+        twostep.store_path().write_bytes(b"{")
+        self.assertEqual(self.raw("GET", "/sonomill/admin/api/feed", ck)[0], 503)
+        self.assertEqual(self.call("GET", "/api/admin/requests", cookie=ck)[0], 503)
+        self.assertEqual(A.FakeDash.seen, [])
+        st, me, _ = self.call("GET", "/api/me", cookie=ck)
+        self.assertEqual((st, me["admin_two_step"], me["two_step"]["unknown"]), (200, False, True))
+
     def test_listeners_are_not_asked(self):
         ck, _me = self.login()
         self.require()
@@ -151,6 +162,19 @@ class Panel(Store, unittest.TestCase):
             self.assertEqual(P.act("off", {"id": "a1", "confirmed": True}, me)[0], 400)
         self.assertTrue(twostep.is_on("a1"))
         self.assertEqual(P.act("off", {"id": "a1", "confirmed": True}, Ctx())[0], 200)      # on the server itself it works
+
+    def test_a_damaged_file_says_what_to_do(self):
+        twostep.store_path().write_bytes(b"{")
+        r = P.get()
+        self.assertEqual((r["status"], r["data"]["people"]), ("bad", []))
+        for text in (r["data"]["problem"], r["alerts"][0]["text"], r["blocks"][0]["text"]):
+            self.assertIn("python -m sonoweb.twostep reset", text)
+        self.assertIn("nobody can sign in", r["summary"])
+        code, d = P.act("off", {"id": "a1", "confirmed": True}, Ctx())
+        self.assertEqual(code, 503)
+        self.assertIn("backup", d["error"])
+        self.assertEqual(twostep.store_path().read_bytes(), b"{")
+        self.assertEqual(self.sent, [])
 
 
 if __name__ == "__main__":

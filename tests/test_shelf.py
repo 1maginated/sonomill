@@ -27,13 +27,18 @@ SONGS = [song(1, "Undertow", playCount=2), song(2, "\u00c9clair", "Juno", "Rooms
 class Navidrome:
     def __init__(self, songs=SONGS):
         self.songs, self.calls, self.scan, self.down = list(songs), [], "a", False
+        self.folders, self.refused, self.count = [1, 2], False, len(songs)      # count is the whole server's, whoever asks
 
     def __call__(self, sub, view, **k):
         self.calls.append((view, k))
         if self.down:
             raise ndclient.NDError("away")
+        if self.refused:
+            raise ndclient.NDError("Wrong username or password", 40)
+        if view == "getMusicFolders.view":
+            return {"musicFolders": {"musicFolder": [{"id": i, "name": "L%d" % i} for i in self.folders]}}
         if view == "getScanStatus.view":
-            return {"scanStatus": {"lastScan": self.scan, "count": len(self.songs)}}
+            return {"scanStatus": {"lastScan": self.scan, "count": self.count}}
         at, n = k["songOffset"], k["songCount"]
         return {"searchResult3": {"song": self.songs[at:at + n]}}
 
@@ -121,11 +126,69 @@ class Reading(Base):
 
     def test_read_again_when_navidrome_scanned_or_after_a_while(self):
         at = lambda t, **k: shelf.shelf_of(self.ME, Refused, now=t, **k)
-        at(1000); at(1030); self.assertEqual((self.nd.walks(), len(self.nd.calls)), (1, 2))            # within a minute nobody is asked
+        at(1000); at(1030); self.assertEqual((self.nd.walks(), len(self.nd.calls)), (1, 3))            # within a minute nobody is asked
         at(1100); self.assertEqual(self.nd.walks(), 1)                                                  # nothing changed
         self.nd.scan = "b"; at(1200); self.assertEqual(self.nd.walks(), 2)
         self.nd.scan = "c"; at(1300, keep=True); self.assertEqual(self.nd.walks(), 2)                    # the next page of what is on screen
         at(1400); at(1400 + shelf.LASTS); self.assertEqual(self.nd.walks(), 4)
+
+    def lose(self, library, *songs):
+        """The admin takes one library away from the listener; its songs with it. No scan runs."""
+        self.nd.folders.remove(library)
+        self.nd.songs = [s for s in self.nd.songs if s["id"] not in songs]
+
+    def test_access_taken_away_ends_the_pages_of_the_old_shelf(self):
+        """31 Dec 2026, a bug search with Codex: any page but the first came from the kept shelf without a question, for as long as
+        somebody kept asking for one."""
+        at = lambda t, **k: sorted(shelf.shelf_of(self.ME, Refused, now=t, **k).songs)
+        at(1000)
+        self.lose(2, "s2")
+        self.assertIn("s2", at(1059, keep=True))                                                # asked less than a minute ago
+        self.assertEqual(at(1060, keep=True), ["s1", "s3", "s4"])
+        self.assertEqual(at(1061), ["s1", "s3", "s4"])
+        self.nd.folders.append(2); self.nd.songs.append(SONGS[1])                                  # given back: there without a scan too
+        self.assertIn("s2", at(1200))
+
+    def test_the_first_page_and_a_page_of_its_own_see_it_too(self):
+        shelf.shelf_of(self.ME, Refused, now=1000)
+        self.lose(2, "s2")
+        with mock.patch.object(shelf.time, "time", return_value=1060):
+            self.assertNotIn("s2", self.ids("songs", "new"))
+            with self.assertRaises(Refused) as e:
+                shelf.artist(self.ME, "ar-Juno", Refused)
+        self.assertEqual(e.exception.code, 404)
+
+    def test_scrolling_asks_once_a_minute_and_hides_no_scan(self):
+        at = lambda t, **k: shelf.shelf_of(self.ME, Refused, now=t, **k)
+        first = at(1000)
+        self.nd.scan = "b"
+        for t in range(1010, 3000, 10):
+            self.assertIs(at(t, keep=True), first)                                                  # the rows stand still, also past LASTS
+        asked = [v for v, _ in self.nd.calls].count("getMusicFolders.view")
+        self.assertEqual((self.nd.walks(), asked), (1, 1 + 33))
+        self.assertIsNot(at(3000), first)                                                          # and opening the list again sees the scan
+
+    def test_access_changed_and_navidrome_away_while_reading_again(self):
+        shelf.shelf_of(self.ME, Refused, now=1000)
+        self.lose(2, "s2")
+        with mock.patch.object(shelf, "_walk", side_effect=ndclient.NDError("away")), self.assertRaises(Refused) as e:
+            shelf.shelf_of(self.ME, Refused, keep=True, now=1100)
+        self.assertEqual(e.exception.code, 503)
+        self.assertEqual(shelf._SHELVES, {})
+
+    def test_a_login_navidrome_refuses_gets_nothing_kept(self):
+        for keep in (True, False):
+            self.nd.refused = False; shelf.shelf_of(self.ME, Refused, now=1000); self.nd.refused = True
+            with self.assertRaises(Refused) as e:
+                shelf.shelf_of(self.ME, Refused, keep=keep, now=1100)
+            self.assertEqual((e.exception.code, shelf._SHELVES), (401, {}))
+
+    def test_navidrome_away_while_scrolling(self):
+        first = shelf.shelf_of(self.ME, Refused, now=1000)
+        self.nd.down, n = True, len(self.nd.calls)
+        for t in (1100, 1110, 1120):
+            self.assertIs(shelf.shelf_of(self.ME, Refused, keep=True, now=t), first)
+        self.assertEqual(len(self.nd.calls), n + 1)                                                  # one time-out, not one a page
 
     def test_navidrome_away(self):
         self.nd.down = True

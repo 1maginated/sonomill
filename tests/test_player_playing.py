@@ -9,12 +9,13 @@ import threading
 import time
 import unittest
 import urllib.parse
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 import sonopaths
 from sonomill.listening import skipdata
-from sonoweb import playweb, reqqueue
+from sonoweb import ndclient, playweb, reqqueue
 from tests import test_sonoweb as base
 
 SONG = bytes(range(256)) * 1200                         # 307,200 bytes
@@ -52,8 +53,16 @@ class FakeNavidrome(BaseHTTPRequestHandler):
         if sid == "gone":
             return self._error(70)
         if view == "getSong.view":
-            return self._json(song={"id": sid, "title": "Song " + sid, "duration": s.length})
+            return self._json(song=dict({"id": sid, "title": "Song " + sid, "duration": s.length}, **({"played": s.played[sid]} if sid in s.played else {})))
         if view == "scrobble.view":
+            if q["submission"] == "true":
+                if s.lost != "question":                # as Navidrome does: the newest play of a song stays
+                    s.counts.append(sid)
+                    when = datetime.fromtimestamp(int(q["time"]) / 1000, timezone.utc).isoformat().replace("+00:00", "Z")
+                    s.played[sid] = max(when, s.played.get(sid, ""))
+                if s.lost:                              # "question" never got there; "answer" did, and nobody heard back
+                    self.close_connection = True
+                    return
             return self._json()
         if view != "stream.view":
             return self._error(0)
@@ -95,6 +104,7 @@ class PlayingTest(base.ServerTest):
         self.nd = ThreadingHTTPServer(("127.0.0.1", 0), FakeNavidrome)
         self.nd.daemon_threads = True
         self.nd.asked, self.nd.down, self.nd.length = [], False, LENGTH
+        self.nd.lost, self.nd.played, self.nd.counts = "", {}, []
         self.nd.inside, self.nd.go = threading.Semaphore(0), threading.Event()
         threading.Thread(target=self.nd.serve_forever, args=(0.02,), daemon=True).start()
         p = mock.patch.object(sonopaths, "NAVIDROME_URL", "http://127.0.0.1:%d" % self.nd.server_address[1])
@@ -293,6 +303,85 @@ class ReportTest(PlayingTest):
         self.assertEqual(self.report(120)[0], 503)
         self.nd.down = False
         self.assertTrue(self.report(125)[1]["counted"])
+
+    def test_a_lost_question_is_sent_again_and_a_lost_answer_is_not(self):
+        for i, lost in enumerate(("question", "answer")):
+            with self.subTest(lost):
+                kw = {"play": "play-lost%d" % i, "song": "l%d" % i}
+                self.report(0, **kw); self.age(150, kw["play"])
+                self.nd.lost = lost
+                self.assertEqual(self.report(120, **kw)[0], 503)
+                self.nd.lost = ""
+                for _ in range(2):
+                    self.assertTrue(self.report(125, **kw)[1]["counted"])
+                self.assertEqual(self.nd.counts.count(kw["song"]), 1)
+
+    def stop_before(self, view):
+        """The server dies at this call: nothing after it runs, not even the clean-up of the answer."""
+        real = ndclient.Subsonic.call
+
+        def call(sub, v, **k):
+            if v == view and k.get("submission") != "false":
+                raise SystemExit
+            return real(sub, v, **k)
+        con = playweb.connect()
+        self.addCleanup(con.close)
+        user = {"id": "nd-user", "uid": "u7", "username": "lis", "salt": "s", "token": "t"}
+        with mock.patch.object(ndclient.Subsonic, "call", call), self.assertRaises(SystemExit):
+            playweb.report(user, {"play": "play-0001", "song": "s1", "listened": 120}, RuntimeError)
+        playweb._NOW.clear()
+
+    def test_the_server_stops_before_navidrome_hears_of_it(self):
+        """31 Dec 2026, a bug search with Codex: the play was marked as counted before it was sent, and stayed lost."""
+        self.report(0); self.age(150)
+        self.stop_before("scrobble.view")
+        self.assertEqual((self.nd.counts, playweb.plays("nd-user")[0]["counted"]), ([], playweb.SENDING))
+        self.assertTrue(self.report(125)[1]["counted"])
+        self.assertTrue(self.report(126)[1]["counted"])
+        self.assertEqual((self.nd.counts, playweb.plays("nd-user")[0]["counted"]), (["s1"], playweb.COUNTED))
+
+    def test_the_server_stops_after_navidrome_has_it(self):
+        self.report(0); self.age(150)
+        self.assertTrue(self.report(120)[1]["counted"])
+        con = playweb.connect()
+        with con:
+            con.execute("update player_plays set counted = ?", (playweb.SENDING,))
+        con.close()
+        self.assertTrue(self.report(125)[1]["counted"])
+        self.assertEqual(self.nd.counts, ["s1"])
+
+    def test_the_next_song_finishes_what_was_left(self):
+        self.report(0); self.age(150)
+        self.stop_before("scrobble.view")
+        self.report(0, play="play-short", song="s3"); self.age(20, "play-short"); self.report(10, play="play-short", song="s3")
+        self.assertEqual(self.nd.counts, ["s1"])                          # the short one wasn't heard long enough
+        started = {p["song"]: p["started"] for p in playweb.plays("nd-user")}
+        self.assertEqual(int(self.scrobbles("true")[0]["time"]), int(started["s1"] * 1000))
+        self.report(0, play="play-third", song="s4")
+        self.assertEqual(self.nd.counts, ["s1"])
+
+    def test_a_newer_play_of_the_song_leaves_it_alone(self):
+        self.report(0); self.age(150)
+        self.stop_before("scrobble.view")
+        self.nd.played["s1"] = "2099-01-01T00:00:00Z"                      # heard again in an app since: nobody can tell any more
+        self.assertTrue(self.report(125)[1]["counted"])
+        self.assertEqual(self.nd.counts, [])
+
+    def test_two_reports_side_by_side_send_one(self):
+        self.report(0); self.age(150)
+        inside, go, real = threading.Event(), threading.Event(), ndclient.Subsonic.call
+
+        def slow(sub, v, **k):
+            if v == "scrobble.view":
+                inside.set(); go.wait(10)
+            return real(sub, v, **k)
+        with mock.patch.object(ndclient.Subsonic, "call", slow):
+            t = threading.Thread(target=self.report, args=(120,)); t.start()
+            self.assertTrue(inside.wait(10))
+            self.assertTrue(self.report(121)[1]["counted"])
+            go.set(); t.join(10)
+        self.assertEqual(self.nd.counts, ["s1"])
+        self.assertEqual(playweb._NOW, set())
 
     def test_bad_reports(self):
         for kw in ({"play": "short"}, {"play": "bad id!!"}, {"song": "../x"}, {"reason": "bored"}):
