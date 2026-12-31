@@ -1133,7 +1133,8 @@ with any check still to run on the server named.
       The bar, queue, full view and station card are built too (30 Dec), off until the admin switches the player on.
       (Should)
     - 79e. Home's rows, from the mixes and lists there are, and the whole dash laid out as one app for playing and managing:
-      Home, Find, Library, You. The plan lists where every card goes. (Should)
+      Home, Find, Library, You. The plan lists where every card goes. **Built** (31 Dec): twelve kinds of rows, each can be hidden. Hits across
+      all listeners wait for a yes from the owner. (Should)
     - 79f. Windows: the same page, installed. (Could)
     - 79g. Android, only if the player is used daily **[owner]**. (Could)
     Done when the owner's normal listening at the computer happens in it.
