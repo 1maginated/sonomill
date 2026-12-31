@@ -81,15 +81,15 @@ html[data-player] .plbar.glass.thick, html[data-player] .plqueue.glass.thick:not
 .plring .under { stroke: color-mix(in srgb, var(--on-ink) 45%, transparent); stroke-width: 2; }     /* keeps the ring readable on a busy cover */
 .plmoon { position: absolute; z-index: 3; width: var(--ms); min-height: 0; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: var(--surface-3);
           --on: calc(var(--a) + var(--go) * 14deg + var(--sway)); --x: calc((cos(var(--on)) * 44.7cqw + sin(var(--on)) * 5.25cqw) * var(--out)); --y: calc((sin(var(--on)) * 16.17cqw - cos(var(--on)) * 14.52cqw) * var(--out));
-          left: 50%; top: 50%; transform: translate(-50%, -50%) translate(var(--x), var(--y)); opacity: min(1, var(--out) * 5);
+          left: 50%; top: 50%; transform: translate(-50%, -50%) translate(var(--x), var(--y)) scale(min(1, var(--out) * 4));
           box-shadow: 0 0 0 3px var(--g-edge), 0 8px 22px rgb(0 0 0 / .32); transition: --a .7s var(--spring), width .7s var(--spring), opacity .35s, scale .4s var(--spring); }
-button.plmoon:hover:not(:disabled), button.plmoon:active:not(:disabled) { background: var(--surface-3); transform: translate(-50%, -50%) translate(var(--x), var(--y)); scale: 1.08; }
+button.plmoon:hover:not(:disabled), button.plmoon:active:not(:disabled) { background: var(--surface-3); transform: translate(-50%, -50%) translate(var(--x), var(--y)) scale(min(1, var(--out) * 4)); scale: 1.08; }
 button.plmoon:active:not(:disabled) { scale: .94; }
 .plmoon .plart { display: grid; width: 100%; height: 100%; object-fit: cover; }
 .m1 { --a: 46deg; --ms: 19%; } .m2 { --a: -14deg; --ms: 14%; } .m3 { --a: -140deg; --ms: 11%; } .m4 { --a: -193deg; --ms: 8.5%; } .m5 { --a: -262deg; --ms: 5%; opacity: 0; }
 .plmoon.behind { z-index: 0; }
 .plmoon.gone { opacity: 0; pointer-events: none; }
-.plmoon.land { --a: 46deg; transform: translate(-50%, -50%) translate(0px, 0px); width: var(--sun, 50%); border-radius: var(--r-card); z-index: 2; pointer-events: none; box-shadow: 0 18px 50px rgb(0 0 0 / .34);
+.plmoon.land { --a: 46deg; transform: translate(-50%, -50%) translate(0px, 0px) scale(1); width: var(--sun, 50%); border-radius: var(--r-card); z-index: 2; pointer-events: none; box-shadow: 0 18px 50px rgb(0 0 0 / .34);
                transition: transform .6s var(--spring), width .6s var(--spring), border-radius .6s var(--spring); }
 
 /* ------------------------------------------------------------------------------------------ the full view */
