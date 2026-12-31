@@ -81,7 +81,6 @@ out.shown = shown; out.urls = hist.map((h) => h.url); out.at = at;""")
         self.assertEqual(d["r"], [True, True, True, False, False, False, False, True])
 
 
-@unittest.skipUnless(NODE, "node is not installed")
 class Rows(unittest.TestCase):
     def test_a_press_anywhere_in_a_song_row_reaches_its_play_button(self):
         """The button lies under the whole row. What is drawn over it (anything with a position after it) must let presses through."""
@@ -96,6 +95,7 @@ class Rows(unittest.TestCase):
                 self.assertIn("pointer-events: none", mine, part + " swallows the press")
 
 
+@unittest.skipUnless(NODE, "node is not installed")
 class Lists(unittest.TestCase):
     LISTS = json.dumps([
         {"id": "r", "name": "New in your rotation", "kind": "rotation", "songs": 25, "at": "2026-12-28T08:00:00Z", "changed": "2026-12-28"},
