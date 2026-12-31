@@ -9,7 +9,7 @@ const ANY = /^(0\.0\.0\.0|\[?::\]?|)$/;
 // page: sonomill/settings/exposure.py page_address(). loc: where this dashboard is open. admin: SONO_ADMIN when it is opened
 // through the listener page. '' when this device can't reach the listener page.
 export function previewUrl(page, loc = globalThis.location, admin = globalThis.SONO_ADMIN) {
-  return listenerUrl(page, loc, admin, '?preview=welcome');
+  return listenerUrl(page, loc, admin, '?preview=welcome' + (page && page.player ? '&player' : ''));      // with the player on, one question more
 }
 
 // the listener page itself (23 Dec 2026, fresh-install test: Get started never said it exists)

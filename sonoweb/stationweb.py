@@ -51,11 +51,12 @@ def connect():
 
 # ------------------------------------------------------------------------------------------------ the listener's own choices
 def choice(uid):
-    """{"on", "orbit", "share"}; a new listener's page is for their library only."""
+    """{"on", "orbit", "share", "asked"}; a new listener's page is for their library only. asked: they have answered, at the first
+    sign-in, on Home, under You or in the question that a pressed song opens, so nobody asks them again."""
     from sonomill.mixes import station
     kept = (mydash._read_json(mydash._prefs_file(uid), {}) or {}).get("player")
     out = dict(CHOICE, **{k: v for k, v in (kept if isinstance(kept, dict) else {}).items() if k in CHOICE and type(v) is type(CHOICE[k])})
-    return out if out["share"] in station.SHARES else dict(out, share=CHOICE["share"])
+    return dict(out, share=out["share"] if out["share"] in station.SHARES else CHOICE["share"], asked=isinstance(kept, dict) and "on" in kept)
 
 
 def save_choice(uid, body, ApiError):
@@ -66,10 +67,11 @@ def save_choice(uid, body, ApiError):
         raise ApiError(400, "Unknown choice.")
     f = mydash._prefs_file(uid)
     kept = mydash._read_json(f, {}) or {}
-    kept["player"] = dict(choice(uid), **changes)
+    now = dict(choice(uid), **changes)
+    kept["player"] = {k: now[k] for k in CHOICE if k != "on" or now["asked"] or "on" in changes}      # a cover without orbits is no answer
     f.parent.mkdir(parents=True, exist_ok=True)
     durable.atomic_write_json(f, kept)
-    return kept["player"]
+    return choice(uid)
 
 
 def me(user, web):

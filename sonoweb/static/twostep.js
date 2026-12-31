@@ -56,6 +56,11 @@
     const need = me && me.admin_two_step && !st.on
       ? `<p class="callout small">This server asks admins for two-step sign-in. Turn it on here and the Admin tab opens again.</p>` : "";
     const head = `<div class="hhead"><h2 id="tsT">Two-step sign-in</h2><span class="muted small">${st.on ? "on" : "off"}</span></div>`;
+    if (st.unknown) {                        // its file on the server can't be read: neither on nor off
+      card.innerHTML = `<div class="hhead"><h2 id="tsT">Two-step sign-in</h2><span class="muted small">unavailable</span></div>
+        <p class="calm">The server can't read who has two-step sign-in on. You stay signed in, but nobody can sign in here until the admin repairs it.</p>${note}`;
+      return;
+    }
     if (!st.on) {
       card.innerHTML = `${head}${need}<p class="calm">After your password, this page can ask for a code from an authenticator app on your phone when you sign in somewhere new, so a stolen password alone can't get in from there.</p>${note}
         <div class="row end"><button class="primary" type="button" data-start>Turn on</button></div>`;

@@ -331,6 +331,12 @@
       <p class="small muted">You can change this later under You, in What Sonomill picks for you.</p>`, "wide");
   }
 
+  // 31 Dec 2026 (roadmap 79): whoever is past the first steps is asked here, once, whether this page plays music too (app.js useChoice)
+  function useAsk() {
+    const p = typeof playerChoice === "function" && playerChoice();
+    return p && !p.asked ? card("hUse", "How do you want to use this page?", "", `${useChoice(null)}<p class="small muted">You can change this any time, under You.</p>`, "wide") : "";
+  }
+
   function prefsCard(p) {
     if (!p || p.error) return card("hPrefs", "Preferences", "", unavailable(p));
     const pools = [["default", `Server default (${p.pool_default === "own" ? "only my library" : "the whole server"})`], ["shared", "The whole server"], ["own", "Only my own library"]];
@@ -554,6 +560,11 @@
       } catch (err) { no.textContent = err.message; } finally { b.disabled = false; b.textContent = was; }       // it stays, as it says what to do
     });
     wireRemove(root, d);
+    qa("[data-use]", root).forEach((b) => b.addEventListener("click", async () => {      // set() draws Home again at once, without the card
+      const on = b.dataset.use === "1"; if (!await useAs(on)) return;
+      say(on ? "Songs play here now. Press one, or start your station." : "This page stays for your library.");
+      const t = q("#homeHello"); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); }
+    }));
     qa("[data-video]", root).forEach((b) => b.addEventListener("click", async () => {
       qa("[data-video]", root).forEach((x) => { x.disabled = true; });
       try { const r = await call("/api/home/prefs", { video_mixes: b.dataset.video }); d.prefs = r.prefs; say("Saved. Your lists follow it from the next daily update."); render(d); }
@@ -662,7 +673,7 @@
     to.scrollIntoView({ block: "start", behavior: typeof calm === "function" && calm() ? "instant" : "smooth" }); to.focus({ preventScroll: true });
   });
   function homePage(d) {
-    const top = `${window.SonoStory && d.lookback ? window.SonoStory.banner(d.lookback.story) : ""}${videoAsk(d.prefs)}`;
+    const top = `${window.SonoStory && d.lookback ? window.SonoStory.banner(d.lookback.story) : ""}${useAsk() || videoAsk(d.prefs)}`;                  // one question at a time
     if (plays()) return `${top}${nowPart(d)}${lookCard(d.lookback)}${shelf(d.mixes)}`;
     const mini = tryMini(d.discovery);
     return `${top}<div class="hero">${nowPart(d)}${weekCard(d.numbers, d.stats)}</div>${lookCard(d.lookback)}${shelf(d.mixes)}

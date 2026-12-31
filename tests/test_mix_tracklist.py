@@ -47,7 +47,15 @@ class FakeSub:
             p = next(x for x in FakeSub.lists if x["id"] == kw["id"])
             return {"playlist": dict(p, entry=[song(i) for i in FakeSub.plays[kw["id"]]])}
         if view == "createPlaylist.view":
+            FakeSub.lists = FakeSub.lists + [{"id": FakeSub.new_id, "name": kw["name"], "owner": "lis"}]
+            FakeSub.plays[FakeSub.new_id] = [int(i[1:]) for i in kw["songId"]]
             return {"playlist": {"id": FakeSub.new_id, "name": kw["name"]}}
+        if view == "updatePlaylist.view":
+            FakeSub.adds_left -= 1
+            if FakeSub.adds_left != 0 or FakeSub.lost == "answer":
+                FakeSub.plays[kw["playlistId"]] = FakeSub.plays[kw["playlistId"]] + [int(i[1:]) for i in kw.get("songIdToAdd", [])]
+            if FakeSub.adds_left == 0:
+                raise ndclient.NDError("navidrome unreachable: TimeoutError")
         return {}
 
 
@@ -58,7 +66,7 @@ class Base(unittest.TestCase):
                          {"id": "p1", "name": "Road trip", "owner": "lis", "songCount": 1},
                          {"id": "x9", "name": "Daily Mix 1", "owner": "lis2", "songCount": 3}]
         FakeSub.plays = {"d1": [1, 2, 3], "dz": [4, 5], "p1": [1], "x9": [7, 8, 9]}
-        FakeSub.calls, FakeSub.down = [], False
+        FakeSub.calls, FakeSub.down, FakeSub.adds_left, FakeSub.lost = [], False, -1, "question"      # adds_left: which add fails
         m = mock.patch.object(ndclient, "Subsonic", FakeSub)
         m.start()
         self.addCleanup(m.stop)
@@ -118,6 +126,51 @@ class Copy(Base):
         got = made[0][1]["songId"] + [s for c in adds for s in c[1]["songIdToAdd"]]
         self.assertEqual(got, ["s%d" % i for i in range(1, 251)])
         self.assertTrue(all(c[1]["playlistId"] == "new1" for c in adds))
+
+    def test_a_copy_that_stopped_halfway_is_finished_by_the_same_again(self):
+        """31 Dec 2026, a bug search with Codex: the list stayed at its first songs, and the same name was refused from then on."""
+        want = list(range(1, 251))
+        for lost, left in (("question", 1), ("question", 2), ("answer", 1)):
+            with self.subTest(lost=lost, left=left):
+                self.setUp()
+                FakeSub.plays["d1"], FakeSub.lost, FakeSub.adds_left = want, lost, left
+                with self.assertRaises(Err) as e:
+                    P.copy(self.s, {"playlist": "d1", "name": "Big keep"}, Err)
+                self.assertEqual(e.exception.code, 503)
+                self.assertIn("%d of 250" % (100 * left), e.exception.msg)
+                r = P.copy(self.s, {"playlist": "d1", "name": "big  keep"}, Err)
+                self.assertEqual((r["id"], r["message"].split(" from")[0]), ("new1", "Kept 250 songs"))
+                self.assertEqual(FakeSub.plays["new1"], want)
+                self.assertEqual([c[0] for c in FakeSub.calls].count("createPlaylist.view"), 1)
+                with self.assertRaises(Err) as e:                                  # whole now, so the name is taken
+                    P.copy(self.s, {"playlist": "d1", "name": "Big keep"}, Err)
+                self.assertEqual(e.exception.code, 409)
+
+    def test_only_the_very_start_of_the_mix_counts_as_halfway(self):
+        FakeSub.plays["d1"] = list(range(1, 251))
+        for have in ([1], list(range(1, 100)), list(range(2, 102)), list(range(1, 100)) + [7], [], list(range(1, 301))):
+            FakeSub.plays["p1"] = have
+            with self.assertRaises(Err) as e:
+                P.copy(self.s, {"playlist": "d1", "name": "Road trip"}, Err)
+            self.assertEqual((e.exception.code, FakeSub.plays["p1"]), (409, have))
+        FakeSub.plays["p1"] = list(range(1, 101))
+        FakeSub.lists = FakeSub.lists + [{"id": "p2", "name": "road trip", "owner": "lis"}]      # two of that name: which one?
+        with self.assertRaises(Err):
+            P.copy(self.s, {"playlist": "d1", "name": "Road trip"}, Err)
+
+    def test_two_presses_make_one_copy(self):
+        FakeSub.plays["d1"], again, real = list(range(1, 251)), [], FakeSub.call
+
+        def call(sub, view, **kw):
+            if view == "updatePlaylist.view" and not again:
+                again.append(0)
+                with self.assertRaises(Err) as e:
+                    P.copy(self.s, {"playlist": "d1", "name": "Big keep"}, Err)
+                again.append(e.exception.code)
+            return real(sub, view, **kw)
+        with mock.patch.object(FakeSub, "call", call):
+            P.copy(self.s, {"playlist": "d1", "name": "Big keep"}, Err)
+        self.assertEqual((again, FakeSub.plays["new1"], P._COPYING), ([0, 409], list(range(1, 251)), set()))
 
     def test_name_rules(self):
         for name, code in (("", 400), ("x" * 61, 400), ("Daily Mix 9", 400), ("road TRIP", 409)):
