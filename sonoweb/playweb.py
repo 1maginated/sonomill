@@ -13,7 +13,8 @@ POST /api/play/report   {"play", "song", "listened", "position", "reason", "sour
     this one play, so a report sent twice, or again after a lost connection, never counts twice. "listened" is seconds that were
     really heard: jumping to the end is not listening. The song's length comes from Navidrome, not from the page.
     - The first report tells Navidrome "now playing", so Sonomill's own skip data sees the start as it does for any other app.
-    - At half the song or four minutes the play is counted in Navidrome, once, with the time it started.
+    - At half the song or four minutes the play is counted in Navidrome, once, with the time it started. When this server stopped
+      or Navidrome's answer got lost on the way, the next report, or the listener's next song, finishes it (_count).
     - "reason" says how it ended: finished, next, notforme, chosen (another song was picked), error, closed. Only "next" and
       "notforme" are the listener turning a song down; an error or a closed page never is. The station (79d) reads these, and
       faults() keeps such ends out of the skips that the daily mixes and Radio count (sonomill/listening/skipdata.py).
@@ -26,7 +27,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import ndclient, reqqueue
+from . import ndclient, reqqueue, shelf
 
 MAX_STREAMS, PER_LISTENER = 8, 3
 UPSTREAM_TIMEOUT = 20
@@ -37,6 +38,8 @@ REASONS = ("finished", "next", "notforme", "chosen", "error", "closed")
 SONG_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 PLAY_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
 RANGE = re.compile(r"bytes=(\d+-\d*|-\d+)")
+WAITING, COUNTED, SENDING = 0, 1, 2         # player_plays.counted; SENDING: on its way to Navidrome, and nobody knows yet whether it got there
+SETTLE_DAYS, SETTLE_AT_ONCE = 14, 5
 PASS_ON = ("Content-Range", "Content-Length", "Accept-Ranges", "Last-Modified", "ETag")
 
 SCHEMA = """
@@ -48,6 +51,7 @@ create index if not exists player_plays_when on player_plays (nd_user, started);
 
 _LOCK = threading.Lock()
 _OPEN = {}                                  # {navidrome user id: how many songs are being sent to them}
+_NOW = set()                                # {(navidrome user id, play)} being counted by a request right now
 
 
 def on(web):
@@ -186,6 +190,7 @@ def report(user, body, ApiError, now=None):
         row = con.execute("select * from player_plays where nd_user = ? and play = ?", (user["id"], play)).fetchone()
         if row is None:
             row = _begin(con, sub, user, play, song, source, now, ApiError)
+            _settle(con, sub, user, play, now, ApiError)
         if row["song"] != song:
             raise ApiError(400, "Bad report.")
         # a report that arrives late never takes anything back, and nobody hears more than has gone by
@@ -194,7 +199,7 @@ def report(user, body, ApiError, now=None):
         with con:
             con.execute("update player_plays set listened = ?, position = ?, reason = ?, seen = ? where nd_user = ? and play = ?",
                         (listened, position, ended, now, user["id"], play))
-        counted = bool(row["counted"])
+        counted = row["counted"] == COUNTED
         if not counted and enough(listened, row["length"]):
             counted = _count(con, sub, user, play, song, row["started"], ApiError)
         return {"ok": True, "counted": counted}
@@ -223,18 +228,54 @@ def _begin(con, sub, user, play, song, source, now, ApiError):
 
 
 def _count(con, sub, user, play, song, started, ApiError):
-    """Marked first, then sent, so two reports side by side can't both send it."""
-    mark = "update player_plays set counted = ? where nd_user = ? and play = ? and counted = ?"
-    with con:
-        if not con.execute(mark, (1, user["id"], play, 0)).rowcount:
-            return True
-    try:
-        sub.call("scrobble.view", id=song, time=int(started * 1000), submission="true")
-    except ndclient.NDError:
+    """Tell Navidrome about one play, once. 31 Dec 2026: marked SENDING first and COUNTED only when Navidrome answered; it used
+    to say counted from the start, so a play was lost for good when the server stopped in between. A play found as SENDING is one
+    whose answer nobody saw, so Navidrome is asked whether it has it."""
+    key = (user["id"], play)
+
+    def mark(n):
         with con:
-            con.execute(mark, (0, user["id"], play, 1))
+            con.execute("update player_plays set counted = ? where nd_user = ? and play = ?", (n, *key))
+    with _LOCK:
+        if key in _NOW:                                 # the report beside this one is sending it
+            return True
+        _NOW.add(key)
+    try:
+        was = con.execute("select counted from player_plays where nd_user = ? and play = ?", key).fetchone()["counted"]
+        if was == WAITING or (was == SENDING and not _arrived(sub, song, started)):
+            mark(SENDING)
+            sub.call("scrobble.view", id=song, time=int(started * 1000), submission="true")
+        if was != COUNTED:
+            mark(COUNTED)
+        return True
+    except ndclient.NDError:
         raise ApiError(503, "The music server isn't answering. Try again in a minute.") from None
-    return True
+    finally:
+        with _LOCK:
+            _NOW.discard(key)
+
+
+def _arrived(sub, song, started):
+    """Whether Navidrome has the play that started then. It keeps the newest play of a song: an older one, or none, means this one
+    never came. A newer one can't tell; then it stays as it is, since one play too few is better than a made-up one."""
+    try:
+        about = sub.call("getSong.view", id=song).get("song") or {}
+    except ndclient.NDError as e:
+        if e.code == 70:                                # the song is gone, and its play count with it
+            return True
+        raise
+    return shelf._when(about.get("played") or "") >= int(started * 1000) / 1000 - 0.002
+
+
+def _settle(con, sub, user, play, now, ApiError):
+    """This listener's earlier plays that were heard long enough and never got through. Best effort, a few at a time."""
+    for r in con.execute("select play, song, started from player_plays where nd_user = ? and play != ? and started > ? and length > 0 "
+                         "and listened >= min(length * ?, ?) and counted != ? order by started limit ?",
+                         (user["id"], play, now - SETTLE_DAYS * 86400, COUNT_SHARE, COUNT_SECONDS, COUNTED, SETTLE_AT_ONCE)).fetchall():
+        try:
+            _count(con, sub, user, r["play"], r["song"], r["started"], ApiError)
+        except ApiError:
+            return
 
 
 def plays(nd_user, since=0.0, con=None):

@@ -13,7 +13,8 @@ itself decides what they may change; nothing here uses admin rights.
   GET  /api/playlists/tracks?id=<playlist>       the songs of one of their own playlists (mixes included), with a
                                                  suggested name for a copy
   POST /api/playlists/copy {playlist, name}      "Keep a copy": a new private playlist with the same songs, so the next
-                                                 nightly run can't replace them
+                                                 nightly run can't replace them. The same again after it stopped
+                                                 halfway adds the songs that are missing (31 Dec 2026)
 Second part (28b):
   POST /api/playlists/feedback {playlist, vote}  "More like this" / "Less like this" on a mix Sonomill made for them
                                                  (vote "more", "less" or "none" to take it back; sonoweb/mixfeedback.py)
@@ -24,6 +25,7 @@ Third part (28c, 15 Dec 2026):
   POST /api/playlists/takeout {playlist, song, at}  take one song out of a playlist of their own. Never from a list Sonomill
                                                  makes or one that follows a playlist elsewhere: the next run would undo it
 """
+import threading
 import time
 import re
 
@@ -35,6 +37,7 @@ NAME_MAX = 60
 MAX_LISTS = 200
 CHUNK = 100          # song ids per Subsonic call: keeps each request URL a few KB long, under proxy limits
 MAX_SONGS = 5000
+_LOCK, _COPYING = threading.Lock(), set()      # {(login, name)} being copied right now
 
 
 def _kind(name):
@@ -278,21 +281,47 @@ def copy(s, body, err, log=lambda m: None):
     ids = [str(e.get("id")) for e in _entries(sub, pid, err)[:MAX_SONGS] if e.get("id")]
     if not ids:
         raise err(400, "That playlist has no songs to keep.")
+    key, at = (user["username"], name.lower()), 0
+    with _LOCK:
+        if key in _COPYING:
+            raise err(409, "%s is still being made." % name)
+        _COPYING.add(key)
     try:
-        if any(p["name"].lower() == name.lower() for p in own_lists(user, sub)):
-            raise err(409, "You already have a playlist called %s. Pick another name." % name)
-        made = (sub.call("createPlaylist.view", name=name, songId=ids[:CHUNK]).get("playlist") or {})
-        new_id = str(made.get("id") or "")
-        if not new_id:          # older servers answer with no body: find the list just made by its name
-            new_id = next((p["id"] for p in own_lists(user, sub) if p["name"] == name), "")
-        for i in range(CHUNK, len(ids), CHUNK):
+        same = [p["id"] for p in own_lists(user, sub) if p["name"].lower() == name.lower()]
+        if same:
+            new_id, at = same[0], _halfway(sub, same, ids, err)
+            if not at:
+                raise err(409, "You already have a playlist called %s. Pick another name." % name)
+        else:
+            made = (sub.call("createPlaylist.view", name=name, songId=ids[:CHUNK]).get("playlist") or {})
+            new_id, at = str(made.get("id") or ""), min(CHUNK, len(ids))
+            if not new_id:      # older servers answer with no body: find the list just made by its name
+                new_id = next((p["id"] for p in own_lists(user, sub) if p["name"] == name), "")
+        while at < len(ids):
             if not new_id:
                 raise err(502, "Made %s, but couldn't add all its songs. Try again." % name)
-            sub.call("updatePlaylist.view", playlistId=new_id, songIdToAdd=ids[i:i + CHUNK])
+            sub.call("updatePlaylist.view", playlistId=new_id, songIdToAdd=ids[at:at + CHUNK])
+            at = min(at + CHUNK, len(ids))
     except ndclient.NDError:
+        if at:
+            raise err(503, "The music server stopped answering: %s has %d of %d songs so far. Keep a copy with the same name again in "
+                           "a minute and the rest is added." % (name, at, len(ids))) from None
         raise _down(err)
+    finally:
+        with _LOCK:
+            _COPYING.discard(key)
     log("kept a copy of a mix (%d songs) for %s" % (len(ids), user["username"]))
     return {"ok": True, "id": new_id, "message": "Kept %d songs from %s as %s." % (len(ids), src.get("name") or "the mix", name)}
+
+
+def _halfway(sub, same, ids, err):
+    """31 Dec 2026: how many songs a copy of `ids` that stopped halfway has already, or 0 when the listener's playlist of that name
+    is anything else. A copy grows by CHUNK songs at a time, so only exactly the first 100, 200... songs in order are one.
+    It is read from Navidrome each time: a restart changes nothing, and songs whose answer got lost aren't added twice."""
+    if len(same) != 1 or same[0] == "":
+        return 0
+    have = [str(e.get("id")) for e in _entries(sub, same[0], err)]
+    return len(have) if 0 < len(have) < len(ids) and len(have) % CHUNK == 0 and have == ids[:len(have)] else 0
 
 
 FEEDBACK_SAID = {
