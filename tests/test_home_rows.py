@@ -89,6 +89,13 @@ class Rows(station_test.Station):
         with mock.patch.object(time, "strftime", lambda *a: "2099-01-01"):
             self.assertNotEqual([s["id"] for s in self.row("today")], [s["id"] for s in first], user)
 
+    def test_no_song_is_there_because_it_is_like_itself(self):
+        self.listen()
+        self.extra.update({i: dict(self.extra.get(i, {}), title="Tough & Alone") for i in range(0, N, 2)})      # by several artists
+        notes = [(s["title"], s.get("note")) for s in self.row("today")]
+        self.assertNotIn(("Tough & Alone", "Like Tough & Alone"), notes)
+        self.assertTrue([n for _t, n in notes if n], notes)
+
     def test_not_for_me_leaves_every_row_at_once(self):
         self.listen()
         song = self.row("today")[0]["id"]

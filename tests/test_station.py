@@ -220,6 +220,17 @@ class Picks(unittest.TestCase):
             else:
                 self.assertEqual(why["genre"], kind(songs, p["id"]))
 
+    def test_no_reason_names_the_song_itself_or_another_version_of_it(self):
+        songs = library(families=[0, 0] + [-1] * (N - 2))
+        taste, own = listener(songs, 0), 0
+        for seed in range(150):                                                 # the song a station starts from may play in it too
+            p = self.more(songs, taste, n=1, seed=seed, start=["s000"])["picks"][0]
+            own += p["id"] in ("s000", "s001")
+            if (p["why"] or {}).get("kind") == "like":
+                self.assertEqual(p["why"]["song"], "s000")
+                self.assertNotIn(p["id"], ("s000", "s001"))
+        self.assertGreater(own, 3)
+
     def test_a_new_listener_hears_every_kind_until_something_is_finished(self):
         songs = library()
         taste = T.History(songs, []).at(NOW)
