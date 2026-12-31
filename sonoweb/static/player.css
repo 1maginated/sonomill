@@ -74,7 +74,7 @@ input.plrange { appearance: none; -webkit-appearance: none; flex: 1; width: 100%
 /* ------------------------------------------------------------------------------------------ the bar */
 .plbar { position: fixed; z-index: 11; left: 16px; right: 16px; bottom: 16px; height: var(--plbar); padding: 0 var(--s4) 0 14px;
          display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); align-items: center; gap: var(--s5); }
-html[data-player] .plbar.glass.thick, html[data-player] .plqueue.glass.thick:not(.infull) { background-image: radial-gradient(120% 90% at var(--mx, 0%) var(--my, 0%), var(--g-sheen), transparent 55%), linear-gradient(100deg, color-mix(in srgb, var(--song-1) 62%, transparent), color-mix(in srgb, var(--song-2) 30%, transparent) 46%, transparent 78%); }
+html[data-player] .plbar.glass.thick, html[data-plays] .plqueue.glass.thick:not(.infull) { background-image: radial-gradient(120% 90% at var(--mx, 0%) var(--my, 0%), var(--g-sheen), transparent 55%), linear-gradient(100deg, color-mix(in srgb, var(--song-1) 62%, transparent), color-mix(in srgb, var(--song-2) 30%, transparent) 46%, transparent 78%); }
 .plwhat { justify-content: flex-start; gap: 12px; min-width: 0; width: fit-content; max-width: 100%; padding: 0; border: 0; border-radius: 14px; background: transparent; }
 .plwhat:hover:not(:disabled) { background: transparent; transform: none; }
 .plwhat [data-art] { flex: none; }
@@ -123,7 +123,7 @@ button.plmoon:active:not(:disabled) { scale: .94; }
 .plbg i:nth-child(2) { width: 74vmax; height: 74vmax; background: linear-gradient(160deg, var(--song-1), var(--song-2) 88%); filter: blur(5px); }
 .plbg i:nth-child(3) { width: 142vmax; height: 52vmax; rotate: -18deg; --ring: color-mix(in oklab, var(--song-1) 62%, var(--song-2)); background: radial-gradient(closest-side, transparent 74%, var(--ring) 79%, var(--ring) 87%, transparent 90%); }
 /* clear glass: a thin fill in the song's colour, little blur, a bright rim. Everything behind it is the ground, so words read on it */
-html[data-player] .plclear.glass, html[data-player] .plqueue.infull.glass.thick {
+html[data-player] .plclear.glass, html[data-plays] .plqueue.infull.glass.thick {
   --g-blur: calc(var(--lg) * 7px); --g-sat: var(--rich, 1.6); border-color: transparent;
   background-color: color-mix(in srgb, var(--white) var(--pane, 20%), transparent);
   background-image: radial-gradient(90% 120% at var(--mx, 12%) var(--my, 0%), color-mix(in srgb, var(--white) var(--shine, 46%), transparent), transparent 60%);
@@ -168,6 +168,7 @@ html[data-player] .plclear.glass, html[data-player] .plqueue.infull.glass.thick 
 @media (min-width: 768px) { html[data-player] .sided .top { bottom: calc(var(--plbar) + 32px); } }
 @media (min-width: 1200px) { html[data-queue] body.sided { padding-right: 380px; } html[data-queue] .plstation { grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: var(--s5); padding: var(--s5); } html[data-queue] .plstack { transform: scale(.66); transform-origin: left center; } }
 .plqueue { position: fixed; z-index: 12; right: 16px; top: 16px; bottom: calc(var(--plbar) + 32px); width: 368px; padding: var(--s4) var(--s5); overflow: auto; overscroll-behavior: contain; }
+@media (min-width: 768px) { html:not([data-player]) .plqueue:not(.infull) { bottom: 16px; } }          /* no bar under it: nothing plays */
 .plqueue.infull { z-index: 26; right: 44px; top: 84px; bottom: 44px; }
 .plqh { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
 .plqh h2 { font-size: var(--fs-section); line-height: var(--lh-section); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -238,7 +239,7 @@ html[data-player] .plclear.glass, html[data-player] .plqueue.infull.glass.thick 
   .plbigc .plib { flex: 0 1 56px; } .plnx { display: flex; } .plnx .plth { width: 44px; height: 44px; }
   .plqueue, .plqueue.infull { z-index: 26; inset: max(8px, env(safe-area-inset-top)) 0 0; width: auto; border-radius: var(--r-card) var(--r-card) 0 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
   /* a sheet over the words of the full view: the ground itself, not glass */
-  html[data-player] .plqueue.glass.thick, html[data-player] .plqueue.infull.glass.thick { background-color: var(--song-3); background-image: radial-gradient(120% 60% at 20% 0%, var(--song-1), transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html[data-plays] .plqueue.glass.thick, html[data-plays] .plqueue.infull.glass.thick { background-color: var(--song-3); background-image: radial-gradient(120% 60% at 20% 0%, var(--song-1), transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
   html[data-player]:has(.plqueue:not([hidden])) #toast { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 12px); }
   .plstation { grid-template-columns: minmax(0, 1fr); gap: var(--s4); padding: var(--s4) var(--s5) var(--s5); border-radius: var(--r-card); }
   .plpic { width: 86%; margin: 0 auto; }
@@ -285,4 +286,4 @@ html[data-player] .plclear.glass, html[data-player] .plqueue.infull.glass.thick 
 @keyframes plsheet { from { transform: translateY(60%); opacity: 0; } }
 :root[data-calm] :is(.plbar, .plfull, .plqueue, .plstation) *, :root[data-calm] :is(.plbar, .plfull, .plqueue) { transition: none; animation: none; }
 @media (prefers-reduced-motion: reduce) { :is(.plbar, .plfull, .plqueue, .plstation) *, .plbar, .plfull, .plqueue { transition: none; animation: none; } }
-@media (prefers-reduced-transparency: reduce) { .plbg i { display: none; } html[data-player] .plclear.glass, html[data-player] .plqueue.glass.thick { background-color: var(--song-3); background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none; } html[data-player] .plqueue.infull.glass.thick { background-color: var(--song-3); background-image: none; } }
+@media (prefers-reduced-transparency: reduce) { .plbg i { display: none; } html[data-player] .plclear.glass, html[data-plays] .plqueue.glass.thick { background-color: var(--song-3); background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none; } html[data-plays] .plqueue.infull.glass.thick { background-color: var(--song-3); background-image: none; } }

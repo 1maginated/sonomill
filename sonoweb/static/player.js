@@ -104,6 +104,7 @@
     S.at = 0; S.play = ""; S.heard = 0; loaded = false; audio.removeAttribute("src"); audio.load();
     if (S.keep && S.state !== "empty" && !S.ask.length) { waiting = true; want = true; tellAll("song"); fill(); return; }        // the station is still thinking
     want = false; tellAll("song"); save();
+    if (S.keep) tellAll("stuck");
   }
   // what stands further back in the station was picked before this skip: it is picked again
   function skip(reason = "next") { if (!S.now) return; clear(reason); if (reason === "next" && S.from === "station") S.station = S.station.slice(0, STAY); advance(); }
@@ -217,7 +218,7 @@
     tellAll("lists"); save();
     if (!waiting) return;
     if (S.station.length) { waiting = false; const go = want; begin(S.station.shift(), "station", { paused: !go }); }
-    else { waiting = false; want = false; tellAll("song"); }
+    else { waiting = false; want = false; tellAll("song"); tellAll("stuck"); }          // Play was pressed, or the queue ran out, and nothing comes
   }
   function again(keepFirst) { S.station = S.station.slice(0, keepFirst); S.state = ""; round++; filling = null; tellAll("lists"); fill(); }
   function setKeep(on) { S.keep = on; if (on && S.state !== "ready") S.state = ""; tellAll("lists"); save(); fill(); }
@@ -269,6 +270,7 @@
     const stop = sleep === 1;
     if (S.repeat === "one" && !stop) { report(current(), "finished"); return begin(S.now, S.from); }
     clear("finished"); if (stop) setSleep(0);
+    S.ask = [];                                                     // something was right after all: the station picks on
     advance(); if (stop) pause();
   });
   function halt() { failed = 0; loaded = false; pause(); toast("Songs can't be played right now. Check the connection, then press Play.", { ms: 6000 }); }

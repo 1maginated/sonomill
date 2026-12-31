@@ -126,6 +126,35 @@ class Lists(unittest.TestCase):
         self.assertEqual(out, {"now": "late", "playing": True})
 
 
+ASKS = """const told = []; P.on((w) => told.push(w)); let asks = true;
+    MORE = (b) => asks ? { state: "ready", songs: [], ask: [song("q1"), song("q2")], begun: 0 } : { state: "ready", songs: Array.from({ length: b.n }, () => song("s" + NEXT++)), ask: [], begun: 0 };"""
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class AStationThatAsks(unittest.TestCase):
+    """After six skips in a row the server picks nothing and asks where to start again."""
+
+    def test_pressing_play_says_so_and_opening_the_page_does_not(self):
+        out = run(ASKS + """await begin(); out.opened = told.includes("stuck"); P.playStation(); await settle(); out.pressed = told.filter((w) => w === "stuck").length;
+            out.ask = ids("ask"); out.playing = g().playing; asks = false; P.playStation({ song: "q2", label: "T q2" }, song("q2")); await settle(); out.now = g().now.id; out.after = ids("station").length > 5""")
+        self.assertEqual(out, {"opened": False, "pressed": 1, "ask": ["q1", "q2"], "playing": False, "now": "q2", "after": True})
+
+    def test_it_says_so_too_when_there_is_nothing_to_play(self):
+        out = run("""const told = []; P.on((w) => told.push(w)); MORE = () => ({ state: "empty", songs: [], ask: [], begun: 0 });
+            await begin(); P.playStation(); await settle(); out.told = told.filter((w) => w === "stuck").length""")
+        self.assertEqual(out, {"told": 1})
+
+    def test_it_says_so_when_the_last_song_is_skipped(self):
+        out = run(ASKS + """asks = false; await begin(); P.playStation(); await settle(); asks = true; for (let i = 0; i < 5; i++) { P.skip(); await settle(); }
+            out.before = told.includes("stuck"); P.skip(); await settle(); out.after = told.includes("stuck"); out.playing = g().playing""")
+        self.assertEqual(out, {"before": False, "after": True, "playing": False})
+
+    def test_a_song_heard_to_its_end_answers_the_question(self):
+        out = run(ASKS + """asks = false; await begin(); P.playStation(); await settle(); asks = true; P.skip(); await settle(); out.asked = ids("ask").length;
+            asks = false; await finish(); out.ask = ids("ask").length; out.n = ids("station").length; out.playing = g().playing""")
+        self.assertEqual(out, {"asked": 2, "ask": 0, "n": 20, "playing": True})
+
+
 GYM = 'const L = Array.from({ length: 6 }, (_x, i) => song("g" + i)), of = { id: "p1", name: "Gym" };'
 
 
@@ -324,6 +353,11 @@ class Page(unittest.TestCase):
         for f in ("player.js", "playerlook.js", "playerview.js", "player.css"):
             self.assertNotIn("static/" + f, html)
             self.assertTrue((STATIC / f).is_file())
+
+    def test_the_view_shows_why_the_station_is_silent_also_without_a_bar(self):
+        view, css = ((STATIC / f).read_text(encoding="utf-8") for f in ("playerview.js", "player.css"))
+        self.assertRegex(view, r'what === "stuck"\) \{ if \(g\(\)\.ask\.length\) showQueue\(true\); else if \(note\(g\(\)\)\) toast')
+        self.assertNotIn("html[data-player] .plqueue", css, "the queue has its colours only while a song is on the bar")
 
     def test_no_lock_screen_seconds(self):
         # an iPhone would show them in place of the previous and next song
