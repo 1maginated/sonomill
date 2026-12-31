@@ -268,7 +268,8 @@ plain picker for four weeks, inside the same sessions, so the two can be compare
 ### What the listener sees
 
 - **Three lists, never mixed:** the song playing, "Up next" with songs the listener added, and "From your station". A refill
-  touches only the last. "Keep playing" is a switch in the queue. Pressing a song never starts a station nobody asked for.
+  touches only the last. "Keep playing" is a switch in the queue. Until 31 Dec 2026 a pressed song never started a station; the owner
+  changed that (below, "What comes after a song").
 - **"Not for me"** skips at once, says what it did and offers Undo. **"More like this"** steers the next ten songs. A true line
   says why a song was picked, or there is none.
 - **Reload and restart** bring back the song, the second and both lists, paused.
@@ -294,13 +295,54 @@ plays music here. `sonoweb/stationweb.py` feeds `station.py` and answers `/api/p
 **Playing a playlist or mix (30 Dec 2026).** A song pressed on a list's page plays, and the rest of that list after it.
 
 1. The rest of the list is a fourth list in the queue, "From Gym". The order is always: Up next, the list, the station.
-2. **When the list ends,** the music stops, unless "Keep playing" is on; then the station goes on. That switch is off until the listener
-   starts a station or switches it on. While a list plays, the station picks nothing, because its picks would be old by the end.
+2. **When the list ends,** the station goes on, unless "Keep playing" is off; then the music stops. While a list plays, the station picks
+   nothing, because its picks would be old by the end.
 3. Pressing the song that plays pauses it. Starting a station, or Clear in the queue, ends the list; another list takes its place.
 4. Without the player a press opens a question instead of doing nothing. A listener can switch the player on there, and the song plays.
    Where the admin has it off, it says so, and an admin gets the way to the setting.
-5. The queue shows the next 50 songs of a long list and how many follow. A list's page holds 5,000 songs.
+5. The queue shows every song of the list and how many there are; its rows are drawn as the listener scrolls. A list's page holds 5,000 songs.
 6. A row's play button covers the row, so there is one place to press and one stop for the keyboard; the arrows go from song to song.
+
+**What comes after a song, and the controls (31 Dec 2026).** The owner tried the player and asked for these.
+
+1. **A song pressed by itself** (Find, Songs in Library) is followed by songs like it. **A song pressed in a playlist, a mix, an album or on an
+   artist's page** is followed by the rest of that list, in its order. A song the station can't start from, such as one from someone else's
+   collection, is followed by the listener's own station.
+2. **"Keep playing" now starts on** and is the listener's standing choice for both: off, a single song plays alone and a list stops at its end.
+3. **The queue shows everything that is coming:** the whole list, and 20 songs of the station where there were 6. So that 20 songs
+   don't go stale, a skip has all but the next five picked again.
+4. **Ten seconds back and on,** beside the previous and next song and on the arrow keys. They are left out of the phone's lock screen, because
+   an iPhone then hides the previous and next song there.
+5. **Shuffle and repeat** (the list, or one song) are about the list that plays. Shuffle can be taken back, and the list goes on from there.
+6. **Volume in the full view too.** An iPhone doesn't let a page set the volume, so the slider isn't shown there.
+7. **Not for me and More like this are small** in the full view, on one line with shuffle, repeat and the volume.
+8. Without sound data (the vectors behind Instant Mix) the songs that follow go by genre and habit only.
+
+### What other players can do, and what comes next here
+
+Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/feishin/release/v1.0.0-beta.1),
+[Supersonic](https://github.com/dweymouth/supersonic), [Plexamp](https://plex.tv/plexamp/),
+[Symfonium](https://support.symfonium.app/t/migrating-from-plexamp/8931) and
+[Navidrome's list of apps](https://www.navidrome.org/apps/?platform=windows). They were read about, not tried.
+
+| | Feature | Who has it | Why here |
+|---|---|---|---|
+| 1 | Put Up next in another order by dragging; "Play last" beside "Play next"; what played before, in the queue | Feishin; most big apps | A queue that can be seen will be sorted next |
+| 2 | Words of the song, moving along with it | Most of them | Sonomill already fetches and times lyrics |
+| 3 | The same loudness for every song (ReplayGain) | Supersonic, ampcast, Plexamp and many more | Sonomill already writes the numbers. It can only turn songs down, since there is no Web Audio |
+| 4 | Chapters of a long mix on the progress bar | None of these pages names it | The owner asked for it, and the chapters are known |
+| 5 | Take back "Not for me" | | Missing since the first version |
+| 6 | The queue follows the listener to another device | Plexamp's handoff | Often asked for; needs a rule for two devices at once |
+| 7 | Songs on the device for a tunnel or a flight | Plexamp, Castafiore, Vibrdrome | Large; browsers may delete it |
+| 8 | Speed, for long mixes and talk | | Small, but only for some songs |
+
+**Left out, with the reason:**
+
+- **Equalizer, visualizer from the sound, crossfade and true gapless playing** need Web Audio, which stops in the background on an iPhone
+  ("Playing" above). Computers alone could have them later, as a second way of playing. Feishin does that.
+- **A waveform as the progress bar** (Feishin, Supersonic) means reading every file once. Chapters say more about a long mix.
+- **Casting** (Chromecast, DLNA): the speaker would need an address of the song that works without the listener's sign-in.
+- **Internet radio and podcasts:** radio is out by the plan, and Navidrome's own page has it.
 
 ### One app for playing and managing: the dash's layout
 
@@ -395,7 +437,7 @@ where things stand, and `home.js` still draws the cards.
 3. A Navidrome admin may see everyone's library. Here they see their own, and the shared collections they are in.
 4. An artist's picture is the cover of their most played song. Navidrome's own artist pictures may have to be fetched from the internet first,
    which could keep a page waiting.
-5. With the player, a song pressed in Songs goes on with the rest of the library in the order on the page (about 5,000 songs at most), an artist plays their most played songs first,
+5. With the player, a song pressed in Songs is followed by songs like it, Shuffle all plays the library (about 5,000 songs at most), an artist plays their most played songs first,
    and an album plays in its order.
 
 **Built in this order,** each step working by itself: Library as a page and a list's own page, then what moves from Home and You, then
