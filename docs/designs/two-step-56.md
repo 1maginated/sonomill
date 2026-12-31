@@ -30,6 +30,18 @@ owners reach the page by a Tailscale address or plain HTTP on their own network.
   mode 0600, each key sealed with `two-step.key`; recovery codes kept only as salted hashes. Both files are gitignored and
   in the encrypted backup.
 
+## When its files can't be read (31 Dec 2026)
+
+- No `two-step.secrets.json` means nobody has turned it on. A file that is there and is damaged or refused by the system never
+  means "off": signing in on the listener page stops for everybody, because nobody can tell who needs a code, and
+  nothing is written over the file. Whoever is signed in stays signed in. Before, the password alone signed in.
+- `two-step.key` is only made while nobody has two-step sign-in on. When it is missing, too short or refused, app codes stop
+  working and recovery codes still do.
+- The dashboard's own address on the server needs no sign-in, so Settings > Sign-in and security says there which file it is
+  and what to do: both files back from the same backup, or, without one, `python -m sonoweb.twostep reset` on the server. That
+  turns two-step sign-in off for everybody, asks first (`--yes` does it), keeps the damaged files under another name, and refuses
+  when the files are fine or only locked.
+
 ## For the server (22 Dec 2026)
 
 - Listeners > Access > Two-step sign-in (`dashboard/panels/two_step.py`): every account with whether it has two-step on,

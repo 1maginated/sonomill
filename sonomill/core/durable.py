@@ -35,16 +35,31 @@ def replace_retry(src, dst):
             time.sleep(wait)
 
 
-def read_text_retry(path, encoding="utf-8"):
-    """A file's text, waiting the same way: on Windows a file that is just being replaced can't be opened for a moment."""
+def _read_retry(read):
+    """On Windows a file that is just being replaced, or that an antivirus scan holds, can't be opened for a moment: wait."""
     for wait in (*_waits(), None):
         try:
-            with open(path, encoding=encoding) as f:
-                return f.read()
+            return read()
         except PermissionError:
             if wait is None:
                 raise
             time.sleep(wait)
+
+
+def read_text_retry(path, encoding="utf-8"):
+    """A file's text, waiting the same way as replace_retry."""
+    def read():
+        with open(path, encoding=encoding) as f:
+            return f.read()
+    return _read_retry(read)
+
+
+def read_bytes_retry(path):
+    """A file's bytes, waiting the same way."""
+    def read():
+        with open(path, "rb") as f:
+            return f.read()
+    return _read_retry(read)
 
 
 def _other_drive(e):

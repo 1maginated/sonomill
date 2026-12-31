@@ -25,7 +25,7 @@ export function twoStepHtml(d) {
       ? `<button type="button" class="btn" data-two-off="${esc(p.id)}" aria-label="Turn off two-step sign-in for ${esc(p.name)}">Lost phone</button>` : ''}</div>`;
   }).join('');
   return `<div class="switchrow"><div><b>Require it for admins</b><div class="muted">On: the Admin tab opens only for admins who have two-step sign-in on. They can still use the listener page, where they turn it on under You. This dashboard's own address on the server isn't affected.${d.locked ? ` Set by ${esc(d.locked)}; change it there.` : ''}</div></div>${d.locked ? '' : toggle('Require two-step sign-in for admins', 'data-two', d.required)}</div>
-    ${d.error ? unavailable('the account list (' + d.error + ')') : people}
+    ${d.problem ? unavailable(d.problem) : d.error ? unavailable('the account list (' + d.error + ')') : people}
     <p class="muted lx-gap">Everyone turns it on for themselves, on the listener page under You. Lost phone turns it off for someone who can't get a code any more.</p>`;
 }
 

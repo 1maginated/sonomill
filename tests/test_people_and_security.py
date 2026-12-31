@@ -111,6 +111,8 @@ class Security(unittest.TestCase):
         self.assertIn("1 recovery code left", html)
         self.assertEqual(html.count("data-two-off"), 1)
         self.assertIn("stays closed for them", html)
+        html = drawn("securitysettings.js", "twoStepHtml", {"required": True, "locked": "", "error": "", "problem": "Its file <x> can't be used.", "people": []})
+        self.assertIn("Its file &lt;x&gt; can", html)
 
     def test_devices_only_where_there_is_a_tailnet(self):
         d = {"devices": [], "tailnet": [], "tailscale": False, "checks": [{"id": "x", "name": "Row", "level": "ok", "text": "fine"}], "grant": "G", "server_ip": "1.2.3.4",

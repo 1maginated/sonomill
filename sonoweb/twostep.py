@@ -15,11 +15,15 @@ says so. A listener who loses both the phone and the recovery codes asks the adm
 
     python -m sonoweb.twostep list                 who has it on (usernames only)
     python -m sonoweb.twostep off USERNAME         turn it off for that login (lost phone)
+    python -m sonoweb.twostep reset                a damaged file and no backup: what starting over does (--yes does it)
 
 Storage: two-step.secrets.json in Sonomill's home folder (beside users.secrets.json; not the digest folder, which some
 owners sync elsewhere), file mode 0600 where the system has modes, each key sealed with two-step.key from the same folder
 (HMAC-SHA256 counter-mode keystream plus an HMAC tag, the same standard-library seal the sessions file uses), so a copy of
 the json alone opens nothing. The backup (sonomill/ops/backup.py) copies both, encrypted with the backup password.
+
+31 Dec 2026: no store file means nobody has turned it on. A store or key that is there and can't be read raises Unreadable:
+it never counts as "off", nothing is written over it, and no new key is made while the store still lists somebody.
 """
 from __future__ import annotations
 
@@ -35,7 +39,7 @@ import threading
 import time
 import urllib.parse
 from pathlib import Path
-from sonomill.core.durable import read_text_retry, replace_retry
+from sonomill.core.durable import read_bytes_retry, read_text_retry, replace_retry
 
 STEP = 30
 DIGITS = 6
@@ -43,7 +47,19 @@ WINDOW = 1                 # steps either side
 RECOVERY_N = 10
 ISSUER = "Sonomill"
 _LOCK = threading.Lock()
+DAMAGED, REFUSED = "damaged", "refused"     # what is inside is broken or missing; the system wouldn't let us read it
 HOME = None                # tests point this at a folder; None = sonopaths.NAV
+
+
+class Unreadable(Exception):
+    """The store or its key can't be read, so nobody can tell who has two-step sign-in on or check a code. str() is for the
+    admin (it names the file and what to do). Not an OSError on purpose: places that shrug those off must not shrug this off."""
+    def __init__(self, path, why, detail):
+        self.path, self.why, self.about_key = Path(path), why, Path(path) == key_path()
+        fix = ("Check that the disk is fine and that the account Sonomill runs as may read that file." if why == REFUSED else
+               "Put two-step.secrets.json and two-step.key back from a backup, both from the same one. Without a backup, "
+               "\"python -m sonoweb.twostep reset\" on the server starts over: it says what that means first.")
+        super().__init__("Two-step sign-in's file %s can't be used (%s). %s" % (path, detail, fix))
 
 
 def _home() -> Path:
@@ -115,19 +131,27 @@ def _hash_recovery(code: str, salt: str) -> str:
 
 
 # ----------------------------------------------------------------------------------------------------------- storage
-def _server_key() -> bytes:
+def _server_key(make=False) -> bytes:
+    """The key the authenticator keys are sealed with. Only make=True (nobody has two-step sign-in on yet) may write a new
+    one: a new key over one that can't be read just now would make every sealed key in the store useless for good."""
     p = key_path()
     try:
-        raw = p.read_bytes()
-        if len(raw) >= 32:
-            return raw[:32]
-    except OSError:
-        pass
+        raw = read_bytes_retry(p)
+    except FileNotFoundError:
+        raw = b""
+    except OSError as e:
+        raise Unreadable(p, REFUSED, type(e).__name__) from e
+    if len(raw) >= 32:
+        return raw[:32]
+    if not make:
+        raise Unreadable(p, DAMAGED, "too short" if raw else "missing")
     raw = secrets.token_bytes(32)
     p.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(str(p), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "wb") as f:
         f.write(raw)
+        f.flush()
+        os.fsync(f.fileno())
     return raw
 
 
@@ -144,8 +168,8 @@ def _stream(key, nonce, n):
     return out[:n]
 
 
-def _seal(text: str) -> str:
-    enc, mac = _keys(_server_key())
+def _seal(text: str, make=False) -> str:
+    enc, mac = _keys(_server_key(make))
     nonce = secrets.token_bytes(16)
     data = text.encode("utf-8")
     ct = bytes(a ^ b for a, b in zip(data, _stream(enc, nonce, len(data))))
@@ -170,11 +194,21 @@ def _unseal(blob: str) -> str | None:
 
 
 def _load() -> dict:
+    """{user id: entry}, {} when nobody ever turned it on. Unreadable when the file is there and can't be read: answering {}
+    then would sign everybody in with the password alone, and the next write would drop everybody else's entry."""
+    p = store_path()
     try:
-        d = json.loads(read_text_retry(store_path()))        # read while it is being replaced: wait, or it would look "off"
-    except (OSError, ValueError):
+        d = json.loads(read_text_retry(p))                   # read while it is being replaced: wait, or it would look "off"
+    except FileNotFoundError:
         return {}
-    return d.get("users") if isinstance(d, dict) and isinstance(d.get("users"), dict) else {}
+    except OSError as e:
+        raise Unreadable(p, REFUSED, type(e).__name__) from e
+    except ValueError as e:                                  # not JSON, or not even text (a power cut can leave zeros)
+        raise Unreadable(p, DAMAGED, "not valid JSON") from e
+    users = d.get("users") if isinstance(d, dict) else None
+    if not isinstance(users, dict) or not all(isinstance(e, dict) for e in users.values()):
+        raise Unreadable(p, DAMAGED, "not a list of accounts")
+    return users
 
 
 def _save(users: dict):
@@ -184,13 +218,15 @@ def _save(users: dict):
     fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump({"v": 1, "users": users}, f, indent=1)
+        f.flush()
+        os.fsync(f.fileno())                                 # or a power cut can leave the new name on an empty file
     replace_retry(str(tmp), str(p))
 
 
 def status(uid) -> dict:
     """{"on", "since", "recovery_left"} for one Navidrome user id."""
     e = _load().get(str(uid))
-    if not e:
+    if e is None:                                            # as is_on() sees it
         return {"on": False, "since": None, "recovery_left": 0}
     return {"on": True, "since": e.get("since"), "recovery_left": len(e.get("recovery") or [])}
 
@@ -209,7 +245,8 @@ def enable(uid, username, secret, code, now=None) -> list:
     salt = secrets.token_hex(8)
     with _LOCK:
         users = _load()
-        users[str(uid)] = {"username": str(username), "key": _seal(secret), "since": int(now), "last": st,
+        users.pop(str(uid), None)
+        users[str(uid)] = {"username": str(username), "key": _seal(secret, make=not users), "since": int(now), "last": st,
                            "salt": salt, "recovery": [_hash_recovery(c, salt) for c in codes]}
         _save(users)
     _forget_places(uid)
@@ -285,6 +322,40 @@ def who() -> list:
     return sorted((e.get("username") or uid) for uid, e in _load().items())
 
 
+def reset(yes=False, now=None) -> list:
+    """Start over when the store or its key is damaged and there is no backup: two-step sign-in is then off for everybody.
+    -> the damaged files, renamed and kept beside the old ones (yes=False: which ones, nothing changed). ValueError when
+    nothing is damaged; Unreadable when the system refuses a file, which may well be whole."""
+    with _LOCK:
+        bad = []
+        try:
+            users = _load()
+        except Unreadable as e:
+            if e.why != DAMAGED:
+                raise
+            users = None
+            bad.append(store_path())
+        try:
+            _server_key()
+        except Unreadable as e:
+            if e.why != DAMAGED:
+                raise
+            if users:
+                bad.append(store_path())                     # the accounts in it can't be checked without their key
+            if key_path().exists():
+                bad.append(key_path())
+        if not bad:
+            raise ValueError("Two-step sign-in's files are fine, so there is nothing to start over. "
+                             "For a lost phone: python -m sonoweb.twostep off USERNAME")
+        if yes:
+            stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(now))
+            for i, p in enumerate(bad):
+                kept = p.with_name("%s.damaged-%s%s" % (p.name.split(".")[0], stamp, p.name[p.name.index("."):]))
+                replace_retry(str(p), str(kept))
+                bad[i] = kept
+        return bad
+
+
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(prog="python -m sonoweb.twostep", description="Two-step sign-in for the listener page.")
@@ -292,7 +363,30 @@ def main(argv=None):
     sub.add_parser("list")
     o = sub.add_parser("off")
     o.add_argument("username")
+    z = sub.add_parser("reset")
+    z.add_argument("--yes", action="store_true")
     ns = ap.parse_args(argv)
+    try:
+        return _run(ns)
+    except Unreadable as e:
+        print(e, file=sys.stderr)
+        return 2
+
+
+def _run(ns):
+    if ns.cmd == "reset":
+        try:
+            files = reset(ns.yes)
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            return 1
+        if not ns.yes:
+            print("Damaged: %s\nA backup of two-step.secrets.json and two-step.key is the better way back. Starting over turns two-step "
+                  "sign-in off for everybody: they sign in with the password alone until they turn it on again on the You page. The "
+                  "damaged files are renamed, not deleted.\nTo do it: python -m sonoweb.twostep reset --yes" % ", ".join(map(str, files)))
+            return 1
+        print("Two-step sign-in is off for everybody. Tell them to turn it on again on the You page.\nKept: %s" % ", ".join(map(str, files)))
+        return 0
     if ns.cmd == "list":
         names = who()
         print("\n".join(names) if names else "No one has two-step sign-in on.")
