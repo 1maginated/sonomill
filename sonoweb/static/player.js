@@ -170,7 +170,7 @@
   function clearNext() { S.next = []; tellAll("lists"); save(); }
 
   // ------------------------------------------------------------------------------------------ the station
-  // from: null = the whole library; {song, label} or {artist, label}. first: the song itself, when it is known, so sound starts with the press
+  // from: null = the whole library; {song, label}, {artist, label} or {artists: [up to 4], label}. first: the song itself, when it is known, so sound starts with the press
   function playStation(from = null, first = null) {
     const same = !from && !S.start && S.station.length;
     S.keep = true; S.ask = []; leaveList();
@@ -199,7 +199,7 @@
       await sent;
       for (let i = 0; i < MORE_TRIES; i++) {
         const queue = [S.now, ...S.next, ...S.station, ...S.list].filter(Boolean).map((s) => s.id);
-        const d = await ask({ queue, n: want_() - S.station.length, share: mine.share, start: S.start && { song: S.start.song, artist: S.start.artist }, begun: S.begun });
+        const d = await ask({ queue, n: want_() - S.station.length, share: mine.share, start: S.start && { song: S.start.song, artist: S.start.artist, artists: S.start.artists }, begun: S.begun });
         if (mark !== round || !live) return;
         S.state = d.state; S.message = d.message || "";
         if (d.state !== "loading") {

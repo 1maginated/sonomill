@@ -1,10 +1,10 @@
 // playing.js - whether this page plays music (30 Dec 2026, roadmap 79d). Always loaded, and small: the player itself (player.js,
-// playerlook.js, playerview.js, player.css) is fetched only for a listener who switched it on, on a server where the admin allows it.
+// playerlook.js, playerview.js, player.css, and Home's rows in rows.js and rows.css) is fetched only for a listener who switched it on, on a server where the admin allows it.
 // The two switches are a card on the You page and are kept with the listener's account (sonoweb/stationweb.py).
 // A song pressed where the page doesn't play music says why, and where to change that (press).
 "use strict";
 (() => {
-  const FILES = ["player.js", "playerlook.js", "playerview.js"];
+  const FILES = ["player.js", "playerlook.js", "playerview.js", "rows.js"];
   let mine = null, loading = null;
 
   function load() {
@@ -15,7 +15,7 @@
       document.head.append(el);
     });
     loading = (async () => {
-      await add("link", { rel: "stylesheet", href: U("/static/player.css") });
+      await Promise.all(["player.css", "rows.css"].map((f) => add("link", { rel: "stylesheet", href: U("/static/" + f) })));
       for (const f of FILES) await add("script", { src: U("/static/" + f) });
     })();
     loading.catch(() => { loading = null; });

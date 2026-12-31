@@ -1133,7 +1133,8 @@ with any check still to run on the server named.
       The bar, queue, full view and station card are built too (30 Dec), off until the admin switches the player on.
       (Should)
     - 79e. Home's rows, from the mixes and lists there are, and the whole dash laid out as one app for playing and managing:
-      Home, Find, Library, You. The plan lists where every card goes. (Should)
+      Home, Find, Library, You. The plan lists where every card goes. **Built** (31 Dec): twelve kinds of rows, each can be hidden. Hits across
+      all listeners wait for a yes from the owner. (Should)
     - 79h. What the owner missed on the first try (31 Dec), one pull request each: ten seconds back and on, volume, shuffle, repeat,
       the whole queue and songs that fit after a single song; then the look and motion of the full view, then chapters of a
       mix on the progress bar (all built 31 Dec); then the player on the website. (Should)
@@ -1142,6 +1143,8 @@ with any check still to run on the server named.
       The list, the reasons and what is left out are in the plan. (Should for the first four, Could for the rest)
     - 79f. Windows: the same page, installed. (Could)
     - 79g. Android, only if the player is used daily **[owner]**. (Could)
+    - 79j. Popular here: a row of what this server's listeners play most, counting only those who agree, once four do. Planned (31 Dec) in
+      docs/designs/hits-79j.md, with the choices that are the owner's **[owner]**. First a count on the server **[PC]**. (Could)
     Done when the owner's normal listening at the computer happens in it.
 
 **Cloud queue, in order (14 Dec):** 35 personal removal, 27 forgot password, 40 Find page "Add to", 29 update
