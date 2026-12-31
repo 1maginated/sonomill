@@ -240,18 +240,55 @@ function start() {
 }
 
 // ------------------------------------------------------------------------------------------- onboarding
-const ONB = { step: 0, genres: [], artists: [], online: [], kept: [], skipped: [], wish: "", mode: "server", previews: [], i: 0, history: false };
-function steps(n) { $$("#onbSteps li").forEach((li, i) => li.classList.toggle("on", i === n)); }
+const ONB = { step: 0, genres: [], artists: [], online: [], kept: [], skipped: [], wish: "", mode: "server", previews: [], i: 0, history: false, how: false };
+// -1 is the question about the player, which stands in front only when it is asked
+function steps(n) { $("#onbHow").hidden = !ONB.how; $$("#onbSteps li").forEach((li, i) => li.classList.toggle("on", i === n + 1)); }
 function navButtons(btns) {
   const nav = $("#onbNav"); nav.innerHTML = "";
   for (const [label, fn, primary] of btns) { const b = document.createElement("button"); b.textContent = label; if (primary) b.className = "primary"; b.onclick = fn; nav.append(b); }
 }
 function toggleIn(arr, v) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); }
 
+// 31 Dec 2026 (roadmap 79): is this page a player too, or only for the library? Asked once where the admin allows the player: first in the
+// steps of a new listener, and on Home for one who is past those (home.js). Under You it can be changed any time (playing.js).
+const playerChoice = () => (window.SonoPlaying && window.SonoPlaying.get()) || (ME && ME.player) || null;
+function usePic(plays) {
+  const rows = (plays ? [12, 28, 44] : [12, 29, 46, 63]).map((y, i) => `<rect class="u2" x="40" y="${y}" width="10" height="10" rx="2.5"/><rect class="u2" x="55" y="${y + 3}" width="${[44, 34, 50, 38][i]}" height="4" rx="2"/>`
+    + (plays ? "" : `<path class="u3" d="M116 ${y + 1.5}v7M112.5 ${y + 5}h7"/>`)).join("");
+  const bar = plays ? '<rect class="u4" x="8" y="61" width="116" height="16" rx="8"/><path class="u5" d="M63.5 65.2v7.6l6-3.8z"/>' : "";
+  return `<svg viewBox="0 0 132 84" aria-hidden="true"><rect class="u0" width="132" height="84" rx="10"/><rect class="u1" x="8" y="8" width="24" height="${plays ? 48 : 68}" rx="5"/>${rows}${bar}</svg>`;
+}
+const USES = [[true, "Play music here", "Songs, mixes and your station play on this page, with a player at the bottom."],
+  [false, "Only manage my library", "Add music and look after your lists here. You listen in your own app."]];
+// now: what was chosen before, null = nothing yet
+const useChoice = (now) => `<div class="uses">${USES.map(([on, name, why]) => `<button type="button" class="use" data-use="${on ? 1 : 0}"${now == null ? "" : ` aria-pressed="${now === on}"`}>${usePic(on)}<span><b>${name}</b><span class="muted">${why}</span></span></button>`).join("")}</div>`;
+// true when it was saved; what went wrong is said by set()
+async function useAs(on) {
+  if (window.SonoPreview) { ME.player = await api("/api/play/choice", { on }); return true; }
+  await window.SonoPlaying.set({ on });
+  const p = window.SonoPlaying.get(); return !!p && p.asked && p.on === on;
+}
+function onbUse() {
+  show("onb"); steps(-1);
+  const p = playerChoice();
+  $("#onbBody").innerHTML = `<h1>How do you want to use this page?</h1>${useChoice(p.asked ? p.on : null)}<p class="muted small">You can change this any time, under You.</p>`;
+  const all = $$("#onbBody .use");
+  all.forEach((b) => b.onclick = async () => {
+    all.forEach((x) => { x.disabled = true; });
+    if (await useAs(b.dataset.use === "1")) return onbStart(true);
+    all.forEach((x) => { x.disabled = false; });
+  });
+  navButtons([["Skip setup", async () => { if (!playerChoice().asked) await useAs(false); onbSkip(); }]]);
+}
+
 // keep: Back from Artists keeps the genres already picked (21 Dec 2026, onboarding testing 18)
 async function onbStart(keep) {
+  if (keep !== true) {
+    const p = playerChoice();
+    Object.assign(ONB, { genres: [], artists: [], online: [], kept: [], skipped: [], wish: "", how: !!p && !p.asked });
+    if (ONB.how) return onbUse();
+  }
   show("onb"); steps(0);
-  if (keep !== true) Object.assign(ONB, { genres: [], artists: [], online: [], kept: [], skipped: [], wish: "" });
   $("#onbBody").innerHTML = "<p class='muted'>Loading genres...</p>";
   const d = await api("/api/onboarding/genres"); ONB.mode = d.mode;
   $("#onbBody").innerHTML = `<h1>What do you like?</h1>
@@ -259,7 +296,7 @@ async function onbStart(keep) {
     <div class="grid" id="gGrid">${d.genres.map((g) => { const on = ONB.genres.includes(g.genre); return `<button class="tile${on ? " on" : ""}" data-g="${esc(g.genre)}" aria-pressed="${on}">${esc(g.genre)}${g.count ? `<small>${g.count} songs</small>` : ""}</button>`; }).join("")}</div>
     <label>Anything you like that isn't here? <textarea id="wish" maxlength="300" placeholder="For example: Afro house, 90s R&B">${esc(ONB.wish || "")}</textarea></label>`;
   $$("#gGrid .tile").forEach((b) => b.onclick = () => { toggleIn(ONB.genres, b.dataset.g); b.classList.toggle("on"); b.setAttribute("aria-pressed", b.classList.contains("on")); });
-  navButtons([["Skip setup", onbSkip], ["Next", onbArtists, true]]);
+  navButtons([["Skip setup", onbSkip], ...(ONB.how ? [["Back", onbUse]] : []), ["Next", onbArtists, true]]);
 }
 
 async function onbArtists() {

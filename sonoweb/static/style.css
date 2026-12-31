@@ -270,6 +270,15 @@ input[type="range"] { padding: 0; border: 0; background: transparent; accent-col
 .pvbar span { flex: 1 1 240px; }
 .steps li { padding: 4px 12px; border-radius: 999px; background: var(--chip); color: var(--muted); }
 .steps li.on { background: var(--accent); color: var(--accent-text); }
+/* A player too, or only the library? (roadmap 79): two small pictures of the page, at the first sign-in and once on Home */
+.uses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); margin: var(--s4) 0; }
+.use { display: grid; align-content: start; justify-content: stretch; justify-items: start; gap: var(--s3); padding: var(--s4); border-radius: var(--r-tile); text-align: left; white-space: normal; }
+.use svg { width: 100%; max-width: 220px; height: auto; } .use > span { display: grid; gap: 2px; } .use b { font-size: var(--fs-lead); line-height: var(--lh-lead); } .use .muted { font-weight: 400; }
+.use rect { fill: currentColor; } .u0 { opacity: .07; } .u1 { opacity: .1; } .u2 { opacity: .3; } .u3 { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; opacity: .55; }
+.use .u4 { fill: var(--accent); } .use .u5 { fill: var(--accent-text); }
+.use[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+#hUse { margin-bottom: var(--s5); }
+@media (max-width: 767px) { .uses { grid-template-columns: minmax(0, 1fr); gap: var(--s3); } .use { grid-template-columns: 104px minmax(0, 1fr); align-items: center; } }
 /* first login, History step (roadmap 65 L1) */
 #histList { list-style: none; padding: 0; margin: 12px 0 0; }
 #histList li { margin: 0 0 10px; }

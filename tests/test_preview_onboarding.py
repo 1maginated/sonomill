@@ -120,8 +120,8 @@ out.closed = at();
 @unittest.skipUnless(page.NODE, "node is not installed")
 class ListenerLink(unittest.TestCase):
     def test_where_the_link_goes(self):
-        def url(host, here, public="", admin=None, enabled=True):
-            pg = {"enabled": enabled, "host": host, "port": 4541, "public_url": public}
+        def url(host, here, public="", admin=None, enabled=True, **more):
+            pg = dict({"enabled": enabled, "host": host, "port": 4541, "public_url": public}, **more)
             js = "const l = await import(%s); out.u = l.previewUrl(%s, {hostname: %s}, %s);" % (
                 json.dumps(LINK.as_uri()), json.dumps(pg), json.dumps(here), json.dumps(admin))
             return page.run(js)["u"]
@@ -132,6 +132,8 @@ class ListenerLink(unittest.TestCase):
         self.assertEqual(url("127.0.0.1", "192.168.1.9"), "")
         self.assertEqual(url("127.0.0.1", "x", admin={"home": "/sonomill/"}), "/sonomill/" + q)
         self.assertEqual(url("127.0.0.1", "localhost", enabled=False), "")
+        self.assertEqual(url("127.0.0.1", "localhost", player=True), "http://localhost:4541/" + q + "&player")
+        self.assertEqual(url("127.0.0.1", "x", admin={"home": "/sonomill/"}, player=False), "/sonomill/" + q)
 
 
 WALK = r"""
@@ -139,12 +141,13 @@ const fs = require('fs'), vm = require('vm');
 const app = fs.readFileSync(process.argv[2], 'utf8'), pv = fs.readFileSync(process.argv[3], 'utf8');
 const cut = (a, b) => app.slice(app.indexOf(a), app.indexOf(b));
 const els = {}; let nav = [], fetched = 0, shown = [];
+const uses = [1, 0].map(n => ({ dataset: { use: String(n) } }));
 const el = s => els[s] || (els[s] = { innerHTML: '', style: {}, dataset: {}, pause() {}, play() { throw new Error('played'); }, prepend() {}, append() {},
   setAttribute() {}, closest: () => el('li') });
 const ctx = { console, setTimeout: f => 0, clearTimeout() {}, encodeURIComponent, URLSearchParams,
-  $: s => (s === '#onbNav' ? { set innerHTML(v) { nav = []; }, append: b => nav.push(b) } : el(s)), $$: () => [],
+  $: s => (s === '#onbNav' ? { set innerHTML(v) { nav = []; }, append: b => nav.push(b) } : el(s)), $$: s => (s === '#onbBody .use' ? uses : []),
   document: { createElement: () => ({ style: {}, setAttribute() {}, append() {} }) }, fetch: () => { fetched++; throw new Error('fetched'); },
-  esc: s => String(s), U: p => p, toast() {}, sharedSong: () => false, ALIAS: {}, VIEW: '', BASE: '/', location: { replace() {} } };
+  esc: s => String(s), U: p => p, toast() {}, sharedSong: () => false, ALIAS: {}, VIEW: '', BASE: '/', location: { replace() {}, search: process.argv[4] || '' } };
 ctx.window = ctx; ctx.close = () => { ctx.closed = true; };
 vm.createContext(ctx);
 vm.runInContext(`let ME = null;
@@ -156,8 +159,14 @@ const tick = () => new Promise(r => setTimeout(r, 2));
 const press = async label => { const b = nav.find(x => x.textContent === label); if (!b) throw new Error(label + ' not in ' + nav.map(x => x.textContent)); b.onclick(); await tick(); };
 const h = () => (/<h1>(.*?)<\/h1>/.exec(el('#onbBody').innerHTML) || [])[1];
 (async () => {
-  const seen = [];
+  const seen = [], out = {};
   ctx.SonoPreview.start(); await tick(); seen.push(h());
+  if (process.argv[4]) {      // the player's question comes first, Back leads to it again, and it is asked once
+    const pressed = () => el('#onbBody').innerHTML.match(/aria-pressed="(true|false)"/g);
+    out.before = pressed(); out.nav = nav.map(x => x.textContent); await uses[0].onclick(); await tick(); seen.push(h()); await press('Back'); out.back = [h(), pressed()];
+    await uses[1].onclick(); await tick(); await press('Skip setup'); await press('Start again'); seen.push(h());
+    console.log(JSON.stringify(Object.assign(out, { seen, fetched }))); return;
+  }
   await press('Next'); seen.push(h()); await press('Next'); seen.push(h()); await press('Next'); seen.push(h());
   for (let i = 0; i < 3; i++) { el('#keepBtn').onclick(); await tick(); }
   seen.push(h()); await press('Search for songs'); seen.push(h());
@@ -170,14 +179,25 @@ const h = () => (/<h1>(.*?)<\/h1>/.exec(el('#onbBody').innerHTML) || [])[1];
 
 @unittest.skipUnless(page.NODE, "node is not installed")
 class ListenerPreview(unittest.TestCase):
-    def test_the_whole_first_sign_in_without_the_server(self):
+    def walk(self, *search):
         with tempfile.TemporaryDirectory() as d:
             f = pathlib.Path(d) / "walk.cjs"
             f.write_text(WALK, encoding="utf-8")
-            r = subprocess.run([page.NODE, str(f), str(STATIC / "app.js"), str(STATIC / "preview.js")], capture_output=True,
+            r = subprocess.run([page.NODE, str(f), str(STATIC / "app.js"), str(STATIC / "preview.js"), *search], capture_output=True,
                                text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
-        d = json.loads(r.stdout)
+        return json.loads(r.stdout)
+
+    def test_where_the_player_is_on_the_first_question_is_about_this_page(self):
+        d = self.walk("?preview=welcome&player")
+        ask = "How do you want to use this page?"
+        self.assertEqual(d["seen"], [ask, "What do you like?", "What do you like?"])
+        self.assertEqual((d["before"], d["nav"]), (None, ["Skip setup"]))                 # neither is chosen beforehand
+        self.assertEqual(d["back"], [ask, ['aria-pressed="true"', 'aria-pressed="false"']])
+        self.assertEqual(d["fetched"], 0)
+
+    def test_the_whole_first_sign_in_without_the_server(self):
+        d = self.walk()
         end = "That's the whole preview"
         self.assertEqual(d["seen"], ["What do you like?", "Pick some artists", "Bring your listening history", "Keep or skip",
                                      "You're all set", end, "What do you like?", end])

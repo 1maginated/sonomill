@@ -194,6 +194,9 @@ library, is asked at the first sign-in, and can change it either way at any time
   side by side, neither chosen beforehand. Skip setup leaves it at only the library, which is how the page works today.
 - **Listeners who already did the welcome steps, or never got them because they had music here,** see the same question once, as a
   card at the top of Home. Closing the card means only the library. It doesn't come back.
+- **As built (31 Dec 2026):** the answer is `asked` in `/api/me`, true once `on` was saved in any way, so a listener who used the switch
+  under You before isn't asked. The card has no close button: "Only manage my library" is the same press. While it stands there, the
+  question about long YouTube mixes waits. The admin's preview of a first sign-in shows the question when the player is on.
 - **Changing it later:** one switch on the You page, "Play music on this page". It works at once, without signing in again.
 - **Turning it off deletes nothing.** The song stops, and the queue, the station and what it learned are kept for the next time.
 - **It belongs to the account,** so it's the same on every device. It's kept with the listener's other Home choices.
@@ -279,7 +282,7 @@ listener's two switches; `player.js` (the playing), `playerview.js` (the look) a
 plays music here. `sonoweb/stationweb.py` feeds `station.py` and answers `/api/play/*`.
 
 1. The admin's switch is in Settings > Connections and starts off. With it on, a card on You asks "Use Sonomill as a player" and
-   "Songs in orbit". The question at the first sign-in comes later.
+   "Songs in orbit". The question at the first sign-in is described above.
 2. The station's card stands on top of Home. It can start from the whole library, a song or an artist. What was played before a new
    start still counts as heard, but doesn't steer.
 3. Not for me skips at once and is told to the server when Undo has gone. It holds until it is taken back; a page to take it back

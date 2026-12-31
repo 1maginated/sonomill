@@ -27,7 +27,7 @@
   // changes: {on, orbit, share}. The page follows at once and goes back if the server says no
   async function set(changes) {
     const before = mine;
-    mine = Object.assign({}, mine, changes); follow();
+    mine = Object.assign({}, mine, changes, "on" in changes ? { asked: true } : {}); follow();
     try { mine = await api("/api/play/choice", changes); if (changes.on) await run(); }
     catch (e) { mine = before; toast(e.message); if (mine.on) run().catch(() => {}); }       // back to a player that was just stopped
     follow();

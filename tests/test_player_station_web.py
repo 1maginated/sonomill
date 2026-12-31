@@ -100,10 +100,21 @@ class Station(base.ServerTest):
 
     # ---------------------------------------------------------------------------- the listener's choices
     def test_a_new_listener_has_no_player_until_they_switch_it_on(self):
-        self.assertEqual(self.me["player"], {"on": False, "orbit": True, "share": "balanced"})
-        self.assertEqual(self.post("choice", {"on": True, "share": "explore"}), {"on": True, "orbit": True, "share": "explore"})
+        self.assertEqual(self.me["player"], {"on": False, "orbit": True, "share": "balanced", "asked": False})
+        self.assertEqual(self.post("choice", {"on": True, "share": "explore"}), {"on": True, "orbit": True, "share": "explore", "asked": True})
         self.post("choice", {"orbit": False})
-        self.assertEqual(self.call("GET", "/api/me", cookie=self.ck)[1]["player"], {"on": True, "orbit": False, "share": "explore"})
+        self.assertEqual(self.call("GET", "/api/me", cookie=self.ck)[1]["player"], {"on": True, "orbit": False, "share": "explore", "asked": True})
+
+    def test_they_are_asked_until_they_said_yes_or_no(self):
+        asked = lambda: self.call("GET", "/api/me", cookie=self.ck)[1]["player"]["asked"]
+        self.assertFalse(self.post("choice", {"orbit": False})["asked"])               # that says nothing about playing here
+        self.assertFalse(asked())
+        self.assertEqual(self.post("choice", {"on": False}), {"on": False, "orbit": False, "share": "balanced", "asked": True})
+        self.assertTrue(asked())
+        self.post("choice", {"asked": False}, 400)
+        self.post("choice", {"orbit": True})
+        self.assertTrue(asked())
+        self.assertNotIn("asked", mydash._read_json(mydash._prefs_file("u7"))["player"])
 
     def test_a_choice_keeps_the_other_ones_and_is_kept_by_them(self):
         mydash.save_prefs("u7", {"tempo_in_mixes": mydash.TEMPO_CHOICES[0]})

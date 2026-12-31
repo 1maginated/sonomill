@@ -299,7 +299,7 @@ def page_address(path=None):
     s = load(path)
     from sonoweb import settings as S
     return {"enabled": bool(S.web()["enabled"]), "host": s["listener_web.host"], "port": s["listener_web.port"],
-            "public_url": s["listener_web.public_url"]}
+            "public_url": s["listener_web.public_url"], "player": bool(S.web().get("player"))}
 
 
 def needs_restart(keys):
