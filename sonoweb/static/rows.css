@@ -1,0 +1,90 @@
+/* rows.css - Home's rows on a page that plays music (static/rows.js, 31 Dec 2026, roadmap 79e). Fetched with the player.
+   Three rows stand on the wallpaper by themselves: Jump back in, Made for you and the stations. The others are cards. Songs are the rows of
+   mixes.js, laid out here in columns of four that scroll sideways, so a card of twenty songs is as high as four. */
+.hrows, .hpair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+.hrow { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); align-content: start; }
+.hrow.panel { border-radius: var(--r-card); }
+.hrow h2 { font-size: var(--fs-section); line-height: var(--lh-section); min-width: 0; text-wrap: balance; }
+.hrhead { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--s3); margin: 0; } .hrhead h2 { margin-inline-end: auto; }
+.hracts { display: flex; align-items: center; gap: var(--s1); flex: none; }
+.hracts .small-btn { margin-inline-end: var(--s2); } .hracts .fill, .hplay .fill, .hring .fill { fill: currentColor; }
+.hgo { width: 40px; min-height: 40px; padding: 0; border: 0; background: transparent; display: none; }
+@media (hover: hover) and (min-width: 768px) { .hgo { display: inline-grid; place-items: center; } .hrow[data-fits] .hgo, .hrow:has(> .hjump) .hgo { display: none; } }
+.sect.hrhead .hracts button { color: var(--on-wall); } .sect.hrhead .hracts button:hover:not(:disabled) { background: color-mix(in srgb, var(--on-wall) 14%, transparent); }
+.hgo:disabled { opacity: .3; }
+
+.hscroll { list-style: none; margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad); display: grid; grid-auto-flow: column; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--pad); scrollbar-width: none; }
+.hscroll::-webkit-scrollbar { display: none; }
+.hscroll > li { scroll-snap-align: start; }
+.hrow:not(.panel) > .hscroll { margin-inline: -4px; padding: 4px 4px 12px; scroll-padding-inline: 4px; }
+
+/* songs, four to a column (three on phones). A line under the artist says why, or when: it is the row's own quiet fact */
+.hsongs { grid-template-rows: repeat(4, auto); grid-auto-columns: min(100%, 380px); column-gap: var(--s4); }
+.hpair .hsongs { grid-template-rows: repeat(5, auto); grid-auto-columns: 100%; }
+.hrows .hsongs li { grid-template-columns: 52px minmax(0, 1fr) 40px 40px; grid-template-rows: auto auto; column-gap: var(--s3); min-height: 68px; padding: var(--s2); border: 0; align-content: center; }
+.hsongs li > :is(.sart, .heart, .dots) { grid-row: 1 / 3; } .hsongs .sart { width: 52px; height: 52px; }
+.hsongs .what { grid-row: 1; grid-column: 2; align-self: end; } .hsongs li:has(.splayed:empty) .what { grid-row: 1 / 3; align-self: center; }
+.hsongs .splayed { display: block; grid-row: 2; grid-column: 2; align-self: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-meta); }
+.hsongs .splayed:empty, .hsongs .stime { display: none; }
+.hsongs .heart { width: 40px; grid-column: 3; } .hsongs .dots { width: 40px; grid-column: 4; }
+
+/* songs as pictures: the same rows again, one beside the other. The heart and the dots wait under the pointer; on a phone a long press opens the menu */
+.hrows .hpics { grid-template-rows: auto; grid-auto-columns: 168px; column-gap: var(--s1); }
+.hrows .hpics li { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 0; align-content: start; }
+.hpics li > .sart { grid-row: auto; width: 100%; height: auto; aspect-ratio: 1; margin-bottom: var(--s2); } .hpics .sart .cover, .hpics .smark { border-radius: 12px; }
+.hpics li > :is(.what, .splayed) { grid-row: auto !important; grid-column: 1; align-self: start; }
+.hpics li > :is(.heart, .dots) { position: absolute; top: 14px; grid-area: auto; width: 40px; min-height: 40px; border-radius: var(--r-pill); background: var(--surface); color: var(--text); opacity: 0; }
+.hpics li > .dots { right: 14px; } .hpics li > .heart { left: 14px; } .hpics li > :is(.heart, .dots):focus-visible { opacity: 1; }
+@media (hover: hover) { .hpics li:hover > :is(.heart, .dots) { opacity: 1; } } @media (hover: none) { .hpics li > :is(.heart, .dots) { pointer-events: none; } }
+
+/* playlists, artists and albums: a press opens the page, the round button plays. One of them that plays keeps its button in sight */
+.htiles { grid-auto-columns: 176px; gap: var(--s1); }
+.htile { position: relative; }
+.hopen { display: grid; gap: var(--s3); width: 100%; min-height: 0; padding: var(--s2); border: 0; border-radius: var(--r-tile); background: transparent; text-align: left; font-weight: var(--fw-regular); align-content: start; }
+.hopen:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 7%, transparent); transform: none; }
+.hopen .cover { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; object-fit: cover; }
+.hopen .what { display: grid; min-width: 0; } .hopen .what > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hopen .what > span { color: var(--text-2); font-size: var(--fs-small); line-height: var(--lh-small); }
+.htile.is-artist .hopen { text-align: center; } .htile.is-artist .cover { border-radius: 50%; }
+.hplay { position: absolute; right: 16px; top: calc(100cqw - 58px); width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: var(--r-pill); background: var(--ink); color: var(--surface); box-shadow: var(--shadow-pop); display: grid; place-items: center; }
+.hplay:hover:not(:disabled) { background: var(--ink-raised); }
+.htile { container-type: inline-size; }
+.oncards .htile { padding: 4px; border-radius: var(--r-card); background: color-mix(in srgb, var(--surface) 84%, transparent); box-shadow: inset 0 0 0 1px var(--g-edge); } .oncards { gap: var(--s4); }
+.oncards .hopen .cover { border-radius: 14px; }
+@media (hover: hover) { .hplay { opacity: 0; translate: 0 4px; transition: opacity .18s, translate .25s var(--spring); } :is(.htile, .hchip):is(:hover, :focus-within, [data-on]) .hplay { opacity: 1; translate: 0 0; } }
+
+/* where they were: low and wide, two or three beside each other, nothing to scroll */
+.hjump { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s3); }
+.hchip { position: relative; border-radius: var(--r-tile); overflow: hidden; }
+.hchip .hopen { grid-template-columns: 60px minmax(0, 1fr); align-items: center; padding: 6px 60px 6px 6px; } .hchip .hopen .cover { width: 60px; border-radius: 12px; }
+.hchip.is-artist .cover { border-radius: 50%; }
+.hchip .hplay { top: 14px; right: 12px; box-shadow: none; }
+
+/* a station's artists on the ring of the mark; the ring turns a little under the pointer, and stays turned while that station plays */
+.hstations { grid-auto-columns: 232px; gap: var(--s4); }
+.hstation { display: grid; gap: var(--s4); width: 100%; height: 100%; min-height: 0; align-content: start; justify-items: center; padding: var(--s5) var(--s4); border: 0; border-radius: var(--r-card); text-align: center; background: color-mix(in srgb, var(--surface) 84%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.hstation:hover:not(:disabled) { transform: none; }
+.hstation b { font-size: var(--fs-title); line-height: var(--lh-title); text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.hring { --turn: 0deg; position: relative; width: 168px; aspect-ratio: 1; margin: 12px; border-radius: 50%; border: 1.5px solid var(--line-strong); rotate: var(--turn); transition: rotate .7s var(--spring); }
+.hring > .cover { --a: 0deg; position: absolute; inset: calc(50% - 34px); width: 68px; height: 68px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 4px var(--surface); transform: rotate(var(--a)) translateY(-84px) rotate(calc(-1 * var(--a))); rotate: calc(-1 * var(--turn)); transition: rotate .7s var(--spring); }
+.hring > .cover:nth-child(1) { width: 84px; height: 84px; inset: calc(50% - 42px); --a: -38deg; }
+.n3 > .cover:nth-child(2) { --a: 88deg; } .n3 > .cover:nth-child(3) { --a: 200deg; }
+.n4 > .cover:nth-child(2) { --a: 58deg; } .n4 > .cover:nth-child(3) { --a: 142deg; } .n4 > .cover:nth-child(4) { --a: 226deg; }
+.n2 > .cover:nth-child(2) { --a: 142deg; }
+.hring > i { position: absolute; inset: calc(50% - 22px); display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: var(--surface); rotate: calc(-1 * var(--turn)); transition: rotate .7s var(--spring); }
+@media (hover: hover) { .hstation:hover .hring { --turn: 24deg; } } .hstation[data-on] .hring { --turn: 24deg; border-color: var(--ink); }
+
+.hfoot { margin: 0; text-align: center; }
+@media (min-width: 1100px) { .hpair:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) {
+  .hsongs, .hpair .hsongs { grid-template-rows: repeat(3, auto); grid-auto-columns: calc(100% - 28px); column-gap: var(--s2); }
+  .hrows .hsongs li { grid-template-columns: 52px minmax(0, 1fr) 44px; margin: 0; padding-inline: 0; } .hsongs .dots { grid-column: 3; width: 44px; }
+  .hrows .hpics { grid-template-rows: auto; grid-auto-columns: 148px; column-gap: var(--s2); } .hrows .hpics li { grid-template-columns: minmax(0, 1fr); }
+  .htiles { grid-auto-columns: 148px; } .oncards { gap: var(--s3); }
+  .hjump { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); } .hjump .hplay { display: none; } .hjump > :nth-child(n + 7) { display: none; }
+  .hchip .hopen { grid-template-columns: 52px minmax(0, 1fr); gap: var(--s2); padding: 4px 8px 4px 4px; } .hchip .hopen .cover { width: 52px; } .hchip .hopen .what > span { display: none; } .hchip .hopen b { font-size: var(--fs-body); line-height: var(--lh-body); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .nowline > button { width: 44px; padding: 0; flex: none; } .nowline > button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }      /* the song's name needs the room */
+  .hstations { grid-auto-columns: 208px; gap: var(--s3); } .hrow:not(.panel) > .hscroll { margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
+}
+:root[data-calm] :is(.hring, .hring > *, .hplay) { transition: none; } :root[data-calm] .hstation:hover .hring { --turn: 0deg; }
+@media (prefers-reduced-motion: reduce) { .hring, .hring > *, .hplay { transition: none; } .hstation:hover .hring { --turn: 0deg; } }

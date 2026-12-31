@@ -1458,6 +1458,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/me/reset":
             from sonoweb import resetweb
             return resetweb.mine(self, sys.modules[__name__], self._session(), ApiError)
+        if path == "/api/home/rows":                                  # 31 Dec 2026 (roadmap 79e): Home on a page that plays music
+            from sonoweb import homerows, playweb
+            s = self._session(listener=True)
+            if not playweb.on(S.web()):
+                raise ApiError(404, "The player is off.")
+            return homerows.rows(s["user"], ApiError)
         if path == "/api/home":                                       # 30 Nov 2026 (#17): the listener's own dashboard
             s = self._session(listener=True)
             if not S.dash()["enabled"]:
@@ -1712,6 +1718,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/playlists/refresh":                          # 15 Dec 2026 (item 28c): Refresh now on a Daily mix
             from sonoweb import playlistweb
             return playlistweb.refresh(self._session(), body, ApiError, log)
+        if path == "/api/home/rows":                                  # 31 Dec 2026 (roadmap 79e)
+            from sonoweb import homerows, playweb
+            if not playweb.on(S.web()):
+                raise ApiError(404, "The player is off.")
+            return homerows.save(self._session(listener=True)["user"], body, ApiError)
         if path.startswith("/api/home/"):                            # 30 Nov 2026 (#17): always the session's own uid
             s = self._session(listener=True)
             if not S.dash()["enabled"]:

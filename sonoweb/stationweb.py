@@ -7,7 +7,7 @@ GET  /api/play/station          {"state", "songs"}: how many songs the station c
 POST /api/play/more             {"queue", "n", "share", "start", "begun"} -> {"state", "songs", "ask", "begun"}
     queue   the song ids that are playing or waiting already, in order; n: how many more the page wants
     share   favourites, balanced or explore: how much of it is familiar
-    start   {"song": id} or {"artist": name}: what the listener started the station from. The first answer begins with it
+    start   {"song": id}, {"artist": name} or {"artists": [up to 4 names]}: what the listener started the station from. The first answer begins with it
     begun   when this station started, from the answer that started it: what was played before no longer steers the station
     songs   as in a search answer, with "why": a true line about the pick, or ""
     ask     after six skips in a row the station stops guessing: songs to start again from
@@ -29,7 +29,7 @@ SITTING = 1800                      # half an hour without music starts a new si
 LOOK_BACK = 12 * 3600
 MOST, QUEUE = 25, 50                # songs in one answer; ids the page may send
 FRESH = 300                         # seconds a listener's history is kept before it is read again
-STARTS = 5                          # songs that stand for an artist
+STARTS, TOGETHER = 5, 4             # songs that stand for an artist, and artists one station can start from
 KEEP_PICKS = 400 * 86400
 AGO = 60 * 86400                    # not played for this long is worth saying
 
@@ -177,8 +177,9 @@ def _started_from(body, snap, lib, songs, ApiError):
         if not row or row[0] not in songs.pos:
             raise ApiError(404, "That song isn't in your library any more.")
         return [row[0]]
-    name = str(s.get("artist") or "").strip().lower()
-    keys = [r[0] for r in snap.songs.values() if name and r[1] == lib and r[5] == name and r[0] in songs.pos]
+    many = s.get("artists")
+    names = {str(n or "").strip().lower() for n in (many[:TOGETHER] if isinstance(many, list) else [s.get("artist")])} - {""}
+    keys = [r[0] for r in snap.songs.values() if r[1] == lib and r[5] in names and r[0] in songs.pos]
     if not keys:
         raise ApiError(404, "There are no songs by them in your library.")
     return sorted(set(keys))
@@ -191,6 +192,18 @@ def _begin_with(start, songs, taste, blocked, rng):
         return start[0]
     rested = [k for k in ok if not taste.resting[songs.pos[k]]]
     return str(rng.choice(rested or ok or start))
+
+
+def _guides(start, songs, taste):
+    """The STARTS songs that stand for what the station was started from: the most played ones, each artist's in turn."""
+    if len(start) <= STARTS:
+        return start
+    turn, order = {}, []
+    for k in sorted(start, key=lambda k: -taste.count[songs.pos[k]]):
+        a = int(songs.artists[songs.pos[k]])
+        turn[a] = turn.get(a, 0) + 1
+        order.append((turn[a], len(order), k))
+    return [k for _turn, _n, k in sorted(order)[:STARTS]]
 
 
 def more(user, body, ApiError, now=None, rng=None):
@@ -231,7 +244,7 @@ def more(user, body, ApiError, now=None, rng=None):
                 first = _begin_with(start, songs, taste, blocked, rng)
                 picks, queue = [{"id": first, "chance": 1.0, "pool": "start", "by": "start", "why": None}], [first]
                 n -= 1
-            guides = start if len(start) <= STARTS else sorted(start, key=lambda k: -taste.count[songs.pos[k]])[:STARTS]
+            guides = _guides(start, songs, taste)
             rule = station_score.chosen(uid)
             got = station.more(songs, taste, plays, queue, len(queue) + n, rng, guides, blocked, share, rule)
             picks += got["picks"]
