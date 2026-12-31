@@ -318,6 +318,20 @@ plays music here. `sonoweb/stationweb.py` feeds `station.py` and answers `/api/p
 7. **Not for me and More like this are small** in the full view, on one line with shuffle, repeat and the volume.
 8. Without sound data (the vectors behind Instant Mix) the songs that follow go by genre and habit only.
 
+**Look and motion (31 Dec 2026).** The owner found the full view "way too frosted and flat" and asked for liquid glass in the song's
+colours and far more movement, with the switch for calm motion turning it off. `static/playerlook.js` has the colours and the movements.
+
+1. **Colours:** up to three hues are read from the cover. Only the hue and its strength are taken over; how light they are is fixed for light
+   and for dark mode, so words read at 4.5:1 on any cover (`tests/test_player_look.py`). A grey cover stays grey. Buttons stay black or white.
+2. **The ground** is the orbit once more, as large as the window: a planet and its ring in those colours. It gives the glass something to
+   bend. A blurred cover, as before, left nothing to see through the glass.
+3. **Glass:** thin, little blur, a bright rim. Its edge bends what is behind it in Chrome and Edge only; Safari and Firefox can't draw that and
+   show the rim and the sheen. The glass slider under You still sets how frosted it is.
+4. **Movement says something:** the ring sways and the ground drifts only while music plays; the next song comes nearer as this one ends; the
+   cover sinks back when paused; the bar grows into the full view and back; queue rows glide to their new place.
+5. Calm motion, or a device that asks for less movement, stops all of it.
+6. Tried in Chrome and WebKit on Linux at 320 to 1920 px. Not tried: a real phone (battery, smoothness) and real covers.
+
 ### What other players can do, and what comes next here
 
 Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/feishin/release/v1.0.0-beta.1),

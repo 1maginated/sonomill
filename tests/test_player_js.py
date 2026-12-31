@@ -321,7 +321,7 @@ class Page(unittest.TestCase):
     def test_only_the_small_file_is_on_the_page(self):
         html = (STATIC / "index.html").read_text(encoding="utf-8")
         self.assertIn("static/playing.js", html)
-        for f in ("player.js", "playerview.js", "player.css"):
+        for f in ("player.js", "playerlook.js", "playerview.js", "player.css"):
             self.assertNotIn("static/" + f, html)
             self.assertTrue((STATIC / f).is_file())
 
@@ -330,7 +330,7 @@ class Page(unittest.TestCase):
         self.assertNotRegex((STATIC / "player.js").read_text(encoding="utf-8"), r"seek(backward|forward):")
 
     def test_no_inline_styles_and_no_raw_colours(self):
-        for f in ("playing.js", "playerview.js"):
+        for f in ("playing.js", "playerlook.js", "playerview.js"):
             self.assertNotRegex((STATIC / f).read_text(encoding="utf-8"), r"style=\"|<style")
         css = (STATIC / "player.css").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b(?=[;, )])", css), [])

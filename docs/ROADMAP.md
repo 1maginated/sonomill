@@ -1136,7 +1136,7 @@ with any check still to run on the server named.
       Home, Find, Library, You. The plan lists where every card goes. **Built** (31 Dec): twelve kinds of rows, each can be hidden. Hits across
       all listeners wait for a yes from the owner. (Should)
     - 79h. What the owner missed on the first try (31 Dec), one pull request each: ten seconds back and on, volume, shuffle, repeat,
-      the whole queue and songs that fit after a single song; then the look and motion of the full view; then chapters of a
+      the whole queue and songs that fit after a single song; then the look and motion of the full view (both built 31 Dec); then chapters of a
       mix on the progress bar; then the player on the website. (Should)
     - 79i. What other players have, in this order: sort Up next, Play last and what played before; words that move along; even
       loudness; take back Not for me; the queue on another device; songs kept on the device; speed.
