@@ -247,8 +247,9 @@
   const toPart = (i) => { if (parts[i]) P.seek(parts[i].start); };
   function partsSheet() {
     if (!parts.length) return;
+    const song = told;                                              // the next song may have begun while the list was open
     dlg.innerHTML = `<h2 id="plDlgT">In this mix</h2><p class="muted small">${esc(g().now.title)}</p><ol class="pllist plparts">${parts.map((p, i) => `<li><button type="button" class="plrow" data-n="${i}"${i === partAt ? ' aria-current="true"' : ""}><span class="plt">${clock(p.start)}</span><span class="what"><b>${esc(p.title || nameOf(i))}</b><span>${esc(p.artist)}</span></span></button></li>`).join("")}</ol><div class="row end"><button type="button" data-shut>Close</button></div>`;
-    dlg.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; dlg.close(); if (b.dataset.n) toPart(+b.dataset.n); };
+    dlg.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; dlg.close(); if (b.dataset.n && told === song) toPart(+b.dataset.n); };
     openSheet(); const on = dlg.querySelector("[aria-current]"); if (on) { on.scrollIntoView({ block: "center" }); on.focus({ preventScroll: true }); }
   }
   // the small label over the bar: the time there, and the part
