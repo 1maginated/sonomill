@@ -11,6 +11,7 @@
 
   function answer(path, body) {
     const p = path.split("?")[0];
+    if (p === "/api/play/choice") return Object.assign({ orbit: true, share: "balanced", asked: true }, body);
     if (p === "/api/onboarding/genres") return { mode: "server", genres: GENRES.map(([genre, count]) => ({ genre, count })) };
     if (p === "/api/onboarding/artists") return { mode: "server", artists: ARTISTS.map(([artist, count]) => ({ artist, count })) };
     if (p === "/api/onboarding/artist_search") {
@@ -46,7 +47,8 @@
   window.SonoPreview = {
     answer: async (path, body) => answer(path, body),
     start() {
-      ME = { user: { name: "New listener", username: "", listener: true, role: "user" }, onboarding: { enabled: true, done: false }, requests: {} };
+      ME = { user: { name: "New listener", username: "", listener: true, role: "user" }, onboarding: { enabled: true, done: false }, requests: {},
+        player: /[?&]player\b/.test(location.search) ? { on: false, orbit: true, share: "balanced", asked: false } : null };     // the link says whether the server has the player on
       bar(); onbStart();
     },
     // app.js show(): the steps are over (finished or skipped) and would open Find or Home
