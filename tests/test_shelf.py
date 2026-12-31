@@ -27,7 +27,7 @@ SONGS = [song(1, "Undertow", playCount=2), song(2, "\u00c9clair", "Juno", "Rooms
 class Navidrome:
     def __init__(self, songs=SONGS):
         self.songs, self.calls, self.scan, self.down = list(songs), [], "a", False
-        self.folders, self.refused = [1, 2], False
+        self.folders, self.refused, self.count = [1, 2], False, len(songs)      # count is the whole server's, whoever asks
 
     def __call__(self, sub, view, **k):
         self.calls.append((view, k))
@@ -38,7 +38,7 @@ class Navidrome:
         if view == "getMusicFolders.view":
             return {"musicFolders": {"musicFolder": [{"id": i, "name": "L%d" % i} for i in self.folders]}}
         if view == "getScanStatus.view":
-            return {"scanStatus": {"lastScan": self.scan, "count": len(self.songs)}}
+            return {"scanStatus": {"lastScan": self.scan, "count": self.count}}
         at, n = k["songOffset"], k["songCount"]
         return {"searchResult3": {"song": self.songs[at:at + n]}}
 
