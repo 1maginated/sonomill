@@ -29,11 +29,11 @@
   const call = (b, words) => { if (b.getAttribute("aria-label") !== words) { b.setAttribute("aria-label", words); b.title = words; } };
   const art = (s, size) => (s && s.cover ? U("/api/cover/") + encodeURIComponent(s.cover) + (size ? "?size=800" : "") : "");
   const pic = (s, cls, size, lazy) => (art(s) ? `<img class="${cls}" alt=""${lazy ? ' loading="lazy" decoding="async"' : ""} src="${art(s, size)}">` : `<span class="${cls} plblank">${ic("disc")}</span>`);
-  const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  const two = (n) => String(n).padStart(2, "0"), clock = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ":" + two(m) : m) + ":" + two(s % 60); };
   const make = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; };
   const title = (st) => (st.start && st.start.label ? "Songs like " + st.start.label : "Your station");
   const wide = matchMedia("(min-width: 1100px)"), phone = matchMedia("(max-width: 767px)");
-  const place = () => `<input type="range" class="plrange" data-plr="seek" min="0" max="1000" value="0" step="1" aria-label="Position in the song">`;
+  const place = () => `<span class="plseek"><i class="plcuts" aria-hidden="true"></i><input type="range" class="plrange" data-plr="seek" min="0" max="1000" value="0" step="1" aria-label="Position in the song"><span class="pltip" aria-hidden="true" hidden><b></b><span></span></span></span>`;
 
   // ------------------------------------------------------------------------------------------ the orbit
   const RING = (half) => `<svg class="plring ${half}" viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-18 50 50)">${half === "front" ? '<path class="under" pathLength="1" d="M3 50A47 17 0 0 0 97 50"/><path pathLength="1" d="M3 50A47 17 0 0 0 97 50"/>' : '<path pathLength="1" d="M3 50A47 17 0 0 1 97 50"/>'}</g></svg>`;
@@ -108,7 +108,7 @@
       <div class="pltop"><div class="glass plclear">${btn("close", "down", "Close the player")}</div><p><span class="muted">Playing from</span><b data-from></b></p><div class="glass plclear">${btn("sleep", "moon", "Sleep timer")}${btn("dots", "dots", "More for this song")}</div></div>
       <div class="plbody"><div class="plstage"></div>
         <div class="plside"><div class="pltxt"><div><h2 data-title></h2><p data-artist></p></div><p class="plwhy" data-why></p></div>
-          <div class="plprog">${place()}${TIMES("")}</div>${CTL.replace("plctl", "plctl plbigc glass plclear lens")}
+          <div class="plprog">${place()}${TIMES('<button type="button" class="plpart" data-pl="parts" hidden><b></b><span></span></button>')}</div>${CTL.replace("plctl", "plctl plbigc glass plclear lens")}
           <div class="pltools glass plclear lens">${btn("no", "no", "Not for me")}${btn("more", "more", "More like this")}${ORDER}${VOL}${btn("queue", "queue", "Queue", "plib plq")}</div>
           <button type="button" class="plnx" data-pl="queue" aria-label="Next in the queue"><span class="muted small">Next</span><span data-nart></span><span class="what"><b data-ntitle></b><span data-nartist></span></span></button></div></div></section>`);
   const queue = make(`<aside class="plqueue glass thick lens" id="plQueue" aria-label="Queue" hidden>
@@ -150,9 +150,9 @@
     looks(st);
     bar.hidden = !st.live || !s; document.documentElement.toggleAttribute("data-player", !bar.hidden);
     if (!s && open && !st.busy) closeFull();
-    each("[data-title]", (el) => { el.textContent = s ? s.title : "Finding your next song"; }); each("[data-artist]", (el) => { el.textContent = s ? s.artist : ""; });
+    each("[data-title]", (el) => { el.textContent = s ? s.title : "Finding your next song"; }); put(full, "[data-artist]", s ? s.artist : ""); if (partAt < 0) put(bar, "[data-artist]", s ? s.artist : "");
     if (told !== (s ? s.id : "")) { told = s ? s.id : ""; bar.querySelector("[data-art]").innerHTML = pic(s, "plth"); K.paint(art(s), [bar, full, queue]);
-      for (const el of [...bar.querySelectorAll(".what > *"), ...full.querySelectorAll(".pltxt h2, .pltxt p")]) K.swap(el, 22 * side); side = 1; }
+      for (const el of [...bar.querySelectorAll(".what > *"), ...full.querySelectorAll(".pltxt h2, .pltxt p")]) K.swap(el, 22 * side); side = 1; findParts(s); }
     put(full, "[data-why]", (s && st.from === "station" && s.why) || "");
     put(full, "[data-from]", st.from === "station" ? title(st) : st.from === "next" ? "Up next" : st.from === "list" && st.of ? st.of.name.charAt(0).toUpperCase() + st.of.name.slice(1) : "Your library");
     if (s) bigLook.draw(s, after);
@@ -212,10 +212,51 @@
   }
   function drawTime() {
     const st = g(), part = st.length ? Math.min(1, st.at / st.length) : 0;
+    drawPart(st);
     each("[data-at]", (el) => { el.textContent = clock(st.at); }); each("[data-len]", (el) => { el.textContent = clock(st.length); });
-    each('[data-plr="seek"]', (r) => { if (r.dataset.held) return; r.value = Math.round(part * 1000); r.style.setProperty("--p", part * 100 + "%"); r.setAttribute("aria-valuetext", `${clock(st.at)} of ${clock(st.length)}`); });
+    each('[data-plr="seek"]', (r) => { if (r.dataset.held) return; r.value = Math.round(part * 1000); r.parentNode.style.setProperty("--p", part * 100 + "%"); r.setAttribute("aria-valuetext", `${clock(st.at)} of ${clock(st.length)}${partAt < 0 ? "" : ", " + nameOf(partAt)}`); });
     bar.querySelector(".plhair").style.setProperty("--p", part * 100 + "%");
     if (bigLook) { bigLook.go(part); homeLook.go(st.from === "station" ? part : 0); }
+  }
+  // ------------------------------------------------------------------------------------------ the parts of a long mix (/api/play/chapters)
+  const LONG = 355, PARTS = new Map(); let parts = [], partAt = -1;           // seconds from which a file can have parts (mix_detect.py); by song id; those of this song, and which one plays
+  const partOf = (at) => parts.findLastIndex((p) => at >= p.start);
+  const nameOf = (i) => { const p = parts[i]; return !p ? "" : p.title ? (p.artist ? p.artist + " - " : "") + p.title : "Part " + (i + 1); };
+  async function findParts(s) {
+    setParts([]);
+    if (!s || !(s.duration >= LONG)) return;
+    try { if (!PARTS.has(s.id)) PARTS.set(s.id, (await api("/api/play/chapters/" + encodeURIComponent(s.id))).parts); } catch (e) { return; }        // the bar does without; asked again next time
+    if (told === s.id) { setParts(PARTS.get(s.id)); drawTime(); }
+  }
+  function setParts(list) {
+    const len = (g().now || {}).duration || 0; parts = list.filter((p) => p.start < len); partAt = -1; if (parts.length < 2) parts = [];
+    const gap = parts.length > 40 ? 1.5 : 3, cuts = parts.slice(1).map((p) => p.start / len * 100);
+    each(".plseek", (el) => {
+      el.toggleAttribute("data-parts", !!parts.length);
+      if (parts.length) el.style.setProperty("--cuts", `linear-gradient(90deg, ${cuts.map((c, i) => `black ${i ? `calc(${cuts[i - 1].toFixed(3)}% + ${gap}px)` : "0%"} ${c.toFixed(3)}%, transparent ${c.toFixed(3)}% calc(${c.toFixed(3)}% + ${gap}px)`).join(", ")}, black calc(${cuts.at(-1).toFixed(3)}% + ${gap}px))`);
+    });
+    full.querySelector(".plpart").hidden = !parts.length; put(bar, "[data-artist]", g().now ? g().now.artist : "");
+  }
+  function drawPart(st) {
+    const i = parts.length ? Math.max(0, partOf(st.at)) : -1; if (i === partAt) return;
+    const way = i > partAt ? 14 : -14; partAt = i; if (i < 0) return;
+    const b = full.querySelector(".plpart"), line = bar.querySelector("[data-artist]");
+    put(b, "b", nameOf(i)); put(b, "span", `${i + 1} of ${parts.length}`); line.textContent = nameOf(i); call(b, `${nameOf(i)}, part ${i + 1} of ${parts.length}. Show all parts`);
+    K.swap(b.firstChild, way); K.swap(line, way);
+  }
+  const toPart = (i) => { if (parts[i]) P.seek(parts[i].start); };
+  function partsSheet() {
+    if (!parts.length) return;
+    const song = told;                                              // the next song may have begun while the list was open
+    dlg.innerHTML = `<h2 id="plDlgT">In this mix</h2><p class="muted small">${esc(g().now.title)}</p><ol class="pllist plparts">${parts.map((p, i) => `<li><button type="button" class="plrow" data-n="${i}"${i === partAt ? ' aria-current="true"' : ""}><span class="plt">${clock(p.start)}</span><span class="what"><b>${esc(p.title || nameOf(i))}</b><span>${esc(p.artist)}</span></span></button></li>`).join("")}</ol><div class="row end"><button type="button" data-shut>Close</button></div>`;
+    dlg.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; dlg.close(); if (b.dataset.n && told === song) toPart(+b.dataset.n); };
+    openSheet(); const on = dlg.querySelector("[aria-current]"); if (on) { on.scrollIntoView({ block: "center" }); on.focus({ preventScroll: true }); }
+  }
+  // the small label over the bar: the time there, and the part
+  function tip(el, share) {
+    const box = el.querySelector(".pltip"), n = g().length, at = share * n; box.hidden = !n; if (!n) return;
+    put(box, "b", parts.length ? nameOf(Math.max(0, partOf(at))) : ""); put(box, "span", clock(at));
+    const w = el.offsetWidth, half = box.offsetWidth / 2; box.style.setProperty("--left", Math.max(half, Math.min(w - half, share * w)) + "px");
   }
   function drawVolume() {
     const st = g(), v = st.muted ? 0 : Math.round(st.vol * 100);
@@ -317,7 +358,7 @@
 
   // ------------------------------------------------------------------------------------------ presses
   const ACTS = {
-    toggle: P.toggle, prev: () => { side = -1; P.prev(); side = 1; }, skip: () => P.skip(), back10: () => P.nudge(-10), on10: () => P.nudge(10), shuffle: () => P.setShuffle(!g().shuffle), no: P.notForMe, more: P.moreLike, clear: P.clearNext, clearlist: P.clearList, full: openFull, close: () => closeFull(), sleep: sleepSheet, dots: songSheet, from: fromSheet,
+    toggle: P.toggle, prev: () => { side = -1; P.prev(); side = 1; }, skip: () => P.skip(), back10: () => P.nudge(-10), on10: () => P.nudge(10), shuffle: () => P.setShuffle(!g().shuffle), no: P.notForMe, more: P.moreLike, clear: P.clearNext, clearlist: P.clearList, full: openFull, parts: partsSheet, close: () => closeFull(), sleep: sleepSheet, dots: songSheet, from: fromSheet,
     repeat: () => { const st = g(); P.setRepeat(!st.repeat ? (st.of ? "list" : "one") : st.repeat === "list" ? "one" : ""); },
     mute: () => P.volume(null, !g().muted), queue: () => showQueue(queue.hidden), closeq: () => showQueue(false),
     station: () => { const st = g(); if (st.now && st.from === "station") P.toggle(); else P.playStation(st.start, null); },
@@ -340,14 +381,17 @@
   queue.querySelector("[data-keep]").addEventListener("change", (e) => P.setKeep(e.target.checked));
   for (const r of [...bar.querySelectorAll("[data-plr]"), ...full.querySelectorAll("[data-plr]")]) {
     const seek = r.dataset.plr === "seek";
-    r.addEventListener("input", () => { r.style.setProperty("--p", (seek ? r.value / 10 : r.value) + "%"); if (seek) { r.dataset.held = "1"; each("[data-at]", (el) => { el.textContent = clock(r.value / 1000 * g().length); }); } else P.volume(r.value / 100, false); });
+    r.addEventListener("input", () => { (seek ? r.parentNode : r).style.setProperty("--p", (seek ? r.value / 10 : r.value) + "%"); if (seek) { r.dataset.held = "1"; tip(r.parentNode, r.value / 1000); each("[data-at]", (el) => { el.textContent = clock(r.value / 1000 * g().length); }); } else P.volume(r.value / 100, false); });
     if (!seek) continue;
+    r.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && !r.dataset.held) { const b = r.getBoundingClientRect(); tip(r.parentNode, Math.min(1, Math.max(0, (e.clientX - b.left) / b.width))); } });
+    for (const off of ["pointerleave", "pointerup", "pointercancel", "blur", "keyup"]) r.addEventListener(off, () => { r.parentNode.querySelector(".pltip").hidden = true; });
     r.addEventListener("change", () => { delete r.dataset.held; P.seek(r.value / 1000 * g().length); });
     // let go where it was picked up, there is no change to hear about: the slider still has to follow the song again
     for (const up of ["pointerup", "pointercancel", "blur"]) r.addEventListener(up, () => setTimeout(() => { if (r.dataset.held) { delete r.dataset.held; drawTime(); } }, 150));
     // a thousandth of a song is no step for a keyboard
     r.addEventListener("keydown", (e) => {
       const st = g(), to = { ArrowRight: st.at + 5, ArrowUp: st.at + 5, ArrowLeft: st.at - 5, ArrowDown: st.at - 5, PageUp: st.at + 30, PageDown: st.at - 30 }[e.key];
+      if (parts.length && (e.key === "PageUp" || e.key === "PageDown")) { e.preventDefault(); return toPart(Math.max(0, e.key === "PageUp" ? Math.min(partAt + 1, parts.length - 1) : st.at - parts[partAt].start > 3 ? partAt : partAt - 1)); }
       if (to != null) { e.preventDefault(); P.seek(Math.min(to, Math.max(0, st.length - 1))); }
     });
   }

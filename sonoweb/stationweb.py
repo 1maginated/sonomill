@@ -4,6 +4,8 @@ sonomill/mixes/station.py says which song comes next; this file feeds it with wh
 songs it can play. Everything answers only while listener_web.player is on, and always for the session's own listener.
 
 GET  /api/play/station          {"state", "songs"}: how many songs the station can choose from
+GET  /api/play/chapters/<id>    {"parts": [{"start", "artist", "title"}]}: the parts of a long mix, as its chapters name them; [] for any
+                                other song (roadmap 79h). They come from the nightly mix-detect, so a new mix has them the next day
 POST /api/play/more             {"queue", "n", "share", "start", "begun"} -> {"state", "songs", "ask", "begun"}
     queue   the song ids that are playing or waiting already, in order; n: how many more the page wants
     share   favourites, balanced or explore: how much of it is familiar
@@ -295,6 +297,24 @@ def about(user):
     return {"state": "ready", "songs": sum(1 for at, _k in snap.by_key if at == lib)}
 
 
+def chapters(user, song, ApiError):
+    """The parts of a mix, for a song this listener may see: Navidrome is asked with their own login first."""
+    from sonomill.core import ndread, songkey
+    from sonomill.listening import mixsongs
+    if not playweb.SONG_ID.fullmatch(song):
+        raise ApiError(400, "Bad request.")
+    try:
+        ndclient.Subsonic(user).call("getSong.view", id=song)
+    except ndclient.NDError as e:
+        raise ApiError(404, "That song isn't in your library any more.") if e.code == 70 else ApiError(503, "The music server isn't answering. Try again in a minute.") from None
+    con = ndread.connect(row_factory=None)
+    try:
+        row = con.execute("select path from media_file where id = ?", (song,)).fetchone()
+    finally:
+        con.close()
+    return {"parts": [{"start": round(at, 1), "artist": artist, "title": title} for at, artist, title in (mixsongs.parts_of(songkey.of(row[0] or "")) if row else [])]}
+
+
 def mark(user, body, ApiError, now=None):
     song, kind, on = str(body.get("song") or ""), str(body.get("kind") or ""), body.get("on") is not False
     if not playweb.SONG_ID.fullmatch(song) or kind not in ("no", "more"):
@@ -317,6 +337,8 @@ def mark(user, body, ApiError, now=None):
 def route_get(user, path, ApiError):
     if path == "/api/play/station":
         return about(user)
+    if path.startswith("/api/play/chapters/"):
+        return chapters(user, path.rsplit("/", 1)[1], ApiError)
     raise ApiError(404, "Not found.")
 
 

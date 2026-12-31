@@ -69,6 +69,35 @@ class Segments(unittest.TestCase):
         self.assertEqual(h(1000, 400, 99999, following=1010), 200)          # or half
 
 
+class Parts(unittest.TestCase):
+    """What the player's progress bar shows: every part, also those that name no song."""
+
+    def test_every_chapter_keeps_its_place(self):
+        got = mixsongs.parts({"seconds": 600, "chapters": [[200, "02. Beta Crew \u2013 Second Wind"], [0, "Intro"], [100, "00:01:40 Alpha Band - First Light"], [900, "after the end"], ["x", "bad"]]})
+        self.assertEqual(got, [(0.0, "", "Intro"), (100.0, "", "Alpha Band - First Light"), (200.0, "", "Beta Crew - Second Wind")])
+
+    def test_a_nameless_chapter_gets_the_name_its_sound_gave(self):
+        got = mixsongs.parts({"seconds": 300, "chapters": [[0, "Track 1"], [100, "Track 2"], [200, "3"]], "found": [[105.0, 190.0, "Xan", "Two"]]})
+        self.assertEqual(got, [(0.0, "", "Track 1"), (100.0, "Xan", "Two"), (200.0, "", "3")])
+
+    def test_a_mix_without_chapters_has_what_was_recognised(self):
+        got = mixsongs.parts({"seconds": 900, "chapters": [], "found": [[200.0, 410.0, "Xan", "Two"], [5.0, 195.0, "Ada", "One"]]})
+        self.assertEqual(got, [(0.0, "Ada", "One"), (200.0, "Xan", "Two"), (410.0, "", "")])
+
+    def test_one_part_is_no_mix(self):
+        self.assertEqual(mixsongs.parts({"seconds": 300, "chapters": [[0, "Alpha Band - First Light"]]}), [])
+        self.assertEqual(mixsongs.parts({"seconds": 300, "chapters": []}), [])
+
+    def test_read_again_when_the_file_changed(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "mix-chapters.json"
+            self.assertEqual(mixsongs.parts_of("a", f), [])
+            f.write_text(json.dumps({"items": {"a": {"seconds": 300, "chapters": [[0, "One thing"], [90, "Another"]]}}}), encoding="utf-8")
+            self.assertEqual([p[2] for p in mixsongs.parts_of("a", f)], ["One thing", "Another"])
+            self.assertEqual(mixsongs.parts_of("b", f), [])
+
+
 class Match(unittest.TestCase):
     def setUp(self):
         for name in ("load_tiers", "load_measured"):

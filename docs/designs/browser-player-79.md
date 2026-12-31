@@ -332,6 +332,17 @@ colours and far more movement, with the switch for calm motion turning it off. `
 5. Calm motion, or a device that asks for less movement, stops all of it.
 6. Tried in Chrome and WebKit on Linux at 320 to 1920 px. Not tried: a real phone (battery, smoothness) and real covers.
 
+**The parts of a long mix (31 Dec 2026).** The owner asked for the chapters of YouTube mixes on the progress bar.
+
+1. `GET /api/play/chapters/<song>` reads what the nightly mix-detect wrote (`digest/mix-chapters.json`), after asking Navidrome as the listener.
+   A part without a real name ("Track 3") gets the one its sound gave it (`mix-found.json`); a mix without chapters shows its recognised parts.
+2. The page asks only for songs of six minutes or more, once each.
+3. The bar is cut where a part begins. Under it stands the part that plays, also in the small bar in place of the uploader; a press opens the
+   list to jump in. Page up and Page down on the slider go from part to part.
+4. **Next and Previous still go to another song,** not another part, so they do the same thing everywhere.
+5. Pointing at the bar shows the time, and the part, of that spot, for every song.
+6. Tried with made-up mixes of 13 and 65 parts. Not tried: a real mix from the owner's library.
+
 ### What other players can do, and what comes next here
 
 Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/feishin/release/v1.0.0-beta.1),
@@ -344,7 +355,7 @@ Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/fei
 | 1 | Put Up next in another order by dragging; "Play last" beside "Play next"; what played before, in the queue | Feishin; most big apps | A queue that can be seen will be sorted next |
 | 2 | Words of the song, moving along with it | Most of them | Sonomill already fetches and times lyrics |
 | 3 | The same loudness for every song (ReplayGain) | Supersonic, ampcast, Plexamp and many more | Sonomill already writes the numbers. It can only turn songs down, since there is no Web Audio |
-| 4 | Chapters of a long mix on the progress bar | None of these pages names it | The owner asked for it, and the chapters are known |
+| 4 | Chapters of a long mix on the progress bar (built 31 Dec) | None of these pages names it | The owner asked for it, and the chapters are known |
 | 5 | Take back "Not for me" | | Missing since the first version |
 | 6 | The queue follows the listener to another device | Plexamp's handoff | Often asked for; needs a rule for two devices at once |
 | 7 | Songs on the device for a tunnel or a flight | Plexamp, Castafiore, Vibrdrome | Large; browsers may delete it |
