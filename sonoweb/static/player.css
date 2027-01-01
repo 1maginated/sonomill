@@ -167,7 +167,7 @@ html[data-player] .plclear.glass, html[data-plays] .plqueue.infull.glass.thick {
 .pltools [aria-pressed="false"], .pltools .plq, .plqb [aria-pressed="false"] { color: var(--text-2); }
 .plnx { display: none; justify-content: flex-start; gap: 12px; width: 100%; padding: var(--s4) 0 0; border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; background: transparent; }
 .plnx:hover:not(:disabled) { background: transparent; transform: none; }
-.plnx .plth { display: block; } .plnx .plblank { display: grid; }
+.plnx > :not(.what) { flex: none; } .plnx .plth { display: block; } .plnx .plblank { display: grid; }
 /* the words of the song: on a wide screen beside the orbit, else in its place. The line that is sung in full ink, the others held back */
 .pllyr { display: none; position: relative; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; outline-offset: -2px; border-radius: var(--r-card); margin: 0 -12px;
          -webkit-mask: linear-gradient(transparent, black 12%, black 82%, transparent); mask: linear-gradient(transparent, black 12%, black 82%, transparent); }
