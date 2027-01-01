@@ -190,17 +190,17 @@ def _evidence(uid, wanted, now):
     from sonomill.core import users
     con = ndread.connect(row_factory=None)
     try:
-        scr = con.execute("select s.submission_time, m.path, m.title, m.id from scrobbles s join media_file m on m.id = s.media_file_id "
+        scr = con.execute("select s.submission_time, m.path, m.title, m.id, m.artist from scrobbles s join media_file m on m.id = s.media_file_id "
                           "where s.user_id = ? order by s.submission_time", (ndread.user_id(uid, con),)).fetchall()
     finally:
         con.close()
-    times, plays, titles, ids = [], [], {}, {}
-    for t, path, title, mid in scr:
+    times, plays, titles, ids = [], [], {}, {}         # times: (when, song, the moment after which it is another song than the mix)
+    for t, path, title, mid, artist in scr:
         key = songkey.of(path)
-        times.append((float(t), key))
+        times.append((float(t), key, 60))
         if key in wanted:
             plays.append((float(t), key))
-            titles[key], ids[mid] = title or "", key
+            titles[key], ids[mid] = (title or "", artist or ""), key
     plays += _browser_plays(uid, wanted, plays)
     if not plays:
         return []
@@ -208,11 +208,12 @@ def _evidence(uid, wanted, now):
     try:
         from sonomill.listening import skipdata
         keep = users.feed_filter(uid)
-        by_title = {t: k for k, t in titles.items() if t}
         for r in skipdata.read_starts():
             if keep(r):
-                key = by_title.get(r["title"])
-                times.append((float(r["t"]), key))
+                key = _named(r, titles)
+                if key is False:
+                    continue
+                times.append((float(r["t"]), key, 2))      # a start has its own time; a scrobble may come up to a minute late
                 if key:
                     starts.append((float(r["t"]), key))
         stops = _stops(keep, ids)
@@ -226,12 +227,29 @@ def _evidence(uid, wanted, now):
         length = float(wanted[key].get("seconds") or 0)
         # A player may scrobble when a song starts or once enough of it played: the start it reported, if any, is the true start.
         begin = max((s for s, k in starts if k == key and t - max(length, HEARD_S) <= s <= t + 15), default=t)
-        i = bisect_right(times, t + 60, key=lambda x: x[0])
-        following = next((x for x, k in times[i:] if k != key), None)
+        i = bisect_right(times, t, key=lambda x: x[0])
+        following = next((x for x, k, after in times[i:] if k != key and x > t + after), None)
         until = min(begin + length + 6 * 3600, following + 60 if following else now + 1)     # room for pauses
         stop = next((p for x, k, p in stops if k == key and t - 5 <= x <= until), None)
         out.append((begin, key, heard_seconds(begin, length, now, stop, following)))
     return out
+
+
+def _named(row, titles):
+    """The mix a start row names, by its title and, when several mixes have that title, its artist. titles: {key: (title, artist)}.
+    None: another song. False: one of several mixes, and the row doesn't say which."""
+    keys = [k for k, (t, _a) in titles.items() if t and t == row["title"]]
+    if len(keys) < 2:
+        return keys[0] if keys else None
+    keys = [k for k in keys if titles[k][1] == (row.get("artist") or "")]
+    return keys[0] if len(keys) == 1 else False
+
+
+def _names_chapter(r, item):
+    """The listen carries the name of one of the mix's chapters (Web Scrobbler sends each chapter as a song)."""
+    from sonomill.listening import ytlistens
+    mine = set(ytlistens.norm(r.get("title")).split())
+    return bool(mine) and any(mine <= set(ytlistens.norm(str(c[1] or "")).split()) for c in item.get("chapters") or [])
 
 
 def _browser_plays(uid, wanted, server):
@@ -248,7 +266,7 @@ def _browser_plays(uid, wanted, server):
         for r in rows:
             vid = songid.video_id(r.get("origin_url"))
             t = float(r["listened_at"])
-            if vid in wanted and vid not in chaptered and not any(k == vid and abs(t - x) <= DUP_S for x, k in server):
+            if vid in wanted and vid not in chaptered and not _names_chapter(r, wanted[vid]) and not any(k == vid and abs(t - x) <= DUP_S for x, k in server):
                 out.append((t, vid))
         return out
     except Exception:

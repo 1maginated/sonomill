@@ -382,7 +382,7 @@ def starts(songs, taste, n, rng, blocked=()):
     weight = np.bincount(songs.group[at] + 1, weights=1 + 10.0 * taste.lately[at], minlength=len(songs.group_names) + 1)[1:]
     out = []
     for g in np.argsort(-weight, kind="stable").tolist():
-        mine = at[songs.group[at] == g]
+        mine = at[(songs.group[at] == g) & ~np.isin(songs.families[at], songs.families[out])]      # never two versions of one song
         if len(mine) and len(out) < n:
             out.append(_draw(mine, _scaled(taste.want[mine]), rng)[0])
     rest = at[~np.isin(songs.families[at], songs.families[out])]

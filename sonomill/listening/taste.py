@@ -55,6 +55,7 @@ STATE_NAME = "taste-state.json"
 REPORT_NAME = "taste-report.md"
 PLAYBACK_EVENTS = _sp.NAV / "digest" / "playback-events.jsonl"
 CONFIG_FILE = _sp.NAV / "dashboard" / "config.json"          # tests point this at a temp file
+SAME_PLAY_S = 30               # a scrobble this close to the time between a play's start and its exact stop belongs to that play
 PLUGIN_MATCH_S = 15 * 60       # a judged skip this close to an exact plugin stop of the same song is that same stop
 LIKE_AGE_DAYS = 30.0           # a star with no date counts as given this long ago
 
@@ -175,6 +176,9 @@ def gather_events(scrobbles, browser, gap, judged, stops, stars, bans, now, merg
         def merge(server, extra):
             return sorted(list(server) + list(extra)), len(extra)
     plays, n_browser = merge(scrobbles, browser)
+    # 1 Jan 2027: a song stopped after it was scrobbled is one listen, and the plugin knows how far it got
+    plays = [(t, sid) for t, sid in plays
+             if not any(s == sid and x - pos - SAME_PLAY_S <= float(t) <= x + SAME_PLAY_S for x, s, pos in stops)]
     ev = [Event(sid, float(t), "play") for t, sid in plays]
     ev += [Event(sid, float(t), "play") for t, sid in gap]
     exact = {}

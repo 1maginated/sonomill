@@ -53,7 +53,7 @@ STRENGTH = {"Daily - Wild Card": 0.5, "Daily - Radio": 0.5, "Daily - Hype": 0.8,
 CALIBRATE = os.environ.get("BRAIN_CALIBRATE", "1") != "0"
 MIN_SCORED = 200                    # the owner's guard against a broken scoring run (listeners: 20)
 
-_cache = {"mtime": None, "weights": {}}
+_cache = {"mtime": None, "weights": {}, "made": 0.0}
 
 
 def _stem(song):
@@ -67,16 +67,15 @@ def _load():
         st = SCORES.stat()
     except OSError:
         return {}
-    if _cache["mtime"] == st.st_mtime:
-        return _cache["weights"]
-    try:
-        data = json.loads(SCORES.read_text(encoding="utf-8"))
-        age_h = (time.time() - float(data.get("generated", 0))) / 3600.0
-        weights = data.get("weights", {}) if age_h <= MAX_AGE_HOURS else {}
-    except Exception:
-        weights = {}
-    _cache["mtime"], _cache["weights"] = st.st_mtime, weights
-    return weights
+    if _cache["mtime"] != st.st_mtime:
+        try:
+            data = json.loads(SCORES.read_text(encoding="utf-8"))
+            weights, made = data.get("weights", {}), float(data.get("generated", 0))
+        except Exception:
+            weights, made = {}, 0.0
+        _cache.update(mtime=st.st_mtime, weights=weights, made=made)
+    # the age is asked every time: a program that runs for days kept using scores it had read while they were fresh
+    return _cache["weights"] if time.time() - _cache.get("made", 0.0) <= MAX_AGE_HOURS * 3600 else {}
 
 
 def weight(song, mix=None):

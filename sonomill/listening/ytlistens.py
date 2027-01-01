@@ -110,12 +110,12 @@ def now_playing(uid=None, path=PLAYING):
     return r
 
 
-def library(db=NDB):
+def library(db=NDB, uid=None):
     from sonomill.core import ndread   # 26 Nov 2026 (OPS-08): ndread's shared snapshot of `db` instead of an own copy
     con = ndread.connect(src=db, row_factory=None)
     try:
-        # 21 Nov 2026 (listener isolation): only this user's (users.current()) own library
-        lib, lib_args = ndread.lib_sql("", None, con)
+        # 21 Nov 2026 (listener isolation): only this user's own library (uid None = users.current())
+        lib, lib_args = ndread.lib_sql("", uid, con)
         songs = con.execute("select id, title, artist, path from media_file where missing = 0 and" + lib, lib_args).fetchall()
     finally:
         con.close()
@@ -145,27 +145,36 @@ def chapter_videos(rows):
     return {v for v, ws in seen.items() if len(ws) >= 2}
 
 
-def match(rows, lib=None, idlib=None, chapters=None):
+def _names_another(r, item):
+    """A listen with a long library video's link that shares no word with its title or artist: one chapter of it, also when it is the
+    only chapter heard so far (1 Jan 2027: it counted as a play of the whole mix)."""
+    mine = _song_words(r)
+    its = frozenset(norm("%s %s" % (item.get("rawartist") or "", item.get("raw") or "")).split())
+    return bool(mine and its) and not mine & its
+
+
+def match(rows, lib=None, idlib=None, chapters=None, uid=None):
     """20 Nov 2026 (docs/BACKLOG.md LST-03/LST-04): (1) the video id names a library file; (2) otherwise songid.py
     decides whether the listen is the same song as a library song, versions kept apart (a slowed upload is not the
     original). Clips under 60 s, videos of 10 min or more and non-music videos are dropped: neither a play nor a
     Discovery candidate. Falls back to match_legacy() if songid.py cannot load.
     30 Nov 2026 (chapters): a listen of a chaptered video (chapter_videos(); chapters= overrides) is matched by its chapter
     title, so a chapter of a mix file in the library is a play of that song, not of the whole mix. The mix's own 10-minute
-    length is ignored for chapters. A chaptered video whose library file is a single song (under 10 min) keeps the old id match."""
-    by_vid, by_title = lib or library()
+    length is ignored for chapters. A chaptered video whose library file is a single song (under 10 min) keeps the old id match.
+    uid: whose library the songs are looked up in (None = this run's user)."""
+    by_vid, by_title = lib or library(uid=uid)
     try:
         from sonomill.tags import songid
-        sl = idlib or songid.Library(songid.load_library())
+        sl = idlib or songid.Library(songid.load_library(uid=uid))
     except Exception:
         return match_legacy(rows, (by_vid, by_title))
     chapters = chapter_videos(rows) if chapters is None else chapters
-    mixes = {p["stem"] for p in sl.items if p.get("dur", 0) * 1000 >= songid.LONG_MS}   # library files of 10 min or more
+    mixes = {p["stem"]: p for p in sl.items if p.get("dur", 0) * 1000 >= songid.LONG_MS}   # library files of 10 min or more
     matched, unmatched = [], []
     for r in rows:
         vid = songid.video_id(r.get("origin_url"))
         hit = by_vid.get(vid) if vid else None
-        chapter = bool(vid) and vid in chapters
+        chapter = bool(vid) and (vid in chapters or vid in mixes and _names_another(r, mixes[vid]))
         if hit and not (chapter and vid in mixes):
             matched.append((r["listened_at"], hit[1], "id"))
             continue
@@ -208,7 +217,8 @@ def plays(now=None, data=DATA, uid=None):
     try:
         now = now if now is not None else datetime.now(timezone.utc).timestamp()
         from sonomill.core import users
-        m, _u = match(read_listens(data, uid=uid or users.current()))   # chapters: worked out from all of this user's listens
+        uid = uid or users.current()
+        m, _u = match(read_listens(data, uid=uid), uid=uid)   # chapters: worked out from all of this user's listens
         # The receiver deduplicates identical ListenBrainz submissions, but normalize again here:
         # title fallback and repeated imports can otherwise count one listen twice for a song.
         out, seen = [], set()
@@ -230,10 +240,11 @@ def unmatched_plays(now=None, data=DATA, uid=None):
     try:
         now = now if now is not None else datetime.now(timezone.utc).timestamp()
         from sonomill.core import users
-        rows = read_listens(data, uid=uid or users.current())
+        uid = uid or users.current()
+        rows = read_listens(data, uid=uid)
         chapters = chapter_videos(rows)
         out = set()
-        for r in match(rows, chapters=chapters)[1]:
+        for r in match(rows, chapters=chapters, uid=uid)[1]:
             m = VID.search(r.get("origin_url") or "")
             if m and m.group(1) not in chapters and r["listened_at"] <= now:
                 out.add((r["listened_at"], m.group(1)))
@@ -319,6 +330,8 @@ def main():
         inside = []
     if not rows and not inside:
         print("ytlistens: no plays recorded yet (%s)" % a.data)
+        if not a.no_write and Path(a.out).exists():      # 1 Jan 2027: the songs found before don't stay when the listens are gone
+            write_tsv([], a.out)
         return 0
     ch = chapter_videos(rows)
     m, u = match(rows, chapters=ch)

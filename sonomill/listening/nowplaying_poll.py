@@ -62,9 +62,19 @@ def last_seen_from_file(path):
     return seen
 
 
-def starts(found, seen, now, poll):
-    """New start rows for the entries that changed song since the last poll (updates `seen`)."""
+GONE_S = 600      # a player that shows nothing for this long has stopped: the same song after that is a new start
+
+
+def starts(found, seen, now, poll, there=None):
+    """New start rows for the entries that changed song since the last poll (updates `seen`). there: {(user, player): when it
+    last showed a song}, kept by the caller, so a player that was stopped is forgotten (1 Jan 2027: playing the same song again
+    the next day was no start)."""
     rows = []
+    if there is not None:
+        for key in {(str(e.get("username") or ""), str(e.get("playerName") or e.get("playerId") or "unknown")) for e in found}:
+            there[key] = now
+        for key in [k for k in seen if now - there.setdefault(k, now) > GONE_S]:
+            del seen[key], there[key]
     for e in found:
         key = (str(e.get("username") or ""), str(e.get("playerName") or e.get("playerId") or "unknown"))
         sid = str(e.get("id"))
@@ -118,7 +128,7 @@ def main():
                                                         e.get("title"), e.get("minutesAgo")))
         return 0
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    seen = last_seen_from_file(OUT)
+    seen, there = last_seen_from_file(OUT), {}
     nd, fails = None, 0
     while not STOP.exists():
         if not _switch_on():   # 30 Nov 2026: "nowplaying_poll" player switch off = idle (re-checked every 30 s, no restart needed)
@@ -126,7 +136,7 @@ def main():
             continue
         try:
             nd = nd or login()
-            rows = starts(entries(nd), seen, time.time(), poll)
+            rows = starts(entries(nd), seen, time.time(), poll, there)
             if rows:
                 with open(OUT, "a", encoding="utf-8") as f:
                     for r in rows:
