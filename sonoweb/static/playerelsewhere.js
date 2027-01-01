@@ -28,7 +28,7 @@
   // only a song that was really started here: a page that is opened and shut again says nothing
   async function tell() {
     const st = g(); if (!st.live || !st.now || (!st.playing && !sent)) return;
-    const state = body(), mark = JSON.stringify([st.now.id, st.playing, state.next.map((s) => s.id), state.list.map((s) => s.id), state.station.map((s) => s.id), state.shuffle, state.repeat, state.keep]);
+    const state = body(), mark = JSON.stringify([st.now.id, st.playing, state.next.map((s) => s.id), state.list.map((s) => s.id), state.station.map((s) => s.id), state.shuffle, state.repeat, state.rate, state.keep]);
     if (mark === sent) return;
     const was = sent; sent = mark;
     try { const d = await api("/api/play/queue", { device: P.device, name: NAME, song: st.now.id, position: P.clock(), playing: st.playing, state }); P.moved(d.moved); }
@@ -43,7 +43,7 @@
     if (!g().live || g().playing) return;
     other = d.other && !later_(d.other) ? d.other : null; draw();
   }
-  const second = () => Math.min(other.position + (other.playing ? other.ago : 0), Math.max(0, (other.state.now.duration || Infinity) - 5));
+  const second = () => Math.min(other.position + (other.playing ? other.ago * (other.state.rate || 1) : 0), Math.max(0, (other.state.now.duration || Infinity) - 5));
   function draw() {
     el.hidden = !other; if (!other) return;
     const s = other.state.now, t = Math.floor(second());

@@ -268,6 +268,14 @@ class ReportTest(PlayingTest):
         self.assertEqual((row["song"], row["listened"], row["reason"], row["source"], row["counted"]), ("s1", 200, "finished", "station", 1))
         self.assertAlmostEqual(int(self.scrobbles("true")[0]["time"]) / 1000, row["started"], delta=101)
 
+    def test_a_song_at_twice_the_speed_counts_by_what_was_heard_of_it(self):
+        """150 of 200 seconds, heard in 75: more than half the song. Three times as fast as the clock is not listening."""
+        self.report(0); self.age(75)
+        self.assertTrue(self.report(150, reason="next")[1]["counted"])
+        self.assertEqual(playweb.plays("nd-user")[0]["listened"], 150)
+        self.report(0, play="play-0002"); self.age(20, "play-0002")
+        self.assertFalse(self.report(190, play="play-0002")[1]["counted"])
+
     def test_a_long_song_counts_after_four_minutes(self):
         self.nd.length = 3600
         self.report(0); self.age(300)

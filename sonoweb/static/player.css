@@ -97,6 +97,7 @@ html[data-player] .plbar.glass.thick, html[data-plays] .plqueue.glass.thick:not(
 .plelse { position: fixed; z-index: 11; left: 50%; translate: -50% 0; bottom: 16px; display: flex; align-items: center; gap: 12px; width: min(460px, 100% - 32px); padding: 10px 6px 10px 10px; border-radius: 24px; }
 .plelse[hidden], html:has(.plfull:not([hidden])) .plelse, #app[data-view="login"] ~ .plelse { display: none; } html[data-player] .plelse { bottom: calc(var(--plbar) + 32px); }
 .plelse .what { flex: 1; min-width: 0; } .plelse .what > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .plelse .what span { color: var(--text-2); font-size: var(--fs-small); line-height: var(--lh-small); }
+html:has(.plelse:not([hidden])):not(:has(.plfull:not([hidden]))) #toast { margin-bottom: 80px; }     /* above the offer, not on it */
 .plelse .primary { flex: none; } .plelse .plib { margin-left: -8px; }
 
 /* ------------------------------------------------------------------------------------------ the orbit: the ring of Sonomill's mark, 94 by 34, turned 18 degrees */
@@ -172,7 +173,8 @@ html[data-player] .plclear.glass, html[data-plays] .plqueue.infull.glass.thick {
 .pllyr { display: none; position: relative; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; outline-offset: -2px; border-radius: var(--r-card); margin: 0 -12px;
          -webkit-mask: linear-gradient(transparent, black 12%, black 82%, transparent); mask: linear-gradient(transparent, black 12%, black 82%, transparent); }
 .pllyr::-webkit-scrollbar { display: none; }
-.withw .pllyr { display: block; } .plfull.plone.withw .pllyr { width: auto; justify-self: stretch; }
+.withw .pllyr { display: block; } @media (min-width: 768px) and (max-width: 1099px) { .withw.withq .pllyr { opacity: .25; } }     /* the queue lies over them there */
+ .plfull.plone.withw .pllyr { width: auto; justify-self: stretch; }
 .pllyr ol { list-style: none; margin: 0; padding: 22% 0 60%; }
 .pllyr p { margin: 0; padding: 56px 12px 0; color: var(--text-2); } .pllyr p + ol { padding-top: 24px; }
 .pllyr button { display: block; width: 100%; min-height: 44px; padding: 9px 12px; border: 0; border-radius: var(--r-row); background: transparent; color: color-mix(in srgb, var(--text) var(--dim, 60%), transparent); text-align: left; white-space: pre-line; overflow-wrap: anywhere;

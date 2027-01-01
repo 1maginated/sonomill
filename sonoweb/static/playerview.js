@@ -331,11 +331,17 @@
   }
   // what stands beside the orbit on a wide screen: the words while they are on and there are some, else the queue
   function beside() { full.classList.toggle("withw", W.showing()); showQueue(wide.matches && g().orbit && !W.showing(), false); }
+  // another song, with words where the last had none or the other way round. A queue that lies over the words was opened by hand: it stays
+  function words() {
+    if (Q.busy()) return void setTimeout(words, 300);                // a song of the queue is in the hand
+    if (open && full.classList.contains("withw") !== W.showing()) K.shift([full.querySelector(".plstage"), full.querySelector(".plside")], () => { if (wide.matches || queue.hidden) beside(); else full.classList.toggle("withw", W.showing()); }, W.box);
+    drawWords();
+  }
   function drawWords() {
     const on = W.showing(), none = open && W.has() === false;
     each(".plw", (b) => { b.setAttribute("aria-pressed", String(open && on)); b.disabled = !g().now || none; call(b, none ? "No words for this song" : on ? "Hide the words" : "Words"); });
   }
-  W.wire(() => { if (open && full.classList.contains("withw") !== W.showing()) K.shift([full.querySelector(".plstage"), full.querySelector(".plside")], beside, W.box); drawWords(); });
+  W.wire(words);
   wide.addEventListener("change", () => { if (open) beside(); });
 
   // ------------------------------------------------------------------------------------------ small sheets
@@ -410,7 +416,7 @@
   const ACTS = {
     toggle: P.toggle, prev: () => { side = -1; P.prev(); side = 1; }, skip: () => P.skip(), back10: () => P.nudge(-10), on10: () => P.nudge(10), shuffle: () => P.setShuffle(!g().shuffle), no: P.notForMe, more: P.moreLike, clear: P.clearNext, clearlist: P.clearList, full: openFull, parts: partsSheet, close: () => closeFull(), sleep: sleepSheet, dots: songSheet, from: fromSheet,
     repeat: () => { const st = g(); P.setRepeat(!st.repeat ? (st.of ? "list" : "one") : st.repeat === "list" ? "one" : ""); },
-    mute: () => P.volume(null, !g().muted), queue: () => { const on = queue.hidden; if (on && open && wide.matches && W.showing()) W.turn(false); showQueue(on); }, turned: turnedSheet, speed: speedSheet, words: () => { if (open) W.turn(!W.showing()); else { W.turn(true); openFull(); } }, before: () => toPast(), closeq: () => showQueue(false),
+    mute: () => P.volume(null, !g().muted), queue: () => { const on = queue.hidden; if (on && open && wide.matches && W.showing()) W.turn(false); showQueue(on); }, turned: turnedSheet, speed: speedSheet, words: () => { if (open) { if (!wide.matches && !W.showing()) showQueue(false, false); W.turn(!W.showing()); } else { W.turn(true); openFull(); } }, before: () => toPast(), closeq: () => showQueue(false),
     station: () => { const st = g(); if (st.now && st.from === "station") P.toggle(); else P.playStation(st.start, null); },
   };
   // up to the songs that played: the newest stand right above the one that plays

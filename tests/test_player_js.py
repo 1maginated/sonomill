@@ -218,6 +218,10 @@ class AListThatPlays(unittest.TestCase):
         out = run(GYM + """await begin(); P.playList([L[0], L[1], L[0], L[2]], 0, of); await settle(); P.notForMe(); out.a = [g().now.id, ids("list")]; UNDO.back(); out.b = [g().now.id, ids("list")]""")
         self.assertEqual((out["a"], out["b"]), (["g1", ["g2"]], ["g0", ["g1", "g2"]]))
 
+    def test_not_for_me_takes_the_song_out_of_up_next_too(self):
+        out = run(GYM + """await begin(); P.playList(L, 0, of); await settle(); P.playNext(L[3]); P.playLast(L[0]); P.notForMe(); out.next = [g().now.id, ids("next")]""")
+        self.assertEqual(out["next"], ["g3", []])
+
     def test_shuffle_plays_every_song_once_and_can_be_taken_back(self):
         out = run(GYM + """await begin(); P.setKeep(false); P.playList(L, 2, of); await settle(); P.setShuffle(true); out.left = ids("list").sort(); P.setShuffle(false); out.back = ids("list");
             P.setShuffle(true); P.playList(L, 2, of); await settle(); const seen = [g().now.id]; out.all = ids("list").length; for (let i = 0; i < 5; i++) { await finish(); seen.push(g().now.id); } out.first = seen[0]; out.seen = seen.sort();
@@ -266,6 +270,13 @@ class Reports(unittest.TestCase):
         out = run("""await begin(); P.playStation(); await settle(); P.setRate(2); out.rate = [a.playbackRate, g().rate]; for (let i = 0; i < 20; i++) { NOW += 1000; a.currentTime += 2; a.fire("timeupdate"); }
             await finish(); out.heard = reports().filter((r) => r.reason)[0].listened; out.next = [a.playbackRate, a.defaultPlaybackRate, g().rate]""")
         self.assertEqual(out, {"rate": [2, 2], "heard": 40.1, "next": [1, 1, 1]})
+
+    def test_a_speed_goes_along_with_its_song(self):
+        """Undo after Not for me, a reload and another device go on as fast as before; an odd number from elsewhere is the normal speed."""
+        out = run("""await begin(); P.playStation(); await settle(); P.setRate(1.5); hear(5); P.notForMe(); out.after = g().rate; UNDO.back(); await settle(); out.undone = [g().now.id, g().rate, a.playbackRate];
+            const d = JSON.parse(JSON.stringify(P.mine())); P.stop(); await begin(); out.reload = g().rate; P.start_(); await settle(); out.plays = a.playbackRate;
+            P.skip(); out.skipped = g().rate; P.adopt(d, 30); await settle(); out.moved = [g().now.id, Math.round(g().at), a.playbackRate]; P.adopt(Object.assign(d, { rate: "fast" }), 30); out.odd = g().rate""")
+        self.assertEqual(out, {"after": 1, "undone": ["s1", 1.5, 1.5], "reload": 1.5, "plays": 1.5, "skipped": 1, "moved": ["s1", 30, 1.5], "odd": 1})
 
     def test_jumping_ahead_is_not_listening(self):
         out = run("""await begin(); P.playStation(); await settle(); hear(5); P.seek(190); a.fire("seeking"); hear(4); P.skip(); await settle();
