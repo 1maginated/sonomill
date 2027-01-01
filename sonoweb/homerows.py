@@ -119,7 +119,7 @@ def _spread(songs, n, per=2):
 def _place(k, kind, i, at=0):
     """An artist or album as a thing in a row, or None when it is gone."""
     x = (k.shelf.artists if kind == "artist" else k.shelf.albums).get(i)
-    return x and {"type": kind, "id": i, "name": x["name"], "artist": x.get("artist") or "", "cover": x["cover"], "songs": x["songs"], "at": at}
+    return x and {"type": kind, "id": i, "name": x["name"], "artist": x.get("artist") or "", "cover": shelf.face(x) if kind == "artist" else x["cover"], "songs": x["songs"], "at": at}
 
 
 def jump(k, lists):

@@ -17,7 +17,7 @@ import threading
 import time
 from pathlib import Path
 
-from sonoweb import ndclient
+from sonoweb import ndclient, photos
 from sonoweb import settings as S
 
 SONGS = 50
@@ -219,6 +219,9 @@ def view(uid, pid=""):
     out = {"periods": have, "look": L.look(P, pid)}
     if tells(P.span(pid)[0]):
         out["story"] = L.story(P, pid)
+        face = photos.cover(out["look"]["top_artists"][0]["artist"]) if out["story"] and out["look"]["top_artists"] else None
+        if face:                                            # 1 Jan 2027: the card of the artist they played most has the artist in front
+            out["story"]["artist_covers"] = [face] + out["story"]["artist_covers"][:4]
     return out
 
 
