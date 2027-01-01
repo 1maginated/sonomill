@@ -70,7 +70,7 @@
     if (x && !x.text) rows[i].style.setProperty("--f", Math.min(1, (t - x.at) / (x.end - x.at)).toFixed(3));
     if (Date.now() > free && (now || i !== follow.at || free)) { free = 0; follow.at = i; centre(rows[Math.max(0, i)], now); }
     if (!st.playing || st.busy) return;
-    const next = items[i + 1], wait = next ? (next.at - t) * 1000 : 1000;                    // the player's own clock ticks four times a second: too coarse for a line
+    const next = items[i + 1], wait = next ? (next.at - t) * 1000 / st.rate : 1000;                    // the player's own clock ticks four times a second: too coarse for a line
     if (wait < 400) timer = setTimeout(follow, Math.max(20, wait));
   }
   function centre(row, now) {

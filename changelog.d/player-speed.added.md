@@ -1,0 +1,1 @@
+- Player: a speed for the song that plays, from 0.75 to 2 times, in its menu in the full view. Handy for long mixes and talk.

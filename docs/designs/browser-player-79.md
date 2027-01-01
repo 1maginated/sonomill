@@ -398,6 +398,18 @@ ones already heard in the queue. `static/playerqueue.js` has the dragging and th
    music app may already keep its own there.
 6. Queues are kept for two weeks, ten devices for each listener, and no one else is told.
 
+**Speed (1 Jan 2027).** In the menu of the song, from 0.75 to 2 times, with voices at their own height. It is for one song: the next one plays at
+its own speed, so nobody gets a fast song by surprise. The speed stands beside the time while it isn't the normal one.
+
+**Songs kept on the device: not for now (1 Jan 2027).** Looked at again after the rest was built, and left out.
+
+1. An iPhone may delete what a page has stored when the phone runs short or the page isn't used for a week, without asking or saying so. Songs that
+   are gone in the tunnel are worse than songs nobody promised.
+2. Files are played as they are, about 5 to 30 MB each, so a playlist of 100 songs is one or two gigabytes inside a browser.
+3. A page has to be open to fetch them; it can't fill up overnight the way an app does.
+4. The apps Sonomill already connects to (Symfonium, AmpSonic and others) do this well from the same library. A page would be a worse copy of it.
+   It comes back with the Android app (79g), where a real one is possible.
+
 ### What other players can do, and what comes next here
 
 Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/feishin/release/v1.0.0-beta.1),
@@ -413,8 +425,8 @@ Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/fei
 | 4 | Chapters of a long mix on the progress bar (built 31 Dec) | None of these pages names it | The owner asked for it, and the chapters are known |
 | 5 | Take back "Not for me" | | Missing since the first version (built 1 Jan 2027) |
 | 6 | The queue follows the listener to another device | Plexamp's handoff | Often asked for; needs a rule for two devices at once (built 1 Jan 2027) |
-| 7 | Songs on the device for a tunnel or a flight | Plexamp, Castafiore, Vibrdrome | Large; browsers may delete it |
-| 8 | Speed, for long mixes and talk | | Small, but only for some songs |
+| 7 | Songs on the device for a tunnel or a flight | Plexamp, Castafiore, Vibrdrome | Large; browsers may delete it. Not for now, see below |
+| 8 | Speed, for long mixes and talk | | Small, but only for some songs (built 1 Jan 2027) |
 
 **Left out, with the reason:**
 
