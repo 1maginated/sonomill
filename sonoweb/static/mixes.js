@@ -165,11 +165,17 @@
 
   // ------------------------------------------------------------------------------------------ a song: heart, menu, out of the list
   async function love(s, li) {
-    const on = !s.loved, b = $l(".heart", li);
+    const b = $l(".heart", li);
     const show1 = (yes) => { s.loved = yes; if (b) b.setAttribute("aria-pressed", String(yes)); if (window.SonoShelf) window.SonoShelf.loved(s.id, yes); };
-    show1(on);                                              // at once; back when the server says no
-    try { await call("/api/home/love", { id: s.id, on }); }
-    catch (x) { show1(!on); say(x.message); }
+    // at once; the server hears the last press, one at a time, and a "no" goes back to what it has
+    s.loved = !!s.loved;
+    if (!s.sending) s.sent = s.loved;
+    show1(!s.loved);
+    if (s.sending) return;
+    s.sending = true;
+    try { while (s.loved !== s.sent) { const on = s.loved; await call("/api/home/love", { id: s.id, on }); s.sent = on; } }
+    catch (x) { show1(s.sent); say(x.message); }
+    finally { s.sending = false; }
   }
   function takeOut(m, s, at) {
     const paint = (out) => { s.out = out; if (NOW !== m) return; const li = $l(`#listSongs [data-at="${at}"]`); if (li) li.hidden = out; count(m); return li; };

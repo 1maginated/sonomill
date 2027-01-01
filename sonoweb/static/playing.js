@@ -25,12 +25,20 @@
   async function run() { await load(); if (mine && mine.on) window.SonoPlayer.start(mine, ME.user.username); }
 
   // changes: {on, orbit, share, even}. The page follows at once and goes back if the server says no
-  async function set(changes) {
-    const before = mine;
+  // Presses are sent one after the other, and the last answer counts once they are all in
+  let line = Promise.resolve(), waiting = 0, sure = null, switched = false;
+  function set(changes) {
+    if (!waiting++) { sure = mine; switched = false; }
+    if ("on" in changes) switched = true;
     mine = Object.assign({}, mine, changes, "on" in changes ? { asked: true } : {}); follow();
-    try { mine = await api("/api/play/choice", changes); if (changes.on) await run(); }
-    catch (e) { mine = before; toast(e.message); if (mine.on) run().catch(() => {}); }       // back to a player that was just stopped
-    follow();
+    line = line.then(async () => {
+      try { sure = await api("/api/play/choice", changes); } catch (e) { toast(e.message); }
+      if (--waiting) return;
+      mine = sure;
+      if (switched && mine.on) await run().catch((e) => toast(e.message));       // also back to a player that was just stopped
+      follow();
+    });
+    return line;
   }
   function follow() {
     if (window.loadHome && window.loadHome.redraw) window.loadHome.redraw();      // Home and You hold other cards with a player on the page

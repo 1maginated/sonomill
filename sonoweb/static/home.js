@@ -581,7 +581,7 @@
       if (pf.video_mixes) body.video_mixes = pf.video_mixes.value;
       const lb = qa("[name=lookback]", pf); if (lb.length) body.lookback = lb.filter((x) => x.checked).map((x) => x.value);
       if (!d.prefs.discovery_locked) { body.discovery = pf.discovery.checked; body.discovery_per_week = +pf.discovery_per_week.value; }
-      try { const r = await call("/api/home/prefs", body); say(r.message); d.prefs = r.prefs; }
+      try { const r = await call("/api/home/prefs", body); say(r.message); d.prefs = r.prefs; window.loadHome.stale(); }       // Discovery and Release Radar are asked for again when they are opened
       catch (err) { say(err.message); }
     });
   }
@@ -680,6 +680,25 @@
       <div class="pair${mini ? "" : " alone"}"><article class="glass thick panel rise" aria-labelledby="hReqT"><div class="hhead"><h2 id="hReqT">On the way</h2><span class="muted small" id="hReqMeta"></span><button type="button" class="linkbtn" data-go="find">Find a song ${ICON.arrow}</button></div><div id="hReqBody">${typeof skel === "function" ? skel(2) : ""}</div></article>${mini}</div>`;
   }
 
+  // The listener switched the player on or off: Home, Library and "Your listening" hold other cards then. Everything else on You stays, as
+  // somebody may be typing there.
+  function renderPlayer(d) {
+    const home = q("#homeBody"), lib = q("#libraryBody"), old = q("#you-listening");
+    const held = document.activeElement && document.activeElement.dataset.libpart;
+    home.innerHTML = homePage(d);
+    if (window.SonoRows) window.SonoRows.draw();
+    lib.innerHTML = libraryPage(d);
+    let mine = null;
+    if (old) { const box = document.createElement("template"); box.innerHTML = youPage(d); mine = q("#you-listening", box.content); old.replaceWith(mine); }
+    if (window.SonoShell) window.SonoShell.lists(d);
+    for (const root of [home, lib, mine]) if (root) { wire(root, d); wireCard(root); }
+    if (window.SonoLibrary) window.SonoLibrary.wire(lib, d);
+    if (held != null && q(`#library [data-libpart="${held}"]`)) q(`#library [data-libpart="${held}"]`).focus({ preventScroll: true });
+    countUp(home);
+    topOfLibrary(d);
+    requestsCard();
+  }
+
   function render(d) {
     const held = document.activeElement && document.activeElement.dataset.libpart;          // Songs was pressed, and the page is drawn again under it
     const home = q("#homeBody"), lib = q("#libraryBody"), you = q("#youBody"), tryout = q("#tryoutBody"), src = q("#sourcesBody"), picks = q("#startPicks");
@@ -761,7 +780,7 @@
     })();
     return busy;
   };
-  window.loadHome.redraw = () => { if (DATA) render(DATA); };       // the listener switched the player on or off (playing.js)
+  window.loadHome.redraw = () => { if (DATA) renderPlayer(DATA); };       // the listener switched the player on or off (playing.js)
   // A list that was deleted here (mixes.js) and may still come back with Undo
   window.loadHome.gone = (id, out) => { if (!DATA || !Array.isArray(DATA.mixes)) return; const all = DATA.all || DATA.mixes; DATA.all = out ? all : null; DATA.mixes = out ? all.filter((p) => p.id !== id) : all; render(DATA); };
   window.loadHome.stale = () => { at = 0; };             // the plays that count changed (taste.js): Home asks again when it is opened next

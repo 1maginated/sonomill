@@ -439,7 +439,7 @@ async function runSearch(q, now) {
   if (!$("#rOnline")) return;
   let src = ME.requests.youtube_music ? "ytm" : "sc";
   $$("[data-src]").forEach((b) => b.onclick = () => { src = b.dataset.src; $$("[data-src]").forEach((x) => x.classList.toggle("on", x === b)); online(q, src, seq); });
-  $("#topBtn").onclick = () => artistTop(q, seq);
+  $("#topBtn").onclick = () => { $$("[data-src]").forEach((x) => x.classList.remove("on")); artistTop(q, seq); };
   if ($("#albumBtn")) $("#albumBtn").onclick = () => { $$("[data-src]").forEach((x) => x.classList.remove("on")); albumSearch(q, seq); };
   onlineTimer = setTimeout(() => online(q, src, seq), now ? 0 : 400);
 }
@@ -488,22 +488,28 @@ function onlineRow(r) {
     <span class="muted small">${fmtTime(r.duration)}</span>
     <button class="primary" data-tok="${esc(r.token)}" data-long="${long ? 1 : ""}">${long ? "Request long mix" : "Request"}</button></li>`;
 }
+// YouTube Music, SoundCloud, top 10 and albums fill one list: only the answer to the newest press may
+let onlineTurn = 0;
+function onlineOld(seq) { const mine = ++onlineTurn; return () => seq !== searchSeq || mine !== onlineTurn; }
 async function online(q, src, seq) {
   const el = $("#rOnline"); if (!el) return;
+  const old = onlineOld(seq);
   el.innerHTML = "<li class='muted'>Searching online...</li>";
   try {
     const d = await api(`/api/search/online?src=${src}&q=` + encodeURIComponent(q));
-    if (seq !== searchSeq) return;
-    if (d.here.length) $("#rServer").insertAdjacentHTML("beforeend", d.here.map((r) => `<li><span class="cover"></span><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)} · already in your library</span></div></li>`).join(""));
+    if (old()) return;
+    $$("#rServer [data-have]").forEach((li) => li.remove());              // the other source found these too
+    if (d.here.length) $("#rServer").insertAdjacentHTML("beforeend", d.here.map((r) => `<li data-have><span class="cover"></span><div class="what"><b>${esc(r.title)}</b><span>${esc(r.artist)} · already in your library</span></div></li>`).join(""));
     el.innerHTML = d.get.map(onlineRow).join("") || "<li class='muted'>Nothing new found online.</li>";
     bindRequest(el);
-  } catch (e) { el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
+  } catch (e) { if (!old()) el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
 }
 async function artistTop(q, seq) {
   const el = $("#rOnline"); el.innerHTML = "<li class='muted'>Finding their top songs...</li>";
+  const old = onlineOld(seq);
   try {
     const d = await api("/api/search/artist?q=" + encodeURIComponent(q));
-    if (seq !== searchSeq) return;
+    if (old()) return;
     if (!d.songs.length) { el.innerHTML = "<li class='muted'>No artist found, or you already have their top songs.</li>"; return; }
     el.innerHTML = `<li><div class="what"><b>${esc(d.artist)}: top ${d.songs.length}</b><span>Counts as your one album or top 10 request today</span></div>
       <button class="primary" id="bulkBtn">Request all ${d.songs.length}</button></li>` + d.songs.map(onlineRow).join("");
@@ -513,15 +519,16 @@ async function artistTop(q, seq) {
       catch (err) { toast(err.message); e.target.disabled = false; }
     };
     bindRequest(el);
-  } catch (e) { el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
+  } catch (e) { if (!old()) el.innerHTML = `<li class="err">${esc(e.message)}</li>`; }
 }
 // 21 Dec 2026 (roadmap 40b): any album, from MusicBrainz. One album is the day's "album or top 10" request, an admin OKs
 // it like a song, and its songs then arrive one at a time in Requested.
 async function albumSearch(q, seq) {
   const el = $("#rOnline"); el.innerHTML = "<li class='muted'>Looking up albums...</li>";
+  const old = onlineOld(seq);
   try {
     const d = await api("/api/search/albums?q=" + encodeURIComponent(q));
-    if (seq !== searchSeq) return;
+    if (old()) return;
     const about = (a, more) => [a.artist, a.year, a.kind && a.kind !== "Album" ? a.kind : "", more].filter(Boolean).join(" · ");
     const here = d.here.map((a) => albumRow(a.title, about(a, a.songs ? `${a.songs} song${a.songs === 1 ? "" : "s"} in your library` : "in your library"), "", `data-token="${esc(a.token)}"`)).join("");
     const rows = d.get.map((a) => albumRow(a.title, about(a), `<button class="primary" type="button" data-album>Request album</button>`, `data-token="${esc(a.token)}"`)).join("");
@@ -667,16 +674,20 @@ async function loadOnway() {
 // ------------------------------------------------------------------------------------------- admin
 let ASTATE = "waiting";
 $$("[data-astate]").forEach((b) => b.addEventListener("click", () => { ASTATE = b.dataset.astate; $$("[data-astate]").forEach((x) => x.classList.toggle("on", x === b)); loadAdmin(); }));
+let adminTurn = 0;
 async function loadAdmin() {
+  const mine = ++adminTurn;
   const el = $("#adminBody"); el.innerHTML = "<p class='muted'>Loading...</p>";
   try {
     if (ASTATE === "log") {
       const d = await api("/api/admin/log");
+      if (mine !== adminTurn) return;
       el.innerHTML = `<table><tr><th>When</th><th>Who</th><th>What</th><th>Details</th></tr>${d.log.map((r) => `<tr><td>${new Date(r.t * 1000).toLocaleString()}</td><td>${esc(r.username || "server")}</td><td>${esc(r.action)}</td><td>${esc(r.detail)}</td></tr>`).join("")}</table>`;
       return;
     }
-    if (ASTATE === "limits") return loadLimits(el);
+    if (ASTATE === "limits") return await loadLimits(el, () => mine !== adminTurn);
     const d = await api("/api/admin/requests?state=" + ASTATE);
+    if (mine !== adminTurn) return;
     const s = d.status;
     $("#adminStatus").textContent = `${s.counts.waiting} waiting, ${s.counts.queued} queued, ${s.counts.downloading} downloading. ` +
       `${s.last_hour} of ${s.per_hour_server} downloads used this hour. Requested music: ${(s.storage_bytes / 1e9).toFixed(1)} of ${(s.storage_cap_bytes / 1e9).toFixed(0)} GB.`;
@@ -687,15 +698,16 @@ async function loadAdmin() {
       try { const r = await api("/api/admin/decide", { id: +(b.dataset.ok || b.dataset.deny), approve: !!b.dataset.ok }); toast(r.message); loadAdmin(); }
       catch (e) { toast(e.message); b.disabled = false; }
     });
-  } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  } catch (e) { if (mine === adminTurn) el.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 const LIMIT_LABELS = { enabled: "Requests on", who: "Who can request", per_day: "Songs a day per person", per_week: "Songs a week per person",
   bulk_per_day: "Album or top 10 requests a day", per_hour_server: "Downloads an hour (whole server)", storage_cap_gb: "Storage cap for requests (GB)",
   max_minutes: "Longest song (minutes)", youtube_music: "YouTube Music results", soundcloud: "SoundCloud results", albums: "Whole albums (from MusicBrainz)", grow_enabled: "Nightly new songs",
   grow_per_night: "Nightly new songs per person", trusted: "Trusted users (skip approval)", banned: "Blocked users", blocked_terms: "Blocked words",
   pool: "Starter Mix songs from", previews: "Keep-or-skip songs", starter_size: "Starter Mix size", popular_row: "Popular on this server" };
-async function loadLimits(el) {
+async function loadLimits(el, old = () => false) {
   const d = await api("/api/admin/settings");
+  if (old()) return;
   const field = (block, k, v) => {
     const id = `${block}-${k}`;
     if (typeof v === "boolean") return `<label for="${id}">${LIMIT_LABELS[k] || k}<input id="${id}" type="checkbox" data-b="${block}" data-k="${k}" ${v ? "checked" : ""} class="check"></label>`;
