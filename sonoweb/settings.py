@@ -86,6 +86,7 @@ DASH_DEFAULTS = {                 # 30 Nov 2026 (#17): the listener's own Home t
     "wallpaper_mb": 4,            # 1..20
     # 15 Dec 2026 (roadmap 42a): listeners may connect their own Last.fm under You > Music you play elsewhere (taste_sources.py). Off hides
     # the row and stops reading; what was read stays until the listener disconnects or is removed.
+    "artist_photos": True,        # 1 Jan 2027 (roadmap 79): photos of artists from Deezer and YouTube (sonoweb/photos.py); off: the cover of a song
     "playlist_files": True,       # 23 Dec 2026 (roadmap 52): listeners may add playlists from a file (Spotify's data download, a CSV)
     "lookback": True,             # 25 Dec 2026 (roadmap 83): each listener's look back at their month and year; off also stops keeping plays for it
     # 25 Dec 2026 (roadmap 83b): the year as a click-through on top of Home, from the first to the last of these days (month-day)
@@ -284,7 +285,7 @@ EDITABLE = {
     "listener_dashboard": ("enabled", "self_sources", "max_sources", "discovery_max_per_week", "password_change",
                            "password_min_length", "password_tries_per_10min", "password_reset",
                            "wallpaper_account", "wallpaper_mb", "taste_lastfm", "taste_youtube", "taste_mal", "taste_anilist",
-                           "taste_spotify", "taste_listenbrainz", "playlist_files", "lookback", "story", "story_more", "story_from", "story_to"),
+                           "taste_spotify", "taste_listenbrainz", "artist_photos", "playlist_files", "lookback", "story", "story_more", "story_from", "story_to"),
 }
 _DEFAULTS_FOR = {"requests": REQ_DEFAULTS, "onboarding": ONB_DEFAULTS, "listener_dashboard": DASH_DEFAULTS}
 

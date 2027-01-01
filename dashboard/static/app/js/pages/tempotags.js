@@ -67,19 +67,32 @@ function examples(r) {
 }
 
 export function mountTempo(root) {
-  let alive = true, data = null, mode = 'mixed', enabled = true, poll = 0, open = false;
+  let alive = true, data = null, mode = 'mixed', enabled = true, poll = 0, open = false, drawn = null;
   const body = bodyOf(root, 'tt'), meta = metaOf(root, 'tt');
 
-  async function load() {
+  // the options as they stand in the form, and the ones changed since it was drawn
+  const fields = () => Object.fromEntries(Array.from((body.querySelector('.tt-form') || { elements: [] }).elements).filter(x => x.name).map(x => [x.name, x.type === 'checkbox' ? x.checked : x.value]));
+  const edits = () => { const now = fields(); return drawn ? Object.entries(now).filter(([k, v]) => v !== drawn[k]) : []; };
+  const dirty = () => !!data && (edits().length > 0 || mode !== data.settings.mixes);
+
+  // keep: options that were changed but not saved stay, as on the look every 5 seconds while a run is going
+  async function load(keep) {
     try {
       const d = await post(URL_ACT('tempo'), {});
       if (!alive) return;
-      data = d; mode = d.settings.mixes; enabled = d.settings.enabled;
+      const typed = keep ? edits() : [], own = keep && data && mode !== data.settings.mixes, at = document.activeElement, was = body.contains(at) && at;
+      const sel = was && (was.name ? `[name="${was.name}"]` : ['ttpv', 'ttmx', 'on', 'ttundo'].filter(k => was.dataset[k] !== undefined).map(k => `[data-${k}="${was.dataset[k]}"]`)[0]), caret = was && was.type === 'text' ? [was.selectionStart, was.selectionEnd] : null;
+      data = d; enabled = d.settings.enabled;
+      if (!own) mode = d.settings.mixes;
       draw();
+      typed.forEach(([k, v]) => { const x = body.querySelector(`[name="${k}"]`); if (typeof v === 'boolean') x.checked = v; else x.value = v; });
+      const back = sel && body.querySelector(sel);
+      if (back) { back.focus({ preventScroll: true }); if (caret) back.setSelectionRange(...caret); }
       clearTimeout(poll);
-      if (d.running) poll = setTimeout(load, 5000);
+      if (d.running) poll = setTimeout(() => load(true), 5000);
     } catch (e) {
-      if (alive) body.innerHTML = unavailable('The slowed and sped-up settings did not answer: ' + (e.message || e));
+      if (alive && keep && data) { clearTimeout(poll); poll = setTimeout(() => load(true), 5000); }
+      else if (alive) body.innerHTML = unavailable('The slowed and sped-up settings did not answer: ' + (e.message || e));
     }
   }
 
@@ -116,6 +129,7 @@ export function mountTempo(root) {
       ${freshPv ? `<p class="at-run"><span class="faint">Preview ${esc(ago(Date.now() / 1000 - freshPv.time))}:</span> ${esc(runText(freshPv, true))}${esc(afterText(freshPv))}</p>${examples(freshPv)}` : ''}
       ${d.can_undo ? `<div class="at-foot tt-undo"><button type="button" class="btn sm" data-ttundo>Put back the old values</button>
         <span class="sx-foot">Turns tagging off and restores what earlier runs changed.</span></div>` : ''}`;
+    drawn = fields();
     wireSeg(body.querySelector('.seg'), 'ttmx', v => {
       mode = v; const h = body.querySelector('.tt-hint');
       h.textContent = (typeof MODE_HINT[v] === 'function' ? MODE_HINT[v](s.fewer_share) : MODE_HINT[v]) + ' Each listener can change this for their own mixes on their Home page.';
@@ -142,7 +156,7 @@ export function mountTempo(root) {
       try { r = await post(URL_ACT('tempo_undo'), { confirmed: true }); } catch (e2) { toast(e2.message || 'Nothing put back'); return; }
     }
     toast(r.message, 6000);
-    load();
+    load(true);
   }
 
   const onClick = async ev => {
@@ -162,8 +176,9 @@ export function mountTempo(root) {
       return;
     }
     if (t.closest('[data-ttpv]')) {
+      if (dirty()) { toast('Save the options first. A preview goes by the saved ones.', 6000); open = true; body.querySelector('[data-ttopt]').open = true; return; }
       try { const r = await post(URL_ACT('tempo_preview'), {}); toast(r.message, 6000); } catch (e) { toast(e.message || 'Preview did not start'); }
-      return load();
+      return load(true);
     }
     if (t.closest('[data-ttundo]')) return undo();
   };

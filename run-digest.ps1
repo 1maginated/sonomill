@@ -114,6 +114,9 @@ $extraFail = 0
   # 25 Dec 2026 (roadmap 82): Release Radar, each listener's playlist of new songs by the artists they play. Quiet while
   # requests.radar_enabled is false; not part of the exit code.
   $null = Invoke-Extra 'radar' ($Nav + '\sonoweb\radar.py') 600
+  # 1 Jan 2027 (roadmap 79): photos of artists for the listener page. Quiet while listener_dashboard.artist_photos is false; not
+  # part of the exit code.
+  $null = Invoke-Extra 'photos' ($Nav + '\sonoweb\photos.py') 420
   # Added 30 Nov (section A): the owner's SoundCloud / Bandcamp lists and every user's "All my music" list across platforms
   # (extsources.py playlists; writes list files only, never a song). Not part of the digest's exit code.
   # 1 Dec 2026: the nightly promote step for SoundCloud / Bandcamp songs (extsources.py promote auto). Moves nothing while

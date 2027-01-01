@@ -289,7 +289,7 @@ plays music here. `sonoweb/stationweb.py` feeds `station.py` and answers `/api/p
 3. Not for me skips at once and is told to the server when Undo has gone. It holds until it is taken back; a page to take it back
    later is still missing.
 4. The queue, the song and the second are kept in the browser, not on the account, so another device starts its own.
-5. Songs can be played from Find, the station and a list's page (below). Up next can't be put in another order yet.
+5. Songs can be played from Find, the station and a list's page (below).
 6. Tried in WebKit on Linux with made-up songs. Not tried: a real phone, a lock screen, a real library.
 
 **Playing a playlist or mix (30 Dec 2026).** A song pressed on a list's page plays, and the rest of that list after it.
@@ -343,6 +343,47 @@ colours and far more movement, with the switch for calm motion turning it off. `
 5. Pointing at the bar shows the time, and the part, of that spot, for every song.
 6. Tried with made-up mixes of 13 and 65 parts. Not tried: a real mix from the owner's library.
 
+**The queue, sorted and with what played (1 Jan 2027).** The first of the list below. The owner also asked to see the song that plays and the
+ones already heard in the queue. `static/playerqueue.js` has the dragging and the menu of a song.
+
+1. **One line in time:** the songs that played, the one that plays, Up next, the rest of the list, the station. The queue opens at the song that
+   plays; the ones before it stand above, as in Apple Music, and a button says how many there are. The last 50 are kept, 20 after a reload.
+2. **A played song pressed plays again,** and the one that was playing comes right after it. It isn't a way back to that moment: what was heard
+   in between isn't played twice.
+3. **Sorting:** a mouse drags the whole row, a finger the grip, so the list still scrolls. The up and down arrows move the song whose grip has
+   the keyboard, and the grip's menu has Move up, Move down, Play next and Add to Up next, so nobody has to drag.
+4. **Where a song can go:** anywhere in its own list, or into Up next. Nothing goes from Up next into a playlist or the station, because both are
+   filled by something else. A song taken from a playlist into Up next is still part of it when repeat starts over, and switching shuffle off
+   brings the playlist's own order back.
+5. **"Play last" is called "Add to Up next".** It puts a song behind the others the listener chose, before the rest of the playlist. Behind a playlist
+   of 90 songs or an endless station, "last" would promise something else.
+6. The length of each song made room for the grip; the queue says how long the rest of the list is.
+
+**The words of the song (1 Jan 2027).** The second of the list below. `sonoweb/wordsweb.py` has the words, `static/playerwords.js` shows them.
+
+1. **From Navidrome,** asked as the listener, and not from Sonomill's own files: Navidrome already reads the .lrc and .txt files Sonomill
+   writes, and words inside a music file, so this page shows what every other app shows, and nobody sees words of a song that isn't theirs.
+2. **Where:** in the full view, beside the orbit on a wide screen, where the queue stood, and in place of the orbit on a phone. A button
+   switches them on, also in the small bar on a computer. The choice stays in this browser. A song without words shows the orbit again.
+3. **The line that is sung** is in full ink and stays a little above the middle; a press on a line jumps to it. Who scrolls reads on, and five
+   seconds after the last touch the words follow again.
+4. **Where nobody sings,** three dots fill up until the next line. Lyrics files often don't mark a break, so a silence of six seconds after a line
+   that must be over counts as one.
+5. Words without times stand still and say so. Words that AI wrote down say that they can be wrong.
+6. Lines, not single words: Sonomill's sources time lines. Navidrome can pass on times of words for files that have them; not used.
+7. Tried with made-up words. Not tried: real songs, where a lyrics file can be a second early or late.
+
+**Even loudness (1 Jan 2027).** The third of the list below. `POST /api/play/loud` has the measured gain of up to 50 songs, `player.js` turns them down.
+
+1. Songs are measured each night against -18 LUFS. A page can only lower its volume, so the loud ones come down to **-14 LUFS**, where Spotify and
+   YouTube have theirs, and a quieter song stays as it is. At -18 everything would play needlessly soft.
+2. **A song that wasn't measured yet** plays as loud as the ones around it do on average. Where nothing is measured, nothing changes.
+3. The page asks for the song that plays and the five after it, so a song starts at its own loudness. Only the first one may be a moment late; it
+   starts as loud as most songs need, and glides to its own.
+4. It starts on, as in the big apps, and has a switch under You. The volume slider stays the listener's.
+5. **Not on an iPhone or iPad:** there a page can't set the volume at all, so the switch isn't shown.
+6. By song, not by album, because that is what Sonomill measures. A quiet interlude between two loud songs comes out louder than its makers meant.
+
 ### What other players can do, and what comes next here
 
 Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/feishin/release/v1.0.0-beta.1),
@@ -352,9 +393,9 @@ Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/fei
 
 | | Feature | Who has it | Why here |
 |---|---|---|---|
-| 1 | Put Up next in another order by dragging; "Play last" beside "Play next"; what played before, in the queue | Feishin; most big apps | A queue that can be seen will be sorted next |
-| 2 | Words of the song, moving along with it | Most of them | Sonomill already fetches and times lyrics |
-| 3 | The same loudness for every song (ReplayGain) | Supersonic, ampcast, Plexamp and many more | Sonomill already writes the numbers. It can only turn songs down, since there is no Web Audio |
+| 1 | Put Up next in another order by dragging; "Play last" beside "Play next"; what played before, in the queue | Feishin; most big apps | A queue that can be seen will be sorted next (built 1 Jan 2027) |
+| 2 | Words of the song, moving along with it | Most of them | Sonomill already fetches and times lyrics (built 1 Jan 2027) |
+| 3 | The same loudness for every song (ReplayGain) | Supersonic, ampcast, Plexamp and many more | Sonomill already writes the numbers. It can only turn songs down, since there is no Web Audio (built 1 Jan 2027) |
 | 4 | Chapters of a long mix on the progress bar (built 31 Dec) | None of these pages names it | The owner asked for it, and the chapters are known |
 | 5 | Take back "Not for me" | | Missing since the first version |
 | 6 | The queue follows the listener to another device | Plexamp's handoff | Often asked for; needs a rule for two devices at once |

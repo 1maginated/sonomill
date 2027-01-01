@@ -1,10 +1,10 @@
 // playing.js - whether this page plays music (30 Dec 2026, roadmap 79d). Always loaded, and small: the player itself (player.js,
-// playerlook.js, playerview.js, player.css, and Home's rows in rows.js and rows.css) is fetched only for a listener who switched it on, on a server where the admin allows it.
+// playerlook.js, playerqueue.js, playerwords.js, playerview.js, player.css, and Home's rows in rows.js and rows.css) is fetched only for a listener who switched it on, on a server where the admin allows it.
 // The two switches are a card on the You page and are kept with the listener's account (sonoweb/stationweb.py).
 // A song pressed where the page doesn't play music says why, and where to change that (press).
 "use strict";
 (() => {
-  const FILES = ["player.js", "playerlook.js", "playerview.js", "rows.js"];
+  const FILES = ["player.js", "playerlook.js", "playerqueue.js", "playerwords.js", "playerview.js", "rows.js"];
   let mine = null, loading = null;
 
   function load() {
@@ -24,7 +24,7 @@
   const live = () => !!(window.SonoPlayer && window.SonoPlayer.get().live);
   async function run() { await load(); if (mine && mine.on) window.SonoPlayer.start(mine, ME.user.username); }
 
-  // changes: {on, orbit, share}. The page follows at once and goes back if the server says no
+  // changes: {on, orbit, share, even}. The page follows at once and goes back if the server says no
   // Presses are sent one after the other, and the last answer counts once they are all in
   let line = Promise.resolve(), waiting = 0, sure = null, switched = false;
   function set(changes) {
@@ -43,7 +43,7 @@
   function follow() {
     if (window.loadHome && window.loadHome.redraw) window.loadHome.redraw();      // Home and You hold other cards with a player on the page
     const on = document.getElementById("plOn"), orbit = document.getElementById("plOrbit");
-    if (on) { on.checked = mine.on; orbit.checked = mine.orbit; orbit.closest("label").hidden = !mine.on; }
+    if (on) { on.checked = mine.on; orbit.checked = mine.orbit; orbit.closest("label").hidden = !mine.on; const even = document.getElementById("plEven"); if (even) { even.checked = mine.even; even.closest("label").hidden = !mine.on; } }
     if (!window.SonoPlayer) return;
     if (mine.on) window.SonoPlayer.choose(mine); else window.SonoPlayer.stop();
   }
@@ -56,10 +56,15 @@
       <label class="opt"><span>Use Sonomill as a player<small class="muted">Your station, a queue and a player at the bottom of every page. Off, the page is for looking after your library, and you play in your own app.</small></span>
         <input type="checkbox" class="switch" role="switch" id="plOn"></label>
       <label class="opt plorbitopt"><span>Songs in orbit<small class="muted">The next four songs circle the cover. Off, you get one big cover.</small></span>
-        <input type="checkbox" class="switch" role="switch" id="plOrbit"></label>`;
+        <input type="checkbox" class="switch" role="switch" id="plOrbit"></label>
+      <label class="opt plorbitopt"><span>Even loudness<small class="muted">Loud songs are turned down, so you don't reach for the volume between two songs.</small></span>
+        <input type="checkbox" class="switch" role="switch" id="plEven"></label>`;
     document.getElementById("youBody").before(el);
     el.querySelector("#plOn").onchange = (e) => set({ on: e.target.checked });
     el.querySelector("#plOrbit").onchange = (e) => set({ orbit: e.target.checked });
+    const a = new Audio(); a.volume = .5;
+    if (a.volume !== .5) el.querySelector("#plEven").closest("label").remove();        // an iPhone keeps the volume to its own buttons
+    else el.querySelector("#plEven").onchange = (e) => set({ even: e.target.checked });
   }
 
   // A song was pressed: play() does it, at once when the player is there. Without it the listener is asked, or told who can switch it on

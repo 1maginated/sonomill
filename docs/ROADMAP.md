@@ -1138,13 +1138,15 @@ with any check still to run on the server named.
     - 79h. What the owner missed on the first try (31 Dec), one pull request each: ten seconds back and on, volume, shuffle, repeat,
       the whole queue and songs that fit after a single song; then the look and motion of the full view, then chapters of a
       mix on the progress bar (all built 31 Dec); then the player on the website. (Should)
-    - 79i. What other players have, in this order: sort Up next, Play last and what played before; words that move along; even
-      loudness; take back Not for me; the queue on another device; songs kept on the device; speed.
+    - 79i. What other players have, in this order: sort Up next, Play last and what played before (**built** 1 Jan 2027); words that move along (**built** 1 Jan 2027); even
+      loudness (**built** 1 Jan 2027); take back Not for me; the queue on another device; songs kept on the device; speed.
       The list, the reasons and what is left out are in the plan. (Should for the first four, Could for the rest)
     - 79f. Windows: the same page, installed. (Could)
     - 79g. Android, only if the player is used daily **[owner]**. (Could)
     - 79j. Popular here: a row of what this server's listeners play most, counting only those who agree, once four do. Planned (31 Dec) in
       docs/designs/hits-79j.md, with the choices that are the owner's **[owner]**. First a count on the server **[PC]**. (Could)
+    - 79k. Photos of artists wherever the listener page shows one (`sonoweb/photos.py`), from Deezer once a song proves who it is, then
+      from the artist's own YouTube channel. **Built** 1 Jan 2027. Left **[PC]**: how many artists on the real library get one.
     Done when the owner's normal listening at the computer happens in it.
 
 **Cloud queue, in order (14 Dec):** 35 personal removal, 27 forgot password, 40 Find page "Add to", 29 update

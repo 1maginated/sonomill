@@ -201,7 +201,7 @@
   function songMenu(li) {
     const m = listOf(li), at = +li.dataset.at, s = m && m.songs[at]; if (!s) return null;
     const p = player(), items = p ? [{ icon: "play", label: "Play", run: () => { const st = p.get(); if (here(st, m) && st.now.id === s.id && st.playing) return; play(m, at); } },
-      { icon: "after", label: "Play next", run: () => { const first = !p.get().now; p.playNext({ id: s.id, title: s.title, artist: s.artist, duration: s.duration, cover: s.cover }); if (!first) say(`${s.title} plays next.`); } }] : [];
+      ...window.SonoPlayerQueue.after(s)] : [];
     items.push({ icon: "add", label: "Add to a playlist", run: () => window.SonoAddTo.open(s.id, s.title + (s.artist ? " - " + s.artist : ""), $l(".dots", li)) },
       { icon: "heart", label: s.loved ? "Take the heart away" : "Love", run: () => love(s, li) });
     if (p) items.push({ icon: "orbit", label: "Start a station from this", run: () => p.playStation({ song: s.id, label: s.title }, s) });

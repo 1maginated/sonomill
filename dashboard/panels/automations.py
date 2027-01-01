@@ -65,7 +65,7 @@ def act(action, body, ctx):
         if errors:
             return 400, {"error": " ".join(errors)}
         ctx.need_confirm(body, "%s Checked every 5 minutes, for what is new from now on." % A.describe(clean))
-        saved, errors = A.save(clean)
+        saved, errors = A.save(clean, change=bool(body["rule"].get("id")))
         if errors:
             return 400, {"error": " ".join(errors)}
         ctx.log("automation saved: %s" % saved["id"])
@@ -85,10 +85,15 @@ def act(action, body, ctx):
         last = A.last_tagged(A.status(), rule["id"])
         if not last:
             return 404, {"error": "This rule has no tag to take off."}
+        if body.get("at") not in (None, last["at"]):
+            return 409, {"error": "The rule has tagged other songs since. Look at the card again and press it once more.", "data": _full()}
         ctx.need_confirm(body, "Take “%s” off the songs this rule tagged last? %s. Songs that had the tag before keep it."
                          % (last["tagged"]["tag"], last["text"].split(". ")[0]))
         try:
-            n, name = A.untag(rule["id"])
+            got = A.untag(rule["id"], body.get("at"))
+            if got is None:
+                return 409, {"error": "The rule has tagged other songs since. Look at the card again and press it once more.", "data": _full()}
+            n, name = got
         except Exception as e:
             return 409, {"error": "Not done: %s. Try again in a few minutes." % str(e)[:160]}
         ctx.log("automation %s: tag taken off %d file(s)" % (rule["id"], n))

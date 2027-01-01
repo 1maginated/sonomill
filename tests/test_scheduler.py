@@ -249,6 +249,39 @@ class SchedulerTest(unittest.TestCase):
         st = json.loads(self.s.STATUS_FILE.read_text(encoding="utf-8"))["jobs"][job["name"]]
         self.assertEqual((st["state"], st["last_exit"], ran), ("stopped", 0, []))
 
+    def test_a_stop_between_two_steps_is_not_a_finished_job(self):
+        import threading
+        stop, s = threading.Event(), self.script("ok.py", "pass")
+
+        def one(*a):
+            stop.set()                                         # Sonomill is stopped as the first step ends by itself
+            return 0, ""
+        code, res = self.s.run_job(self.job([{"name": "a", "run": s}, {"name": "b", "run": s}, {"name": "c", "run": s}]), stop=stop, runner=one)
+        self.assertEqual([(r["step"], r["state"]) for r in res], [("a", "ok"), ("b", "stopped")])
+
+    def test_a_step_for_each_listener_counts_like_any_other(self):
+        s, codes = self.script("each.py", "pass"), {}
+        each, after = {"name": "each", "run": s, "per_user": "mixes"}, {"name": "after", "run": s, "needs": "each"}
+
+        def go(u2, u3, **more):
+            codes.update(u2=u2, u3=u3)
+            with mock.patch.object(self.s, "_others", lambda f: ["u2", "u3"]):
+                code, res = self.s.run_job(self.job([dict(each, **more), after]), runner=lambda a, t, env, *r: (codes.get(env.get("SONO_UID"), 0), ""))
+            return code, res[-1]["state"]
+        self.assertEqual(go(0, 0), (0, "ok"))
+        self.assertEqual(go(3, 0), (3, "skipped"))
+        self.assertEqual(go(0, 4), (4, "skipped"))
+        self.assertEqual(go(0, 4, soft=True), (0, "skipped"))
+
+    def test_the_run_log_names_the_step_that_failed(self):
+        from sonomill.ops import runlog
+        rows = []
+        with mock.patch.object(runlog, "_append", rows.append):
+            self.s._record("backup", 3, [{"step": "backup", "state": "failed"}], 1)
+            self.s._record("backup", 1, [{"step": "-", "state": "crashed", "why": "no disk"}], 1)
+            self.s._record("backup", 0, [{"step": "backup", "state": "ok"}], 1)
+        self.assertEqual([r["error"] for r in rows], ["in the step backup", "no disk", None])
+
     def test_a_failure_reads_as_a_sentence(self):
         j = {"title": "Playlist sync and tagging", "last_exit": 124, "last_end": "2026-12-22T23:50:08", "steps": [{"step": "sync", "state": "failed"}]}
         self.assertEqual(self.s.failure_text("library-sync", j),

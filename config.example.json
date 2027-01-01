@@ -121,6 +121,7 @@
     "password_tries_per_10min": 5,
     "wallpaper_account": true,
     "wallpaper_mb": 4,
+    "artist_photos": true,
     "lookback": true,
     "story": true,
     "story_more": true,

@@ -16,7 +16,7 @@
   const audio = new Audio(); audio.preload = "auto";
   const LOUD = (() => { const a = new Audio(); a.volume = .5; return a.volume === .5; })();      // an iPhone keeps the volume to its own buttons
   const empty = () => ({ now: null, at: 0, from: "", next: [], list: [], done: [], of: null, station: [], keep: true, shuffle: false, repeat: "", v: 2, start: null, begun: 0, ask: [], state: "", play: "", heard: 0, past: [], t: 0 });
-  let S = empty(), who = "", mine = { orbit: true, share: "balanced" }, live = false;
+  let S = empty(), who = "", mine = { orbit: true, share: "balanced", even: true }, live = false;
   let loaded = false, want = false, waiting = false, told = 0, last = 0, clock = 0, tries = 0, failed = 0, since = 0, filling = null, round = 0, sleep = 0, sent = Promise.resolve();
   let vol = 1, muted = false;
   const listeners = [];
@@ -68,7 +68,7 @@
   function begin(song, from, opt = {}) {
     S.now = song; S.from = from; S.at = opt.at || 0; S.play = opt.play || name(); S.heard = opt.heard || 0;
     told = S.heard; tries = 0;
-    open(opt.paused);
+    level(); measure(); open(opt.paused);
     tellAll("song"); media(); save(); fill();
   }
   function open(paused) {
@@ -80,6 +80,30 @@
   }
   // a sleep timer that ran out while nothing played is over: Play in the morning isn't stopped by last night's
   function awake() { if (!want && sleep > 1 && Date.now() >= sleep) setSleep(0); }
+  // ------------------------------------------------------------------------------------------ every song as loud as the next
+  // Songs are measured on the server (ReplayGain, against -18 LUFS). A page can only turn a song down, never up, so the loud ones come down to
+  // -14 LUFS, where Spotify and YouTube have theirs, and a quieter one stays as it is. One that wasn't measured plays like the others did
+  const GAINS = new Map(), ABOVE = 4, GUESS = -9; let ramp = 0;      // song id: dB, null = not measured; -18 + 4 = -14; what most songs of today have
+  function share(id) {
+    if (!mine.even || !LOUD) return 1;
+    let gain = GAINS.get(id);
+    if (gain == null) { const l = [...GAINS.values()].filter((x) => x != null); gain = l.length ? l.reduce((a, b) => a + b) / l.length : GAINS.has(id) ? 0 : GUESS; }
+    return Math.min(1, 10 ** ((gain + ABOVE) / 20));
+  }
+  // soft: in a quarter of a second, for a song that already sounds
+  function level(soft) {
+    const to = vol * (S.now ? share(S.now.id) : 1), from = audio.volume, steps = 8; clearInterval(ramp);
+    if (!soft || audio.paused) { audio.volume = to; return; }
+    let i = 0; ramp = setInterval(() => { audio.volume = ++i < steps ? from + (to - from) * i / steps : to; if (i >= steps) clearInterval(ramp); }, 30);
+  }
+  async function measure() {
+    if (!mine.even || !LOUD || !live) return;
+    const ids = [...new Set([S.now, ...[...S.next, ...S.list, ...S.station].slice(0, 5)].filter(Boolean).map((s) => s.id))].filter((i) => !GAINS.has(i)); if (!ids.length) return;
+    let gains = {}; try { gains = (await call("/api/play/loud", { songs: ids })).gains || {}; } catch (e) { /* then they play like the others */ }
+    for (const i of ids) GAINS.set(i, gains[i] ?? null);
+    if (S.now && ids.includes(S.now.id)) level(true);
+  }
+
   function start() {
     awake(); want = true;
     if (!loaded) { S.play = S.play || name(); told = S.heard; tries = 0; open(false); return; }
@@ -111,8 +135,14 @@
   function prev() {
     if (!S.now) return;
     if (S.at > 3 || !S.past.length) { seek(0); if (!want) start(); return; }
-    const back = S.past.pop(), i = S.done.findIndex((s) => s.id === back.id && s.n === back.n);        // a song of the list belongs to it again
-    report(current(), "chosen"); putBack(); if (i >= 0) S.done.splice(i, 1);
+    replay(S.past.length - 1);
+  }
+  // a song that played before, again. The one that plays now comes after it
+  function replay(at) {
+    const back = S.past.splice(at, 1)[0]; if (!back) return;
+    const i = S.done.findIndex((s) => s.id === back.id && s.n === back.n);        // a song of the list belongs to it again
+    if (S.now) { report(current(), "chosen"); putBack(); }
+    if (i >= 0) S.done.splice(i, 1);
     begin(back, i >= 0 ? "list" : "back");
   }
   // the song that has to wait after all goes in front of the list it came from
@@ -164,6 +194,16 @@
     S.list.push(...songs.map((s, i) => Object.assign({}, s, { n: n + i }))); if (S.shuffle) order(); tellAll("lists"); save(); return true;
   }
   function playNext(song) { drop(song); S.next.unshift(song); if (!S.now) advance(); else { tellAll("lists"); save(); } }
+  // behind what the listener already put in Up next, before the rest of a playlist and the station
+  function playLast(song) { drop(song); S.next.push(song); if (!S.now) advance(); else { tellAll("lists"); save(); } }
+  // a song to another place: in its own list, or into Up next. before: the song it goes in front of, null = to the end. Songs, not their numbers:
+  // while a row is dragged the next song may begin
+  function move(from, song, to, before = null) {
+    const i = S[from].indexOf(song); if (i < 0 || (to !== from && to !== "next")) return false;
+    S[from].splice(i, 1); if (from === "list" && to !== "list") S.done.push(song);        // repeat still has the whole playlist
+    const j = before ? S[to].indexOf(before) : -1; S[to].splice(j < 0 ? S[to].length : j, 0, song);
+    tellAll("lists"); save(); fill(); return true;
+  }
   function jump(list, i) { const s = S[list][i]; if (!s) return; clear("chosen"); const past = S[list].splice(0, i + 1); if (list === "station") leaveList(); if (list === "list") S.done.push(...past.slice(0, -1)); begin(s, list); }
   function leaveList() { S.list = []; S.done = []; S.of = null; }
   function take(list, i) { S[list].splice(i, 1); tellAll("lists"); save(); fill(); }
@@ -316,7 +356,7 @@
   document.addEventListener("play", (e) => { if (e.target !== audio && want) pause(); }, true);
   addEventListener("pagehide", () => { if (!live) return; if (S.now && loaded && S.heard > 0) report(current(), "closed", true); save(); });
 
-  function volume(v, m) { vol = v == null ? vol : v; muted = m == null ? false : m; audio.volume = vol; audio.muted = muted; try { localStorage.setItem("sono.volume", JSON.stringify({ vol, muted })); } catch (e) { /* not kept */ } tellAll("volume"); }
+  function volume(v, m) { vol = v == null ? vol : v; muted = m == null ? false : m; level(); audio.muted = muted; try { localStorage.setItem("sono.volume", JSON.stringify({ vol, muted })); } catch (e) { /* not kept */ } tellAll("volume"); }
   // 0 = off, 1 = at the end of this song, else minutes from now
   function setSleep(m) { sleep = m > 1 ? Date.now() + m * 60e3 : m; tellAll("state"); }
 
@@ -324,7 +364,7 @@
     start(choice, name_) {
       if (live) return;
       who = name_; restore(); live = true; mine = Object.assign({}, choice); loaded = false; want = false;
-      volume(vol, muted); keys(true); media();
+      volume(vol, muted); measure(); keys(true); media();
       tellAll("start"); fill();
     },
     stop() {
@@ -332,11 +372,11 @@
       if (S.now && loaded) report(current(), "closed");
       S.play = ""; S.heard = 0; pause(); live = false; loaded = false; audio.removeAttribute("src"); audio.load(); keys(false); setSleep(0); tellAll("stop");
     },
-    choose(c) { const other = c.share !== mine.share; mine = Object.assign({}, c); if (!live) return; tellAll("choice"); if (other) again(0); },
+    choose(c) { const other = c.share !== mine.share; mine = Object.assign({}, c); if (!live) return; level(true); measure(); tellAll("choice"); if (other) again(0); },
     on(f) { listeners.push(f); if (live) f("start"); },
     get: () => ({ now: S.now, at: S.at, length: length(), next: S.next, list: S.list, of: S.of, station: S.station, keep: S.keep, start: S.start, ask: S.ask,
-      state: S.state, message: S.message || "", playing: want, busy: want && (waiting || (loaded && audio.readyState < 3)), thinking: !!filling, from: S.from, past: S.past.length, orbit: mine.orbit, share: mine.share, shuffle: S.shuffle, repeat: repeats(), vol, muted, loud: LOUD, sleep, live }),
-    toggle, start_: start, pause, skip, prev, seek, nudge, play, playList, setShuffle, setRepeat, listMore, playNext, jump, take, clearNext, clearList, playStation, setKeep, notForMe, moreLike, volume, setSleep, retry: () => { S.state = ""; fill(); },
+      state: S.state, message: S.message || "", playing: want, busy: want && (waiting || (loaded && audio.readyState < 3)), thinking: !!filling, from: S.from, past: S.past, orbit: mine.orbit, share: mine.share, shuffle: S.shuffle, repeat: repeats(), vol, muted, loud: LOUD, sleep, live }),
+    clock: () => (loaded && audio.readyState && !audio.seeking ? audio.currentTime : S.at), toggle, start_: start, pause, skip, prev, seek, nudge, play, playList, setShuffle, setRepeat, listMore, playNext, playLast, move, replay, jump, take, clearNext, clearList, playStation, setKeep, notForMe, moreLike, volume, setSleep, retry: () => { S.state = ""; fill(); },
     _audio: audio, _step: step,
   };
 })();

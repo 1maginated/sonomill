@@ -290,6 +290,8 @@ def apply_changes(files, plan_rows, state, apply, log, legacy_gym=False, change_
                     write_genres(path, with_tag(have, tag, on))
                 except Exception as e:
                     log("could not write %s: %s" % (path, e))
+                    c["add" if on else "remove"] -= 1
+                    c["failed"] = c.get("failed", 0) + 1
                     if sid in added:                          # still ours, so the next run can take it off
                         held.add(sid)
                     continue
@@ -394,7 +396,8 @@ def tag_songs(name, ids, on=True, log=print, cfg=None):
         except OSError:
             pass
     alone = sum(1 for ps in files.values() if may_write and not any(may_write(p) for p in ps))
-    return {"changed": sum(c["add"] + c["remove"] for c in counts.values()), "alone": alone}
+    failed = sum(c.get("failed", 0) for c in counts.values())
+    return dict({"changed": sum(c["add"] + c["remove"] for c in counts.values()), "alone": alone}, **({"failed": failed} if failed else {}))
 
 
 # ---------------------------------------------------------------- whole run

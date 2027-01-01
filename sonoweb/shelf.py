@@ -20,7 +20,7 @@ import time
 import unicodedata
 from datetime import datetime
 
-from . import ndclient
+from . import ndclient, photos
 
 ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
 PAGE = 100                          # rows in one answer
@@ -255,7 +255,12 @@ def rows(user, what, how, at, ApiError, brief=False):
 
 
 def _small(what, a):
-    return {k: a[k] for k in ROW[what]}
+    return dict({k: a[k] for k in ROW[what]}, **({"cover": face(a)} if what == "artists" else {}))
+
+
+def face(a):
+    """The picture an artist is shown with everywhere on the page: their photo, or the cover of their most played song."""
+    return photos.cover(a["name"], a["id"]) or a["cover"]
 
 
 def artist(user, aid, ApiError):

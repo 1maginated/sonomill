@@ -86,8 +86,10 @@ def act(action, body, ctx):
             enabled = c.get("enabled", r.get("enabled", True))
             before = _how(r.get("kind"), r.get("value"), r.get("enabled", True))
             after = _how(kind, value, enabled)
-            if before != after:
-                lines.append("%s: %s" % (r.get("title") or name, after))
+            moved = kind in S.EDITABLE and (kind, value) != (r.get("kind"), r.get("value"))
+            if before != after or moved:                       # the time of a job that is off reads the same before and after
+                lines.append("%s: %s" % (r.get("title") or name, after if enabled or not moved else
+                                         "off, and %s once it is on" % _how(kind, value, True)))
         if not lines:
             return 200, {"ok": True, "message": "Nothing changed.", "data": get()["data"]}
         ctx.need_confirm(body, "Change when these jobs run? %s. The scheduler uses the new times within a minute."

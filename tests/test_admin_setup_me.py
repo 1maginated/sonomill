@@ -204,19 +204,27 @@ class RunRequest(Temp):
     def test_round_trip(self):
         f = self.tmp / "job-request.json"
         scheduler.request_run("library-sync", f)
-        self.assertEqual(scheduler.take_request(f), "library-sync")
+        self.assertEqual(scheduler.take_requests(f), ["library-sync"])
         self.assertFalse(f.exists())
-        self.assertIsNone(scheduler.take_request(f))
+        self.assertEqual(scheduler.take_requests(f), [])
+
+    def test_two_jobs_asked_for_in_one_minute(self):
+        f = self.tmp / "job-request.json"
+        for name in ("backup", "library-sync", "backup"):
+            scheduler.request_run(name, f)
+        self.assertEqual(scheduler.take_requests(f), ["library-sync", "backup"])
+        f.write_text(json.dumps({"job": "backup"}), encoding="utf-8")       # written by the version before
+        self.assertEqual(scheduler.take_requests(f), ["backup"])
 
     def test_only_allowed_jobs(self):
         with self.assertRaises(ValueError):
             scheduler.request_run("nightly", self.tmp / "r.json")                # 21 Dec 2026: the backup may start now
         f = self.tmp / "r.json"
         f.write_text(json.dumps({"job": "nightly"}), encoding="utf-8")      # written by hand: still refused, and removed
-        self.assertIsNone(scheduler.take_request(f))
+        self.assertEqual(scheduler.take_requests(f), [])
         self.assertFalse(f.exists())
         f.write_text("not json", encoding="utf-8")
-        self.assertIsNone(scheduler.take_request(f))
+        self.assertEqual(scheduler.take_requests(f), [])
         self.assertFalse(f.exists())
 
     def test_running_scheduler_starts_the_sync_now(self):
@@ -227,14 +235,14 @@ class RunRequest(Temp):
         s.sched = mock.Mock()
         s.sched.get_job.return_value = job
         with mock.patch.object(scheduler, "REQUEST_FILE", f), mock.patch.object(scheduler, "STATUS_FILE", self.tmp / "st.json"):
-            self.assertIsNone(s._run_requested())            # nothing asked
+            self.assertEqual(s._run_requested(), [])         # nothing asked
             scheduler.request_run("library-sync")
-            self.assertTrue(s._run_requested())
+            self.assertEqual(s._run_requested(), [True])
             job.modify.assert_called_once()
             self.assertIn("next_run_time", job.modify.call_args.kwargs)
             s.jobs["library-sync"]["enabled"] = False
             scheduler.request_run("library-sync")
-            self.assertFalse(s._run_requested())
+            self.assertEqual(s._run_requested(), [False])
             self.assertEqual(job.modify.call_count, 1)
 
 
@@ -254,7 +262,7 @@ class RunNowAction(Temp):
     def test_writes_the_request(self):
         code, d = self.T.act("run_now", {"job": "library-sync"}, Ctx())
         self.assertEqual(code, 200, d)
-        self.assertEqual(scheduler.take_request(self.req), "library-sync")
+        self.assertEqual(scheduler.take_requests(self.req), ["library-sync"])
 
     def test_scheduler_down(self):
         self.status["jobs"]["_scheduler"]["heartbeat"] = (datetime.now() - timedelta(minutes=10)).isoformat()

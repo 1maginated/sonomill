@@ -16,7 +16,7 @@ from sonomill.audio import similar_service
 from sonomill.core import ndread, users
 from sonomill.listening import mixsongs, skipdata
 from sonomill.mixes import station
-from sonoweb import mydash, ndclient, playweb, stationweb
+from sonoweb import mydash, ndclient, playweb, stationweb, wordsweb
 from tests import test_sonoweb as base
 
 N, DAY, LIB = 120, 86400, 1
@@ -89,6 +89,44 @@ class Station(base.ServerTest):
             self.assertEqual(ask("n001")[0], 404)          # not theirs: nothing of it is told
             self.assertEqual(ask("bad!")[0], 400)
 
+    def test_the_words_of_a_song(self):
+        """/api/play/words: asked in Navidrome as the listener, with times before without, and never a translation."""
+        line = lambda start, text: {"start": start, "value": text}  # noqa: E731
+        timed = {"synced": True, "offset": 100, "line": [line(0, wordsweb.NOTE), line(5100, " One  two "), line(9000, ""), line(5100, "Uno dos"), line(50, "")]}
+        plain = {"synced": False, "line": [{"value": x} for x in ("", "A", "", "", "B", "")]}
+        words, real = {}, self.navidrome
+        def call(_sub, view, **k):
+            if view != "getLyricsBySongId.view":
+                return real(view, **k)
+            if k["id"] in self.gone:
+                raise ndclient.NDError("gone", 70)
+            if isinstance(words[k["id"]], Exception):
+                raise words[k["id"]]
+            return {"lyricsList": {"structuredLyrics": words[k["id"]]}}
+        ask = lambda song: self.call("GET", "/api/play/words/" + song, cookie=self.ck)[:2]  # noqa: E731
+        with mock.patch.object(ndclient.Subsonic, "call", call):
+            words.update(n001=[dict(timed, kind="translation", line=[line(1, "Nein")]), plain, timed], n002=[plain], n003=[], n004=ndclient.NDError("no such view", 404), n005=ndclient.NDError("away"))
+            self.assertEqual(ask("n001"), (200, {"synced": True, "ai": True, "lines": [{"at": 5.0, "text": "One two\nUno dos"}, {"at": 8.9, "text": ""}]}))
+            self.assertEqual(ask("n002"), (200, {"synced": False, "ai": False, "lines": [{"at": None, "text": "A"}, {"at": None, "text": ""}, {"at": None, "text": "B"}]}))
+            none = (200, {"synced": False, "ai": False, "lines": []})
+            self.assertEqual((ask("n003"), ask("n004"), ask("n005")[0], ask("bad!")[0]), (none, none, 503, 400))
+            self.gone.add("n001")
+            self.assertEqual(ask("n001")[0], 404)
+
+    def test_how_loud_a_song_is(self):
+        """/api/play/loud: the measured gain of songs in the listener's libraries. What wasn't measured, or isn't theirs, is left out."""
+        db = self.tmp / "nd.db"
+        con = sqlite3.connect(db)
+        con.executescript("""create table media_file (id, library_id, rg_track_gain); create table user_library (user_id, library_id);
+            insert into user_library values ('nd-user', 1), ('someone', 2); insert into media_file values ('a', 1, -9.314), ('b', 1, null), ('c', 1, 0), ('d', 2, -5), ('e', 1, 2.5);""")
+        con.commit(); con.close()
+        with mock.patch.object(ndread, "connect", lambda **k: sqlite3.connect(db)):
+            self.assertEqual(self.post("loud", {"songs": list("abcde")}), {"gains": {"a": -9.31, "e": 2.5}})
+            for bad in ([], ["a b"], "a", [1], ["a"] * 51):
+                self.post("loud", {"songs": bad}, 400)
+        with mock.patch.object(ndread, "connect", lambda **k: sqlite3.connect(":memory:")):
+            self.assertEqual(self.post("loud", {"songs": ["a"]}), {"gains": {}})
+
     def more(self, want=200, **body):
         return self.post("more", body, want)
 
@@ -118,16 +156,16 @@ class Station(base.ServerTest):
 
     # ---------------------------------------------------------------------------- the listener's choices
     def test_a_new_listener_has_no_player_until_they_switch_it_on(self):
-        self.assertEqual(self.me["player"], {"on": False, "orbit": True, "share": "balanced", "asked": False})
-        self.assertEqual(self.post("choice", {"on": True, "share": "explore"}), {"on": True, "orbit": True, "share": "explore", "asked": True})
+        self.assertEqual(self.me["player"], {"on": False, "orbit": True, "share": "balanced", "even": True, "asked": False})
+        self.assertEqual(self.post("choice", {"on": True, "share": "explore"}), {"on": True, "orbit": True, "share": "explore", "even": True, "asked": True})
         self.post("choice", {"orbit": False})
-        self.assertEqual(self.call("GET", "/api/me", cookie=self.ck)[1]["player"], {"on": True, "orbit": False, "share": "explore", "asked": True})
+        self.assertEqual(self.call("GET", "/api/me", cookie=self.ck)[1]["player"], {"on": True, "orbit": False, "share": "explore", "even": True, "asked": True})
 
     def test_they_are_asked_until_they_said_yes_or_no(self):
         asked = lambda: self.call("GET", "/api/me", cookie=self.ck)[1]["player"]["asked"]
         self.assertFalse(self.post("choice", {"orbit": False})["asked"])               # that says nothing about playing here
         self.assertFalse(asked())
-        self.assertEqual(self.post("choice", {"on": False}), {"on": False, "orbit": False, "share": "balanced", "asked": True})
+        self.assertEqual(self.post("choice", {"on": False}), {"on": False, "orbit": False, "share": "balanced", "even": True, "asked": True})
         self.assertTrue(asked())
         self.post("choice", {"asked": False}, 400)
         self.post("choice", {"orbit": True})

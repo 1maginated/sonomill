@@ -195,7 +195,7 @@ const yes = async () => { dlg.onclick({ target: { closest: () => ({ hasAttribute
     BOSS = {"user": {"username": "boss", "is_admin": True}, "admin_dashboard": True}
 
     def test_a_listener_can_switch_it_on_there_and_the_song_plays(self):
-        me = dict(self.LIS, player={"on": False, "orbit": True, "share": "balanced"})
+        me = dict(self.LIS, player={"on": False, "orbit": True, "share": "balanced", "even": True})
         r = self.go(me, "await press(); out.said = plain2(); out.before = played; await yes()")
         self.assertIn("Play music on this page?", r["said"])
         self.assertEqual((r["before"], r["played"]), (0, 1))
@@ -210,11 +210,11 @@ const yes = async () => { dlg.onclick({ target: { closest: () => ({ hasAttribute
         self.assertEqual((lis["played"], boss["played"]), (0, 0))
 
     def test_an_admin_who_just_switched_it_on_needs_no_reload(self):
-        r = self.go(self.BOSS, "await press(); out.said = plain2()", dict(self.BOSS, player={"on": False, "orbit": True, "share": "balanced"}))
+        r = self.go(self.BOSS, "await press(); out.said = plain2()", dict(self.BOSS, player={"on": False, "orbit": True, "share": "balanced", "even": True}))
         self.assertIn("Play music on this page?", r["said"])
 
     def test_with_the_player_on_it_plays_at_once(self):
-        r = self.go(dict(self.LIS, player={"on": True, "orbit": True, "share": "balanced"}), "await wait(() => box.SonoPlayer && box.SonoPlayer.live); press(); out.now = played")
+        r = self.go(dict(self.LIS, player={"on": True, "orbit": True, "share": "balanced", "even": True}), "await wait(() => box.SonoPlayer && box.SonoPlayer.live); press(); out.now = played")
         self.assertEqual((r["now"], r["played"]), (1, 1))                     # in the press itself: a phone allows sound only then
 
     def test_the_menu_plays_only_with_the_player(self):
@@ -222,11 +222,11 @@ const yes = async () => { dlg.onclick({ target: { closest: () => ({ hasAttribute
 const ol = {}, part = { innerHTML: '', querySelector: (s) => (s === '.songs' ? ol : null), querySelectorAll: () => [], addEventListener() {} };
 ctx.document.getElementById = (id) => (id === 'listBody' ? part : null); ctx.SonoMenu.rows = (_r, f) => { ctx.menu = f; }; ctx.fetch = async () => ({ ok: true, status: 200, json: async () => m });
 ctx.SonoPlaying = { press: (f) => f() }; ctx.toast = (t) => calls.push(t); vm.runInContext(read('mixes.js'), ctx);
-let st = { live: false }; ctx.SonoPlayer = { get: () => st, playList: (s, i, of) => calls.push([s.map((x) => x.id).join(), i, of]), playNext: (s) => calls.push(Object.keys(s).join()), toggle: () => calls.push('toggle') };
+let st = { live: false }; ctx.SonoPlayer = { get: () => st, playList: (s, i, of) => calls.push([s.map((x) => x.id).join(), i, of]), playNext: (s) => calls.push(Object.keys(s).join()), toggle: () => calls.push('toggle') }; ctx.U = (p) => p; vm.runInContext(read('playerqueue.js'), ctx);
 const li = (i) => ({ dataset: { at: String(i) }, closest: () => ol }), names = (i) => ctx.menu(li(i)).items.filter(Boolean).map((x) => x.label), pick = (i, n) => ctx.menu(li(i)).items.find((x) => x && x.label === n).run();
 (async () => { await ctx.SonoMixes.load('p1'); out.off = names(0); st = { live: true, now: null }; out.on = names(0); pick(1, 'Play'); st = { live: true, now: { id: 's2' }, of: { id: 'p1' }, playing: true }; pick(1, 'Play'); pick(0, 'Play next'); out.calls = calls;
 console.log(JSON.stringify(out)); })();""", last=True)
-        self.assertNotIn("Play", r["off"]); self.assertEqual(r["on"][:3], ["Play", "Play next", "Add to a playlist"])
+        self.assertNotIn("Play", r["off"]); self.assertEqual(r["on"][:3], ["Play", "Play next", "Add to Up next"])
         self.assertIn("Start a station from this", r["on"])
         self.assertEqual(r["calls"], [["s1,s2", 1, {"id": "p1", "name": "Gym"}], "id,title,artist,duration,cover", "One plays next."])           # Play never pauses
 

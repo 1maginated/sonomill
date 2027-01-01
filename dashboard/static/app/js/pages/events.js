@@ -75,20 +75,23 @@ export function history(root) {
   root.innerHTML = `<div class="tkbar evf"><div class="tabs">${seg('Severity', LEVELS, lvl, 'lvl')}</div><div class="tabs">${seg('Range', RANGES.map(r => [r[0], r[1]]), rng, 'rng')}</div>
     <label class="evsel"><span class="muted">Source</span><select id="eh-src" aria-label="Source"></select></label><span class="meta" id="eh-meta" aria-live="polite"></span></div><div id="eh-body"></div>`;
   const body = root.querySelector('#eh-body'), meta = root.querySelector('#eh-meta'), sel = root.querySelector('#eh-src');
-  let w = null, eventOffset = 0, totalEvents = 0, loadingMore = false, querySince = 0;
+  let w = null, eventOffset = 0, totalEvents = 0, loadingMore = false, querySince = 0, turn = 0;       // turn: the filters' newest answer; an older one is left out
   function fillSel() {
     const opts = ['all'].concat(Array.from(known).sort());
     const html = opts.map(s => `<option value="${esc(s)}"${s === src ? ' selected' : ''}>${esc(s === 'all' ? 'All sources' : srcName(s))}</option>`).join('');
     if (sel.__h !== html) { sel.innerHTML = html; sel.__h = html; }
   }
   async function load() {
+    const mine = ++turn;
+    loadingMore = false;
     const secs = RANGES.find(r => r[0] === rng)[2];
     querySince = Math.floor(Date.now() / 1000) - secs;
     let url = '/api/events?since=' + querySince + '&limit=500&offset=0';
     if (src !== 'all') url += '&source=' + encodeURIComponent(src);
     if (lvl !== 'all') url += '&level=' + encodeURIComponent(lvl);
     let res;
-    try { res = await getJSON(url); } catch (e) { meta.textContent = ''; put(body, unavailable('The event history did not answer.')); return; }
+    try { res = await getJSON(url); } catch (e) { if (mine !== turn) return; meta.textContent = ''; put(body, unavailable('The event history did not answer.')); return; }
+    if (mine !== turn) return;
     (res.sources || []).forEach(s => known.add(s)); fillSel();
     const rows = (res.rows || []).slice(0, HIST_CAP), total = res.total || 0;
     totalEvents = total; eventOffset = rows.length;
@@ -102,6 +105,7 @@ export function history(root) {
   async function loadMore() {
     if (loadingMore || eventOffset >= totalEvents) return;
     loadingMore = true;
+    const mine = turn;
     const button = body.querySelector('[data-ev-more]');
     if (button) { button.disabled = true; button.textContent = 'Loading…'; }
     let url = '/api/events?since=' + querySince + '&limit=500&offset=' + eventOffset;
@@ -109,6 +113,7 @@ export function history(root) {
     if (lvl !== 'all') url += '&level=' + encodeURIComponent(lvl);
     try {
       const res = await getJSON(url), rows = res.rows || [];
+      if (mine !== turn) return;
       const list = body.querySelector('.erows');
       if (list && rows.length) list.insertAdjacentHTML('beforeend', rows.map(hrow).join(''));
       eventOffset = res.next_offset == null ? eventOffset + rows.length : res.next_offset;
@@ -117,9 +122,10 @@ export function history(root) {
       if (eventOffset >= totalEvents && button) button.parentElement.remove();
       else if (button) { button.disabled = false; button.textContent = 'Load more events'; }
     } catch (e) {
+      if (mine !== turn) return;
       if (button) { button.disabled = false; button.textContent = 'Retry loading events'; }
       meta.textContent = 'Could not load more events.';
-    } finally { loadingMore = false; }
+    } finally { if (mine === turn) loadingMore = false; }
   }
   body.addEventListener('click', e => { if (e.target.closest('[data-ev-more]')) loadMore(); });
   wireSeg(root.querySelectorAll('.seg')[0], 'lvl', v => { lvl = v; ls.set(K + 'level', v); eventOffset = 0; w.refresh(); });

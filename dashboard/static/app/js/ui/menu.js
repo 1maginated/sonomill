@@ -33,10 +33,12 @@ export function openMenu(anchor, items, opts = {}) {
   const r = anchor.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
   let left = opts.alignLeft ? r.left : r.right - w;
   left = Math.max(8, Math.min(left, vw - w - 8));
-  let top = r.bottom + 6;
-  if (top + h > vh - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+  // no room for all of it on either side: the side with more room, and the rest scrolls inside the menu
+  const below = vh - 8 - (r.bottom + 6), above = r.top - 6 - 8, up = h > below && above > below, room = Math.max(120, up ? above : below);
+  if (h > room) el.style.maxHeight = room + 'px';
+  const top = up ? r.top - 6 - Math.min(h, room) : r.bottom + 6;
   el.style.left = left + 'px';
-  el.style.top = Math.max(8, top) + 'px';
+  el.style.top = Math.max(8, Math.min(top, vh - 8 - Math.min(h, room))) + 'px';
   anchor.setAttribute('aria-expanded', 'true');
 
   const live = () => Array.from(el.querySelectorAll('.mi:not([aria-disabled="true"])'));

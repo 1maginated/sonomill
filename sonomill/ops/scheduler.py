@@ -408,7 +408,9 @@ def run_job(job, dry=False, echo=False, stop=None, runner=None):
     log("=== %s start (%s)" % (job["name"], trigger_text(job)))
     for step in job["steps"]:
         name = step["name"]
-        if stop and stop.is_set():
+        if stop and stop.is_set():                            # between two steps: the job isn't done, so it must not read as done
+            if not any(r["state"] == "stopped" for r in results):
+                results.append({"step": name, "state": "stopped"})
             break
         if not conditions(step.get("when")):
             results.append({"step": name, "state": "off"})
@@ -481,10 +483,10 @@ def run_job(job, dry=False, echo=False, stop=None, runner=None):
             okx = [int(x) for x in step.get("ok_exits") or [0]]
             state = "ok" if c == 0 else ("not ready" if c in okx else "failed")
             results.append({"step": label, "state": state, "exit": c, "secs": round(time.time() - t0, 1)})
-            if uid is None:
+            if uid is None or done.get(name) in (None, 0):   # one listener's failure is the step's, whoever comes after
                 done[name] = c
-                if c not in okx and c != 0 and not step.get("soft") and code == 0:
-                    code = c
+            if c not in okx and c != 0 and not step.get("soft") and code == 0:
+                code = c
     log("=== %s end: exit %s" % (job["name"], code))
     return code, results
 
@@ -525,31 +527,43 @@ def request_run(name, path=None):
     """Ask the running scheduler to start `name` now (dashboard side). Raises ValueError for a job not in RUN_NOW."""
     if name not in RUN_NOW:
         raise ValueError("only %s can be started from the dashboard" % ", ".join(RUN_NOW))
+    from sonomill.core.config_lock import lock_config
     f = Path(path) if path else REQUEST_FILE
     f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_name(f.name + ".tmp")
-    tmp.write_text(json.dumps({"job": name, "at": _now()}), encoding="utf-8")
-    replace_retry(tmp, f)
+    with lock_config(f):                                      # a second job asked for within the minute joins the first
+        names = [n for n in _asked(f) if n != name] + [name]
+        tmp = f.with_name(f.name + ".tmp")
+        tmp.write_text(json.dumps({"job": name, "jobs": names, "at": _now()}), encoding="utf-8")
+        replace_retry(tmp, f)
     return f
 
 
-def take_request(path=None):
-    """The job a request file asks for (scheduler side), or None. The file is removed either way, so a bad or refused
-    request is not read again every minute."""
+def _asked(f):
+    """The jobs a request file names. An updater may leave one written by an older version, which held one job ("job")."""
+    try:
+        d = json.loads(f.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(d, dict):
+        return []
+    names = d["jobs"] if isinstance(d.get("jobs"), list) else [d.get("job")]
+    return [n for n in dict.fromkeys(x for x in names if isinstance(x, str)) if n in RUN_NOW]
+
+
+def take_requests(path=None):
+    """The jobs asked for since the last look (scheduler side), oldest first. The file is removed either way, so a bad or
+    refused request is not read again every minute."""
+    from sonomill.core.config_lock import lock_config
     f = Path(path) if path else REQUEST_FILE
-    try:
-        raw = f.read_text(encoding="utf-8-sig")
-    except OSError:
-        return None
-    try:
-        f.unlink()
-    except OSError:
-        pass
-    try:
-        name = json.loads(raw).get("job")
-    except (ValueError, AttributeError):
-        return None
-    return name if name in RUN_NOW else None
+    if not f.exists():
+        return []
+    with lock_config(f):
+        names = _asked(f)
+        try:
+            f.unlink()
+        except OSError:
+            pass
+    return names
 
 
 def request_restart(by="", path=None, now=None):
@@ -614,10 +628,11 @@ def read_status():
 def _record(name, code, results, secs):
     try:
         from sonomill.ops import runlog
-        failed = [r["step"] for r in results if r.get("state") == "failed"]
+        failed = [r["step"] for r in results if r.get("state") in ("failed", "crashed")]
+        why = next((str(r["why"]) for r in results if r.get("state") == "crashed" and r.get("why")), "")
         runlog._append({"name": "scheduler " + name, "event": "end", "t": time.time(), "ok": code == 0, "exit": code,
                         "secs": round(secs, 1), "counts": {}, "notes": (["failed: " + ", ".join(failed)] if failed else []),
-                        "error": None})
+                        "error": None if code == 0 else why or ("in the step %s" % ", ".join(failed) if failed else None)})
     except Exception:
         pass
 
@@ -818,9 +833,9 @@ class Scheduler:
 
     def _run_requested(self):
         """15 Dec 2026 (roadmap 44b): start a job the dashboard asked for (REQUEST_FILE) by moving its next run to now."""
-        name = take_request()
-        if not name:
-            return None
+        return [self._run_asked(name) for name in take_requests()]
+
+    def _run_asked(self, name):
         j = self.jobs.get(name)
         aj = self.sched.get_job(name) if self.timed else None
         if not j or not j.get("enabled", True) or aj is None:

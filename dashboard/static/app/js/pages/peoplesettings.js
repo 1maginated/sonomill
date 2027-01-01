@@ -19,6 +19,7 @@ const LABEL = {
   'listener_dashboard.enabled': 'Home, Mixes and You on the listener page', self_sources: 'Add their own playlists', max_sources: 'Most playlists per person',
   discovery_max_per_week: 'Most Discovery songs a week', playlist_files: 'Add playlists from a file (Spotify data download or CSV)', lookback: 'Look back at their month, their year and all time',
   story: 'Play their year as a story, from a banner on top of Home', story_more: 'Play a month, half a year and all time as a story too', story_from: 'The year\'s story is on Home from', story_to: 'Until and including',
+  artist_photos: 'See photos of artists, from Deezer and YouTube',
   password_change: 'Change their own password', password_reset: 'Ask for a password reset when they forgot it', password_min_length: 'Shortest new password (6-64)',
   password_tries_per_10min: 'Wrong current passwords allowed per 10 min (1-20)', wallpaper_account: 'Keep their look on their account', wallpaper_mb: 'Wallpaper space per account (MB, 1-20)',
   taste_lastfm: 'Connect their Last.fm', taste_listenbrainz: 'Connect their ListenBrainz (loves, listens and weekly playlists)', taste_youtube: 'Upload their YouTube history (Google Takeout)',
@@ -32,6 +33,7 @@ const CARDS = [['requests', 'music', 'Song requests', 'who can ask for songs, an
 
 // a day of the year, kept as '12-01' in the hidden field that Save reads
 const DAYOF = ['story_from', 'story_to'];
+const daysIn = m => new Date(2024, m, 0).getDate();       // a leap year, so Feb 29 can be picked (the server takes it too)
 const monthName = m => new Date(2024, m - 1, 15).toLocaleDateString(undefined, { month: 'long' });
 export function dayOfYear(label, at, v) {
   const [m, d] = String(v).split('-').map(Number), opts = (n, on, name) => Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${i + 1 === on ? 'selected' : ''}>${esc(name(i + 1))}</option>`).join('');
@@ -39,6 +41,9 @@ export function dayOfYear(label, at, v) {
 }
 export function readDay(box) {
   const two = x => box.querySelector(`[data-day="${x}"]`).value.padStart(2, '0');
+  const d = box.querySelector('[data-day="d"]'), n = daysIn(Number(box.querySelector('[data-day="m"]').value));
+  if (Number(d.value) > n) d.value = String(n);
+  Array.from(d.options).forEach(o => { o.hidden = o.disabled = Number(o.value) > n; });
   box.querySelector('input[type="hidden"]').value = two('m') + '-' + two('d');
 }
 
@@ -82,11 +87,12 @@ export function mount(root) {
     ${section({ id: 'pp-all', ic: 'users', title: 'Everyone on this server', sub: 'each one asks before it changes anything', cls: 'full', body: waiting('Loading') })}<div class="full" data-shares></div></div>`;
   const ticks = tickWaits(root), noShares = shares(root.querySelector('[data-shares]')), stop = () => { ticks(); noShares(); };
   let gone = false;
-  const blocks = only => getJSON('/api/panel/song_requests?fresh=1').then(r => {
+  const blocks = (only, keep) => getJSON('/api/panel/song_requests?fresh=1').then(r => {
     if (gone) return;
     if (!r.data || !r.data.settings) throw new Error(r.summary || 'no data');
     CARDS.filter(([b]) => !only || b === only).forEach(([b, , title]) => { bodyOf(root, 'pp-' + b).querySelector('[data-block]').innerHTML = blockHtml(b, title, r.data.settings[b], r.data.advanced || []); });
-  }).catch(e => { if (!gone) CARDS.forEach(([b]) => { bodyOf(root, 'pp-' + b).querySelector('[data-block]').innerHTML = unavailable('these settings (' + (e.message || e) + ')'); }); });
+    root.querySelectorAll('.lx-day').forEach(readDay);
+  }).catch(e => { if (!gone && !keep) CARDS.forEach(([b]) => { bodyOf(root, 'pp-' + b).querySelector('[data-block]').innerHTML = unavailable('these settings (' + (e.message || e) + ')'); }); });
   const switches = () => getJSON('/api/panel/' + PID + '?fresh=1').then(r => {
     if (gone) return;
     if (!r.data) throw new Error('no data');
@@ -98,10 +104,11 @@ export function mount(root) {
     if (b.dataset.save) {
       const block = b.dataset.save, changes = {};
       root.querySelectorAll(`[data-b="${block}"]`).forEach(i => { changes[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value; });
-      b.disabled = true;
-      try { const r = await ask('/api/action/song_requests/settings', { block, changes }, 'Please confirm', 'Yes, save'); if (r) { toast(r.message); await blocks(block); } }
+      const box = b.closest('[data-block]');
+      b.disabled = box.inert = true;                          // what is typed while this is on its way would be drawn over
+      try { const r = await ask('/api/action/song_requests/settings', { block, changes }, 'Please confirm', 'Yes, save'); if (r) { toast(r.message); await blocks(block, true); } }
       catch (err) { toast(whyNot(err)); }
-      b.disabled = false;
+      b.disabled = box.inert = false;
       return;
     }
     const k = Object.keys(SWITCH).find(x => b.dataset[x] !== undefined);

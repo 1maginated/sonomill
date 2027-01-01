@@ -80,10 +80,11 @@ class Movement(unittest.TestCase):
 
     def test_scripts_ask_first(self):
         js = (STATIC / "playerlook.js").read_text(encoding="utf-8")
-        for name in ("grow", "glide", "swap", "pop"):
+        for name in ("grow", "glide", "shift", "swap", "pop"):
             body = js[js.index(name + "("):] if "function " + name in js else js[js.index("const %s = " % name):]
             self.assertIn("still()", body[:260], name)
-        self.assertNotIn(".animate(", (STATIC / "playerview.js").read_text(encoding="utf-8"))
+        for f in ("playerview.js", "playerqueue.js", "playerwords.js"):
+            self.assertNotIn(".animate(", (STATIC / f).read_text(encoding="utf-8"))
 
     def test_nothing_moves_while_the_music_is_paused(self):
         for name in ("plsway", "plplanet", "plturn"):
