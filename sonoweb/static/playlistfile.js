@@ -9,6 +9,7 @@
   const say = (m) => (typeof toast === "function" ? toast(m) : null);
   const MAX = 5000;
   const HOWTO = "Pick Playlist1.json from Spotify's data download, or a CSV file with a title and an artist column.";
+  const first = (rows) => (rows.length > MAX ? { tracks: rows.slice(0, MAX), all: rows.length } : { tracks: rows });       // all: said before it is added
   const str = (v) => (typeof v === "string" ? v.trim() : "");
 
   // Spotify's files -> [{name, from, tracks: [[artist, title, album, seconds]]}]; podcasts and local files are left out
@@ -20,11 +21,11 @@
         const t = it && it.track;
         if (t && str(t.trackName) && str(t.artistName)) rows.push([str(t.artistName), str(t.trackName), str(t.albumName), 0]);
       }
-      if (rows.length) out.push({ name: str(p.name) || "Playlist", from: "spotify", tracks: rows.slice(0, MAX) });
+      if (rows.length) out.push({ name: str(p.name) || "Playlist", from: "spotify", ...first(rows) });
     }
     if (d && Array.isArray(d.tracks)) {                 // YourLibrary.json: the liked songs
       const rows = d.tracks.filter((t) => t && str(t.track) && str(t.artist)).map((t) => [str(t.artist), str(t.track), str(t.album), 0]);
-      if (rows.length) out.push({ name: "Liked Songs", from: "spotify", tracks: rows.slice(0, MAX) });
+      if (rows.length) out.push({ name: "Liked Songs", from: "spotify", ...first(rows) });
     }
     return out;
   }
@@ -57,7 +58,7 @@
       if (!by.has(name)) by.set(name, []);
       by.get(name).push([str(r[artist]).replace(/\s*;\s*/g, ", "), str(r[title]), album >= 0 ? str(r[album]) : "", ms >= 0 ? Math.round((+r[ms] || 0) / 1000) : 0]);
     }
-    return [...by].map(([name, tracks]) => ({ name, from: "csv", tracks: tracks.slice(0, MAX) }));
+    return [...by].map(([name, tracks]) => ({ name, from: "csv", ...first(tracks) }));
   }
   function read(name, text) {
     if (/\.csv$/i.test(name)) return fromCsv(text, name);
@@ -78,7 +79,7 @@
       <p class="small muted">This is a copy from the day Spotify made the file, so later changes don't arrive by themselves. Adding a newer file updates the playlists with the same names. Playlists you only follow aren't in Spotify's file.</p>
       <div data-picked></div></details>`;
   const pickForm = (lists) => `<form class="srcform"><fieldset><legend class="small">Tick the playlists to add</legend>
-      <ul class="list compact wrap">${lists.map((l, i) => `<li><label class="what"><input type="checkbox" name="l" value="${i}"${lists.length === 1 ? " checked" : ""}> <b>${h(l.name)}</b> <span>${songs(l.tracks.length)}</span></label></li>`).join("")}</ul></fieldset>
+      <ul class="list compact wrap">${lists.map((l, i) => `<li><label class="what"><input type="checkbox" name="l" value="${i}"${lists.length === 1 ? " checked" : ""}> <b>${h(l.name)}</b> <span>${l.all ? `the first ${l.tracks.length.toLocaleString()} of ${songs(l.all)}` : songs(l.tracks.length)}</span></label></li>`).join("")}</ul></fieldset>
       <button class="primary" type="submit">Add ticked playlists</button></form>`;
 
   async function send(lists) {

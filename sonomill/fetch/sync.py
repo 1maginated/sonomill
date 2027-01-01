@@ -197,13 +197,15 @@ def read_all(srcs, dry=False, yt=None, budget_s=BUDGET_S):
         if cls is None:
             log("Skipped %s: %s playlists can't be read here." % (sid, src.get("platform")))
             continue
-        order, ids, note = cls(users.source_url(users.OWNER_UID, sid), cookies=bool(src.get("cookies", True))).read()
+        obj = cls(users.source_url(users.OWNER_UID, sid), cookies=bool(src.get("cookies", True)))
+        order, ids, note = obj.read()
         if not order:
             log("Could not read playlist %s (%s; network or cookies?). Kept as it was." % (src.get("name") or sid, note))
             sources.note_problem(users.OWNER_UID, sid, note, dry=dry)
             bad += 1
             continue
-        ok, note = sources.accept(users.OWNER_UID, sid, order, dry=dry, playable=len(ids))
+        cut = {"cut": True} if getattr(obj, "cut_short", False) else {}
+        ok, note = sources.accept(users.OWNER_UID, sid, order, dry=dry, playable=len(ids), **cut)
         if ok:
             got[sid] = ids
         else:
