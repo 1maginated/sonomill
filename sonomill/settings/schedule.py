@@ -50,12 +50,13 @@ def _trigger(j):
 
 
 def merged(default=None, user=None):
-    """The jobs as scheduler.py sees them: [(job, default job)]."""
+    """The jobs as scheduler.py sees them: [(job, default job)], with the admin's own ones ("extra_jobs") after the shipped ones."""
     base = _read(default or DEFAULT_FILE)
     usr = _read(user or USER_FILE)
     over = usr.get("jobs") if isinstance(usr.get("jobs"), dict) else {}
     out = []
-    for d in base.get("jobs") or []:
+    own = usr.get("extra_jobs") if isinstance(usr.get("extra_jobs"), list) else []
+    for d in (base.get("jobs") or []) + [x for x in own if isinstance(x, dict) and x.get("name")]:
         j = copy.deepcopy(d)
         o = over.get(d.get("name")) or {}
         if isinstance(o, dict):
@@ -177,9 +178,9 @@ def validate(changes, pairs=None):
                 j.pop(k, None)
         j.update(c)
         after.append(j)
-    before = {(a, b) for a, b, _ in clashes([j for j, _d in pairs])}
+    before = {(a, b): gap for a, b, gap in clashes([j for j, _d in pairs])}
     for a, b, gap in clashes(after):
-        if (a, b) not in before:
+        if gap < before.get((a, b), GAP_MIN):                  # two that clash already may stay, but not get closer
             errors.append("%s and %s would start %d minutes apart. Heavy jobs need %d minutes between them."
                           % (a, b, gap, GAP_MIN))
     return (clean, []) if not errors else ({}, errors)

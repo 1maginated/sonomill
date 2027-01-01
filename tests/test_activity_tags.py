@@ -224,6 +224,12 @@ class RuleSongs(TempCase):
         with mock.patch.object(at, "vectors", return_value=([], None)):
             at._run(sp, plan, True, False, lambda m: None)
 
+    def test_a_song_that_cant_be_written_is_not_counted(self):
+        from sonomill.tags import activity_tags
+        with mock.patch.object(activity_tags, "write_genres", side_effect=OSError("in use")):
+            self.assertEqual(self.tag(["a"]), {"changed": 0, "alone": 0, "failed": 1})
+        self.assertEqual(self.tag(["a"])["changed"], 1)
+
     def test_tags_and_takes_off_only_what_it_added(self):
         self.assertEqual(self.tag(["a", "b", "mine", "gone"]), {"changed": 1, "alone": 1})
         self.assertEqual((self.have["a"], self.have["mine"]), (["Pop", "Study"], ["Pop"]))

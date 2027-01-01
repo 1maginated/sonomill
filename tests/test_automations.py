@@ -260,7 +260,137 @@ class Tags(Base):
         self.assertEqual((code, d["data"]["rules"][0]["tagged"]), (200, None))
 
 
+class NothingLost(Base):
+    """1 Jan 2027: songs, runs and rules that were dropped without a word (Codex's list, P16 to P26)."""
+    LIST = [{"type": "playlist", "name": "New"}]
+
+    def albums(self, *numbers, artist="A"):
+        self.songs.update({"n%d" % n: song(n, album="LP", artist=artist) for n in numbers})
+
+    def test_an_album_that_arrives_in_parts_is_whole(self):
+        self.add({"when": {"type": "songs", "albums": True}, "then": self.LIST})
+        self.check(0)
+        self.albums(1, 2)
+        self.assertEqual(self.check(300), [])
+        self.albums(3, 4)
+        self.assertEqual([sorted(ids) for _a, ids in self.check(600)], [["nd1", "nd2", "nd3", "nd4"]])
+        self.albums(5)
+        self.assertEqual([ids for _a, ids in self.check(900)], [["nd5"]], "the four are not given again")
+
+    def test_a_corrected_artist_counts_and_only_once(self):
+        self.add({"when": {"type": "songs", "artist": "Kordhell"}, "then": self.LIST})
+        self.check(0)
+        self.songs["new"] = song(1, artist="Some Channel")
+        self.assertEqual(self.check(300), [])
+        self.songs["new"] = song(1, artist="Kordhell")
+        self.assertEqual(self.check(600), [("playlist", ["nd1"])])
+        self.songs["new"] = song(1, artist="Kordhell", title="Murder in My Mind")
+        self.assertEqual(self.check(900), [])
+
+    def test_a_rule_made_now_leaves_the_last_days_alone(self):
+        self.add(PHONK)
+        self.check(0)
+        self.songs["new"] = song(1)
+        self.check(300)
+        self.add({"when": {"type": "songs"}, "then": [{"type": "alert"}]})
+        self.songs["new"] = song(1, title="Better title")
+        self.assertEqual(self.check(600), [])
+        self.songs["next"] = song(2)
+        self.assertEqual([a for a, _ in self.check(900)], ["playlist", "alert"])
+
+    def test_songs_noted_before_this_version_are_not_given_twice(self):
+        r = self.add({"when": {"type": "songs"}, "then": self.LIST})
+        self.songs["new"] = song(1)
+        A.STATE.parent.mkdir(parents=True, exist_ok=True)
+        A._write_state({"songs": ["new", "old"], "waiting": {"new": {"since": NOW - 60, "genres": ["Phonk"], "done": []}}})
+        self.assertEqual(self.check(0), [])
+        self.songs["new"] = song(1, title="Better title")
+        self.assertEqual(self.check(300), [])
+        self.assertIn(r["id"], A._state()["waiting"]["new"]["done"])
+
+    def test_the_first_song_of_an_empty_library_is_new(self):
+        self.add(PHONK)
+        for empty, got in ((False, []), (True, ["playlist"])):
+            with self.subTest(empty=empty), mock.patch.object(A, "nothing_yet", return_value=empty), \
+                    mock.patch.object(A, "library_songs", side_effect=[{}, {"first": song(1)}]):
+                A.STATE.unlink(missing_ok=True)
+                self.did = []
+                A.run(now=NOW, last={}, do=self.do)
+                A.run(now=NOW + 300, last={}, do=self.do)
+                self.assertEqual([a for a, _ in self.did], got)
+
+    def test_more_songs_than_one_check_adds(self):
+        self.add(PHONK)
+        self.check(0)
+        self.songs.update({"n%d" % n: song(n) for n in range(1200)})
+        got = [len(ids) for at in (300, 600, 900, 1200) for _a, ids in self.check(at)]
+        self.assertEqual(got, [1200, 700, 200], "each check adds the first 500 it is handed")
+
+    def test_songs_wait_however_many_alerts_do(self):
+        self.add(dict(PHONK, then=PHONK["then"] + [{"type": "alert"}]))
+        self.check(0)
+        self.fail = A.NotNow("no")
+        for n in range(A.TODO_MAX + 5):
+            self.songs["n%d" % n] = song(n)
+            self.check(n + 1)
+        left = A._state()["todo"]
+        self.assertEqual([sum(1 for t in left if t["action"]["type"] == k) for k in ("playlist", "alert")], [A.TODO_MAX + 5, A.TODO_MAX + 5])
+
+    def test_old_job_alerts_make_room_and_say_so(self):
+        self.add(FAIL)
+        self.check(0)
+        A._write_state(dict(A._state(), todo=[{"rule": A.rules()[0]["id"], "ids": [], "text": str(n), "action": {"type": "alert"}, "since": NOW}
+                                              for n in range(A.TODO_MAX + 3)]))
+        self.fail = A.NotNow("no")
+        self.check(1)
+        left = A._state()["todo"]
+        self.assertEqual((len(left), left[0]["text"]), (A.TODO_MAX, "3"))
+        self.assertIn("Given up on 3 older ones", A.status()["log"][0]["text"])
+
+    def test_settings_that_cant_be_read_forget_nothing(self):
+        self.add(PHONK)
+        self.check(0)
+        before = A._state()
+        good = self.cfg.read_text(encoding="utf-8")
+        self.cfg.write_text("{ half", encoding="utf-8")
+        with self.assertRaises(A.Unreadable):
+            self.check(300)
+        with self.assertRaises(A.Unreadable):
+            A.idle()
+        self.assertEqual(A._state(), before)
+        self.cfg.write_text(good, encoding="utf-8")
+        self.songs["new"] = song(1)
+        self.assertEqual(self.check(600), [("playlist", ["nd1"])])
+
+
 class Jobs(Base):
+    def test_a_failure_between_two_checks_is_seen(self):
+        self.add(FAIL)
+        rows = [{"name": "backup", "t": str(n), "ok": ok, "error": None if ok else "disk full"} for n, ok in ((1, True), (2, False), (3, True))]
+        self.check(0, {"backup": rows[:1]})
+        self.assertEqual(len(self.check(300, {"backup": rows})), 1)
+        self.assertEqual(self.check(600, {"backup": rows}), [])
+
+    def test_the_schedulers_own_names(self):
+        bad = A.check({"when": {"type": "job", "job": "scheduler backup", "outcome": "any"}, "then": [{"type": "job", "job": "backup"}]})[1]
+        self.assertIn("start itself again", " ".join(bad))
+        self.add({"when": {"type": "job", "job": "backup"}, "then": [{"type": "alert"}]})
+        self.check(0, self.last("1", True, "scheduler backup"))
+        row = self.last("2", False, "scheduler backup")
+        row["scheduler backup"]["error"] = "in the step backup"
+        self.assertRegex(self.check(300, row)[0][1], "failed in the step backup$")
+
+    def test_a_job_that_is_switched_off_is_not_asked_for(self):
+        from sonomill.ops import scheduler
+        from sonomill.settings import schedule
+        with mock.patch.object(A, "builtin_scheduler", return_value=True), mock.patch.object(scheduler, "request_run") as ask, \
+                mock.patch.object(schedule, "merged", return_value=[({"name": "backup", "title": "Backup", "enabled": False}, {})]):
+            with self.assertRaisesRegex(A.NotNow, "Backup is switched off"):
+                A.start_job("backup")
+            ask.assert_not_called()
+            A.start_job("library-sync")
+            ask.assert_called_once_with("library-sync")
+
     def last(self, t, ok, name="backup"):
         return {name: {"name": name, "t": t, "ok": ok, "error": None if ok else "disk full"}}
 
@@ -389,6 +519,23 @@ class Page(Base):
         self.assertEqual(P.act("save", {"rule": {}}, ctx)[0], 400)
         self.assertEqual(P.act("nope", {}, ctx)[0], 400)
         self.assertEqual(len(ctx.logged), 3)
+
+    def test_a_form_left_open_cant_bring_a_rule_back(self):
+        r = self.add(PHONK)
+        A.save(remove=r["id"])
+        code, d = P.act("save", {"rule": r, "confirmed": True}, Ctx())
+        self.assertEqual((code, A.rules()), (400, []))
+        self.assertIn("removed meanwhile", d["error"])
+
+    def test_take_off_only_the_batch_that_was_shown(self):
+        r = self.add({"when": {"type": "songs"}, "then": [{"type": "playlist", "name": "x"}]})
+        A.STATE.parent.mkdir(parents=True, exist_ok=True)
+        A._write_state({"log": [{"at": 20, "rule": r["id"], "text": "2 songs tagged", "ok": True, "tagged": {"tag": "Study", "keys": ["b"]}}]})
+        with mock.patch("sonomill.tags.activity_tags.tag_songs", return_value={"changed": 1, "alone": 0}) as tag:
+            self.assertEqual(P.act("untag", {"id": r["id"], "at": 10, "confirmed": True}, Ctx())[0], 409)
+            self.assertIsNone(A.untag(r["id"], 10))
+            tag.assert_not_called()
+            self.assertEqual(P.act("untag", {"id": r["id"], "at": 20, "confirmed": True}, Ctx())[0], 200)
 
     def test_a_rule_that_fails_shows_as_an_alert(self):
         self.add(PHONK)

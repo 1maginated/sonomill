@@ -190,7 +190,7 @@ class Switch(Folder):
         D.switch(True)
         self.assertEqual(json.loads(self.cfg.read_text()), {"port": 1, "extras": {"tagger": True, "sound_data": True}})
         self.assertTrue(D.status()["on"])
-        self.assertEqual(scheduler.take_request(self.t / "job-request.json"), "sound-data")     # it starts within a minute
+        self.assertEqual(scheduler.take_requests(self.t / "job-request.json"), ["sound-data"])     # it starts within a minute
         self.assertEqual(sounddata.why(), sounddata.SOON)
         D.switch(False)
         self.assertFalse(D.status()["on"])
