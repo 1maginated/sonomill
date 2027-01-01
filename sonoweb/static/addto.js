@@ -21,12 +21,15 @@
 
   function close() { const d = dlg(); if (d && d.open) d.close(); }
 
+  let turn = 0;                     // the song the picker was opened for last; an answer that comes for an older one is left out
+
   async function open(song, title, opener) {
     const d = dlg(); if (!d) return;
+    const mine = ++turn;
     d.innerHTML = `<h2 id="addDlgT">Add to</h2><p class="muted small">${e2(title)}</p><p class="muted">Loading your playlists...</p>`;
     if (!d.open) d.showModal();
-    try { if (!lists) lists = (await call("/api/playlists/mine")).playlists || []; }
-    catch (x) { d.innerHTML = `<h2 id="addDlgT">Add to</h2><p class="err">${e2(x.message)}</p><div class="row end"><button type="button" data-close>Close</button></div>`; wire(d, song, title, opener); return; }
+    try { if (!lists) lists = (await call("/api/playlists/mine")).playlists || []; if (mine !== turn || !d.open) return; }
+    catch (x) { if (mine !== turn || !d.open) return; d.innerHTML = `<h2 id="addDlgT">Add to</h2><p class="err">${e2(x.message)}</p><div class="row end"><button type="button" data-close>Close</button></div>`; wire(d, song, title, opener); return; }
     d.innerHTML = `<h2 id="addDlgT">Add to</h2><p class="muted small">${e2(title)}</p>
       <ul class="picks">
         <li><button type="button" data-pick="liked"><span>Liked songs</span></button></li>
@@ -47,6 +50,7 @@
       try {
         const r = await call("/api/playlists/add", { song, playlist: b.dataset.pick });
         close(); say(r.message);
+        const p = (lists || []).find((x) => String(x.id) === b.dataset.pick); if (p && !r.already) p.songs += 1;
         if (said(opener) && !r.already) { opener.textContent = "Added"; }
       } catch (x) { say(x.message); d.querySelectorAll("button").forEach((y) => { y.disabled = false; }); }
     }));

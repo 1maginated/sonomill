@@ -50,7 +50,9 @@
   const say = (m) => (typeof toast === "function" ? toast(m) : null);
 
   function saveAcct() { if (!ACCT) return; try { localStorage.setItem(ACCT, JSON.stringify(acct)); } catch (e) { /* storage blocked */ } }
+  let changed = 0;                                    // how often the listener changed something on this page
   function save(push) {
+    if (push !== false) changed++;
     if (!KEY) return;
     try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) { /* storage blocked */ }
     if (push === false || !acct.keep || !online()) return;
@@ -168,12 +170,13 @@
     saveAcct();
   }
   async function pull() {
-    const me = who;
+    const me = who, was = changed;
     try {
       const d = await call("");
       if (me !== who) return;                         // someone else signed in meanwhile
       setAcct(d);
-      if (d.keep && d.look) { L = Object.assign({}, DEF, d.look); save(false); }
+      if (d.keep && changed !== was) save();          // changed while this was on its way: that is the newer look, so it goes to the account
+      else if (d.keep && d.look) { L = Object.assign({}, DEF, d.look); save(false); }
       apply();
       if (lastEl) window.SonoLook.render(lastEl);
     } catch (e) { /* offline or signed out: this browser's copy stands */ }
