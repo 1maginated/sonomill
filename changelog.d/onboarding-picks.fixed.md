@@ -1,0 +1,1 @@
+- First sign-in and Find: what you just picked stays readable. Its words had the colour of the button behind them until you touched something else.
