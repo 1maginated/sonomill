@@ -34,6 +34,7 @@ UPSTREAM_TIMEOUT = 20
 CHUNK = 65536
 COUNT_SHARE, COUNT_SECONDS = 0.5, 240       # Last.fm's rule, on time really listened
 SLACK = 5                                   # seconds a page's clock may run ahead of this one
+FASTEST = 2                                 # times the normal speed (player.js): a song heard at 2x is over in half its seconds
 REASONS = ("finished", "next", "notforme", "chosen", "error", "closed")
 SONG_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 PLAY_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
@@ -193,8 +194,8 @@ def report(user, body, ApiError, now=None):
             _settle(con, sub, user, play, now, ApiError)
         if row["song"] != song:
             raise ApiError(400, "Bad report.")
-        # a report that arrives late never takes anything back, and nobody hears more than has gone by
-        listened = max(row["listened"], min(listened, now - row["started"] + SLACK))
+        # a report that arrives late never takes anything back, and nobody hears more than has gone by, at the fastest speed
+        listened = max(row["listened"], min(listened, (now - row["started"]) * FASTEST + SLACK))
         ended = row["reason"] if row["reason"] not in ("", "closed") else reason     # a closed page can come back and go on
         with con:
             con.execute("update player_plays set listened = ?, position = ?, reason = ?, seen = ? where nd_user = ? and play = ?",

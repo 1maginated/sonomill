@@ -1,0 +1,3 @@
+- Player: on a phone or tablet, the queue no longer closes by itself when the next song has words and the last one had none, or the other way round.
+- Player: a song you heard fast counts as played once you heard half of it. The speed goes along when you go on with the song on another device, load the page again or take back "Not for me".
+- Player: "Not for me" also takes the song out of Up next, so it doesn't come back a moment later.
