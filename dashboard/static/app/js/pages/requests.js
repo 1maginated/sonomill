@@ -31,16 +31,22 @@ const LINK = '<div class="lx-btns"><a class="btn" href="#/settings/people">Setti
 
 export function mount(root) {
   styleOnce();
-  let dead = false, show = 'waiting';
+  let dead = false, show = 'waiting', turn = 0, before = '';
+  const sending = new Set();                                 // requests being approved or denied right now
   const grid = (inner) => `<div class="sys-grid lx rq">${inner}</div>`;
   const msg = (title, body) => grid(section({ id: 'rq', ic: 'music', title, cls: 'full', body }));
   root.innerHTML = msg('Song requests', '<p class="calm-line">Loading requests...</p>');
-  async function load() {
+  // quiet: the look every 30 seconds. Nothing is drawn again when nothing changed, and a button keeps its focus when something did
+  async function load(quiet) {
+    const mine = ++turn;
     let res;
     try { res = await getJSON('/api/panel/song_requests?fresh=1'); }
-    catch (e) { if (!dead) root.innerHTML = msg('Song requests', `<p class="calm-line">${esc(e.message)}</p>`); return; }
-    if (dead) return;
-    const d = res.data;
+    catch (e) { if (!dead && mine === turn && !quiet) root.innerHTML = msg('Song requests', `<p class="calm-line">${esc(e.message)}</p>`); return; }
+    if (dead || mine !== turn) return;
+    const d = res.data, same = JSON.stringify([show, d]);
+    if (quiet && same === before) return;
+    before = same;
+    const on = root.contains(document.activeElement) && document.activeElement.dataset, at = on && ['ok', 'deny', 'show'].find(k => on[k]), held = at && `[data-${at}="${on[at]}"]`;
     if (!d || !d.counts) { root.innerHTML = msg('Song requests', `<p class="calm-line">${esc(res.summary || 'No requests yet.')}</p>` + LINK); return; }
     const n = d.counts;
     const rows = show === 'waiting' ? d.waiting : d.recent;
@@ -54,14 +60,17 @@ export function mount(root) {
     root.innerHTML = grid(
       section({ id: 'rq', ic: 'music', title: 'Song requests', sub: 'from the listener page', cls: 'full', body: stats + LINK }) +
       section({ id: 'rqlist', ic: 'list-checks', title: show === 'waiting' ? 'Waiting for your OK' : 'Recent requests', sub: 'approve or deny each one', cls: 'full', body: seg + list }));
+    root.querySelectorAll('[data-ok],[data-deny]').forEach(b => { b.disabled = sending.has(b.dataset.ok || b.dataset.deny); });
+    if (held && root.querySelector(held)) root.querySelector(held).focus({ preventScroll: true });
     root.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => { show = b.dataset.show; load(); }));
     root.querySelectorAll('[data-ok],[data-deny]').forEach(b => b.addEventListener('click', async () => {
-      b.disabled = true;
-      try { const r = await post('/api/action/song_requests/decide', { id: +(b.dataset.ok || b.dataset.deny), approve: !!b.dataset.ok }); if (r) toast(r.message); load(); }
-      catch (e) { toast(e.message); b.disabled = false; }
+      const id = b.dataset.ok || b.dataset.deny, both = () => root.querySelectorAll(`[data-ok="${id}"],[data-deny="${id}"]`);
+      sending.add(id); both().forEach(x => { x.disabled = true; });
+      try { const r = await post('/api/action/song_requests/decide', { id: +(b.dataset.ok || b.dataset.deny), approve: !!b.dataset.ok }); if (r) toast(r.message); sending.delete(id); load(); }
+      catch (e) { toast(e.message); sending.delete(id); both().forEach(x => { x.disabled = false; }); }
     }));
   }
   load();
-  const t = setInterval(() => { if (!document.hidden) load(); }, 30000);
+  const t = setInterval(() => { if (!document.hidden) load(true); }, 30000);
   return () => { dead = true; clearInterval(t); };
 }

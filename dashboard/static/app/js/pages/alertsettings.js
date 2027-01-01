@@ -93,14 +93,21 @@ export function mount(root) {
 
   const drawWatch = d => { watched = d.watch || []; root.querySelector('#al-watch').innerHTML = watchHtml(watched); };
 
+  const pillsOf = (t, dl) => (t.ntfy || t.webhook ? ['ntfy', 'webhook', 'heartbeat'].filter(k => t[k]).map(k => targetPill(k, dl[k])).join('')
+    : statusPill('info', 'No phone alerts set up') + (t.heartbeat ? targetPill('heartbeat', dl.heartbeat) : ''));
+  // after a test only how the last message went is new; choices that aren't saved yet stay
+  function drawSent(d) {
+    body.querySelector('[data-pills]').innerHTML = pillsOf(d.targets, d.delivery || {});
+    body.querySelector('[data-fail]').innerHTML = failNote(d.delivery);
+  }
+
   function draw(d) {
     const t = d.targets, dl = d.delivery || {};
     const where = t.ntfy || t.webhook;
-    const pills = ['ntfy', 'webhook', 'heartbeat'].filter(k => t[k]).map(k => targetPill(k, dl[k])).join('');
     body.innerHTML = `
-      <div class="al-where">${where ? pills : statusPill('info', 'No phone alerts set up') + (t.heartbeat ? targetPill('heartbeat', dl.heartbeat) : '')}
+      <div class="al-where"><span class="al-pills" data-pills>${pillsOf(t, dl)}</span>
         <button type="button" class="btn sm" data-test${where ? '' : ' disabled'}>Send a test</button></div>
-      ${failNote(dl)}
+      <div data-fail>${failNote(dl)}</div>
       ${guide(t)}
       <div class="al-main">
         <label class="al-on"><input type="checkbox" data-f="enabled"${d.enabled ? ' checked' : ''}> <b>Send alerts</b></label>
@@ -151,7 +158,7 @@ export function mount(root) {
     try {
       const r = await post(URL_ACT(name), payload);
       toast(r.message || 'Done');
-      if (r.data && alive) { if (name.startsWith('watch_')) drawWatch(r.data); else draw(r.data); }     // the other card keeps what isn't saved yet
+      if (r.data && alive) { if (name.startsWith('watch_')) drawWatch(r.data); else if (name === 'test') drawSent(r.data); else draw(r.data); }     // the other card keeps what isn't saved yet
     } catch (e) {
       if (e.status === 409 && e.data && e.data.needs_confirm) {
         if (!await confirmDialog({ title: name === 'watch_remove' ? 'Take it out?' : name === 'watch_add' ? 'Add it?' : 'Change alerts?', message: e.data.needs_confirm,
@@ -159,7 +166,7 @@ export function mount(root) {
         return act(name, Object.assign({}, payload, { confirmed: true }));
       }
       toast(e.message || 'Not saved');
-      if (name === 'test' && alive) load();     // a failed test is recorded too, so show it
+      if (name === 'test' && alive) post(URL_ACT('list'), {}).then(d => { if (alive) drawSent(d); }, () => {});     // a failed test is recorded too, so show it
     }
   }
 

@@ -310,6 +310,7 @@ export function mount(root) {
       S.total = r.total; S.allIds = r.all_ids || []; S.counts = r.counts; if (r.labels) S.labels = r.labels;
       drawHead(); drawGrid();
     } catch (e) {
+      if (S.gone || turn !== S.turn) return;
       $('crv-grid').innerHTML = unavailable('the AI covers (' + ((e.data && e.data.error) || e.message) + ')');
     }
   }
@@ -539,9 +540,10 @@ export function mount(root) {
       i = (i + (k === 'ArrowRight' ? 1 : -1) + all.length) % all.length; e.preventDefault(); all[i].focus(); all[i].click(); return;
     }
     if (e.target.closest && e.target.closest('.seg, .crv-filters, .crv-bar, .crv-states')) return;
-    const it = S.items[S.cur];
     const card = e.target.closest && e.target.closest('.crv-card');
-    if (card) S.cur = +card.dataset.i;
+    if (card) S.cur = +card.dataset.i;                       // Tab can be on another card's button: the keys are for that card
+    const it = S.items[S.cur];
+    if ((k === 'Enter' || k === ' ') && e.target.closest && e.target.closest('button, a, summary, input')) return;    // the button's own press
     const go = d => { e.preventDefault(); focusCard(S.cur + d); };
     if (k === 'j' || k === 'ArrowRight') return go(1);
     if (k === 'k' || k === 'ArrowLeft') return go(-1);

@@ -28,9 +28,12 @@ function shape(text) {
   return out.join('');
 }
 
+// one conversation per tab: leaving the page while an answer is on its way and coming back shows that question, still waiting
+let thread = null, busy = false, show = () => {};
+
 export function mountAsk(el) {
-  let thread = load();
-  let busy = false, tick = null;
+  thread = thread || load();
+  let tick = null;
   el.className = 'ask';
   el.innerHTML = `
     <div class="ask-thread" data-thread aria-live="polite"></div>
@@ -88,7 +91,7 @@ export function mountAsk(el) {
           : (e.message || 'The dashboard did not answer.');
     } finally {
       clearInterval(tick); delete turn.pending; busy = false;
-      save(thread.filter(t => !t.pending)); draw(); q.focus();
+      save(thread.filter(t => !t.pending)); show(); if (el.isConnected) q.focus();
     }
   }
 
@@ -96,5 +99,6 @@ export function mountAsk(el) {
   q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(q.value); } });
   box.addEventListener('click', e => { const b = e.target.closest('[data-try]'); if (b) ask(b.textContent); });
   clear.addEventListener('click', () => { thread = []; save(thread); draw(); q.focus(); });
+  show = draw;
   draw();
 }

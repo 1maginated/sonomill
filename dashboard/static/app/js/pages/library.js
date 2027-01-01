@@ -44,7 +44,8 @@ function genresHtml(top) {
 
 function tiersHtml(d) {
   const t = d.artist_tiers || {}, total = d.evidence_songs || Object.values(t).reduce((a, b) => a + b, 0) || 1;
-  const parts = TIERS.filter(([k]) => t[k]).map(([k, label], i) => ({ k, label, n: t[k], i }));
+  const other = Object.keys(t).filter(k => !TIERS.some(x => x[0] === k)).reduce((a, k) => a + t[k], 0);      // a tier this page doesn't know
+  const parts = TIERS.map(([k, label]) => ({ k, label, n: t[k] })).concat({ k: 'other', label: 'other', n: other }).filter(p => p.n).map((p, i) => ({ ...p, i }));
   const seg = parts.map(p => `<i class="lb-${p.i}" style="width:${((100 * p.n) / total).toFixed(2)}%" title="${esc(p.label)}: ${p.n}"></i>`).join('');
   const legend = parts.map(p => `<span><i class="lb-${p.i}"></i>${esc(p.label)} ${num(p.n)}</span>`).join('');
   const search = d.search_budget ? `<p class="ls-src">Web lookups: ${num(d.web_answers)} answers so far; search budget this month ${num(d.search_used)} of ${num(d.search_budget)}.</p>` : '';

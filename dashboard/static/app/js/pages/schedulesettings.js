@@ -86,14 +86,35 @@ function read(li) {
   return out;
 }
 
+// what stands in a job's fields, and putting it back after the list is drawn again
+const raw = li => JSON.stringify(Array.from(li.querySelectorAll('input, select')).map(x => (x.type === 'checkbox' ? x.checked : x.value)));
+function show(li) {
+  const k = li.querySelector('[data-f=kind]'); if (!k) return;
+  li.querySelector('.sc-every').hidden = k.value !== 'every';
+  li.querySelector('.sc-days').hidden = k.value !== 'weekly';
+  li.querySelector('.sc-time').hidden = k.value === 'every';
+}
+function putBack(li, text) {
+  const v = JSON.parse(text);
+  li.querySelectorAll('input, select').forEach((x, i) => { if (x.type === 'checkbox') x.checked = v[i]; else x.value = v[i]; });
+  show(li);
+}
+
 export function mount(root) {
-  let alive = true;
+  let alive = true, drawn = new Map();
   root.innerHTML = `<section class="card" aria-labelledby="sc-t"><div class="chead"><span class="ico">${icon('clock')}</span><div class="ct">
       <h3 id="sc-t">Job times</h3><div class="sum">When each job runs, and when it runs next. Times are this server’s local time.</div></div></div>
     <div id="sc-body"><p class="calm">Loading…</p></div></section>`;
   const body = root.querySelector('#sc-body');
 
-  function draw(d) {
+  // saved: the job that was just saved or put back; changes to the others that aren't saved yet stay
+  function draw(d, saved) {
+    const jobs = () => Array.from(body.querySelectorAll('.sc-row:not(.sc-win)')), typed = jobs().filter(li => li.dataset.job !== saved && raw(li) !== drawn.get(li.dataset.job)).map(li => [li.dataset.job, raw(li)]);
+    put(d);
+    drawn = new Map(jobs().map(li => [li.dataset.job, raw(li)]));
+    typed.forEach(([job, text]) => { const li = jobs().find(x => x.dataset.job === job); if (li) putBack(li, text); });
+  }
+  function put(d) {
     if (d.by_windows) {
       body.innerHTML = `<p class="calm sc-warn">${d.windows ? 'Windows starts these jobs on this server. To change a time, open Task Scheduler in Windows.'
         : 'Windows starts these jobs on this server, but it didn’t say when. Look in Task Scheduler in Windows, or open this page again.'}</p>
@@ -119,7 +140,7 @@ export function mount(root) {
     try {
       const r = await post(URL_ACT(name), payload);
       toast(r.message || 'Saved');
-      if (r.data && alive) draw(r.data); else await load();
+      if (r.data && alive) draw(r.data, payload.job || Object.keys(payload.changes)[0]); else await load();
     } catch (e) {
       if (e.status === 409 && e.data && e.data.needs_confirm) {
         if (!await confirmDialog({ title: 'Change job times?', message: e.data.needs_confirm, confirmLabel: 'Save' })) return;
@@ -130,12 +151,7 @@ export function mount(root) {
   }
 
   const onChange = ev => {
-    const k = ev.target.closest('[data-f=kind]');
-    if (!k) return;
-    const li = k.closest('.sc-row');
-    li.querySelector('.sc-every').hidden = k.value !== 'every';
-    li.querySelector('.sc-days').hidden = k.value !== 'weekly';
-    li.querySelector('.sc-time').hidden = k.value === 'every';
+    if (ev.target.closest('[data-f=kind]')) show(ev.target.closest('.sc-row'));
   };
   const onClick = ev => {
     const li = ev.target.closest('.sc-row');

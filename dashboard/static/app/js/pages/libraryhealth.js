@@ -166,7 +166,11 @@ function kindSection(kind, title, list, count, top = '') {
 
 export function mount(root) {
   styleOnce();
-  let dead = false, timer = null;
+  let dead = false, timer = null, before = '';
+  // while a scan runs the page asks every few seconds: what was unfolded stays unfolded, a button keeps its focus, the same answer isn't drawn
+  const details = () => Array.from(root.querySelectorAll('details'));
+  const nameOf = el => el.querySelector('summary').textContent;
+  const held = () => { const a = document.activeElement; if (!root.contains(a) || !a.dataset) return ''; const k = Object.entries(a.dataset); return k.length ? k.map(([n, v]) => `[data-${n.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${window.CSS.escape(v)}"]`).join('') : ''; };
   const grid = inner => `<div class="sys-grid lx lh">${inner}</div>`;
   const msg = body => grid(section({ id: 'lh', ic: 'scan-eye', title: 'File check', cls: 'full', body }));
   root.innerHTML = msg('<p class="calm-line">Loading the health report...</p>');
@@ -175,10 +179,19 @@ export function mount(root) {
     clearTimeout(timer);
     let res;
     try { res = await getJSON(`/api/panel/${PID}?fresh=1`); }
-    catch (e) { if (!dead) root.innerHTML = msg(`<p class="calm-line">${esc(e.message)}</p>`); return; }
+    catch (e) {
+      if (dead) return;
+      if (polled) timer = setTimeout(load, POLL_MS);            // one look that failed: the page stays
+      else root.innerHTML = msg(`<p class="calm-line">${esc(e.message)}</p>`);
+      return;
+    }
     if (dead) return;
     const d = res.data;
     if (!d) { root.innerHTML = msg(`<p class="calm-line">${esc(res.summary || 'The health report is not available.')}</p>`); return; }
+    const again = polled, same = JSON.stringify(d), open = new Set(details().filter(x => x.open).map(nameOf)), focus = held();
+    polled = false;
+    if (again && same === before) { next(d); return; }
+    before = same;
     const at = stamp(d.at) ? ` Last scan: ${esc(stamp(d.at))}, ${num(d.files)} files.` : '';
     const job = d.running ? `<p class="calm-line">${icon('refresh-cw')}Scanning the library. This page updates by itself.</p>` : '';
     const log = d.log && d.log.length ? `<details class="lx-gap"><summary>Scan log</summary><pre class="logview lx-out">${esc(d.log.join('\n'))}</pre></details>` : '';
@@ -206,10 +219,17 @@ export function mount(root) {
       root.innerHTML = grid(head + lists + fixesSection(d.fixes) + coverFixesSection(d.cover_fixes) + ign);
     }
     wire();
+    details().forEach(x => { if (open.has(nameOf(x))) x.open = true; });
+    if (focus && root.querySelector(focus)) root.querySelector(focus).focus({ preventScroll: true });
+    next(d);
+  }
+
+  let polled = false;
+  function next(d) {
     if (d.running || Object.values(d.redownload || {}).some(r => r.status === 'fetching')
       || Object.values(d.covers || {}).some(r => r.status === 'looking')
       || (d.cover_batch && d.cover_batch.running)
-      || Object.values(d.better || {}).some(r => r.status === 'swapping')) timer = setTimeout(load, POLL_MS);
+      || Object.values(d.better || {}).some(r => r.status === 'swapping')) timer = setTimeout(() => { polled = true; load(); }, POLL_MS);
   }
 
   async function send(action, body) {

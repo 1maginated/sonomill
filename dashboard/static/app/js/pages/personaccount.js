@@ -89,6 +89,8 @@ export function wire(root, got) {
     const k = i.dataset.paSet, v = k === 'plays' ? i.checked : k === 'bitrate' ? Number(i.value) : i.value;
     const was = k === 'plays' ? i.defaultChecked : (Array.from(i.options).find(o => o.defaultSelected) || i.options[0]).value;
     if (!(await send(i, 'app', { login: of(i).dataset.paLogin, id: i.closest('[data-app]').dataset.app, [k]: v }))) { if (k === 'plays') i.checked = was; else i.value = was; }
+    else if (k === 'plays') i.defaultChecked = v;            // a card with something typed in it isn't redrawn, so this is the saved value now
+    else Array.from(i.options).forEach(o => { o.defaultSelected = o.value === String(v); });
   };
   root.addEventListener('click', click); root.addEventListener('change', change);
   return () => { root.removeEventListener('click', click); root.removeEventListener('change', change); };

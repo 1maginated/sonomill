@@ -55,7 +55,7 @@ details.more-d[open] > summary { margin-bottom: var(--s2); }
 .arows { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .arow { display: flex; align-items: center; gap: var(--s3); min-height: 44px; padding: 6px var(--s4); border-radius: var(--r-row); background: var(--surface-2); color: inherit; font-size: var(--fs-small); min-width: 0; transition: background var(--ease); }
 .arow:hover { background: var(--surface-3); text-decoration: none; }
-.arow .tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arow .tx { flex: 1; min-width: 0; overflow-wrap: anywhere; }   /* 1 Jan 2027: the whole sentence, on two lines when it needs them */
 .arow .src { font-size: var(--fs-caption); color: var(--text-2); white-space: nowrap; max-width: 30%; overflow: hidden; text-overflow: ellipsis; }
 .arow .when { font-size: var(--fs-caption); color: var(--text-meta); white-space: nowrap; font-variant-numeric: tabular-nums; }
 [data-signal="hue"] .arow[data-l="bad"] { box-shadow: inset 3px 0 0 var(--sig-bad); }
@@ -116,7 +116,8 @@ a.ck:hover { background: var(--surface-2); text-decoration: none; }
 .td-facts .sep { color: var(--text-3); }
 .td-meta { grid-column: 2; grid-row: 1; font-size: var(--fs-caption); color: var(--text-meta); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* two columns: what needs you and the music on the left; safety and the machine on the right. dense packing keeps them stacked. */
-.td { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-flow: row dense; gap: var(--gap); align-items: start; }
+/* rows: Safety spans two; the second one takes what it needs more, so no hole opens under "Needs you" */
+.td { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto 1fr; grid-auto-flow: row dense; gap: var(--gap); align-items: start; }
 .td > .a-needs, .td > .a-music, .td > .a-running { grid-column: 1 / span 8; }
 .td > .a-safety, .td > .a-server { grid-column: 9 / span 4; }
 .td > .a-safety { grid-row: 1 / span 2; }
@@ -272,6 +273,7 @@ table.sched tr[data-l="bad"] td, table.sched tr[data-l="warn"] td { font-weight:
 /* 14 Dec 2026: Settings > Alerts (js/pages/alertsettings.js, roadmap item 39). One row per check, split by hairlines like Services
    and keys: the name and what it watches on the left, the level picker on the right; stacked on phones. */
 .al-where, .al-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-bottom: var(--s3); }
+.al-pills { display: contents; }
 .al-fail { margin: 0 0 var(--s3); }
 .al-field { display: inline-flex; align-items: center; gap: var(--s2); }
 .al-lab { font-size: var(--fs-caption); font-weight: 600; color: var(--text-2); }

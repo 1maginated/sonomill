@@ -51,13 +51,14 @@ export function mount(root) {
   let revision = '';
   let dead = false;
   let zoneSaved = '';
+  let turn = 0;
   const onZone = e => {
     if (e.target.id === 'tz-pick') { root.querySelector('#tz-save').disabled = e.target.value === zoneSaved; root.querySelector('#tz-status').textContent = ''; }
   };
   const saveZone = async () => {
     const pick = root.querySelector('#tz-pick'), btn = root.querySelector('#tz-save'), st = root.querySelector('#tz-status');
     if (area.value !== saved) { st.textContent = 'Save or reload your edits to config.json below first.'; return; }
-    btn.disabled = true; pick.disabled = true; st.textContent = 'Saving…';
+    btn.disabled = true; pick.disabled = true; area.readOnly = true; st.textContent = 'Saving…';      // the text is read again after this
     try {
       const r = await post('/api/action/server_config/timezone', { timezone: pick.value });
       if (dead) return;
@@ -66,13 +67,15 @@ export function mount(root) {
       toast(r.message || 'Time zone saved');
       st.textContent = 'Saved';
       load();
-    } catch (err) { st.textContent = err.message; pick.disabled = false; btn.disabled = pick.value === zoneSaved; }
+    } catch (err) { area.readOnly = false; st.textContent = err.message; pick.disabled = false; btn.disabled = pick.value === zoneSaved; }
   };
   const load = async () => {
+    const mine = ++turn;
     status.textContent = 'Loading…';
+    area.readOnly = true;                    // the answer replaces the text, so nothing can be typed until it is here
     try {
       const result = await getJSON('/api/panel/server_config?fresh=1');
-      if (dead) return;
+      if (dead || mine !== turn) return;
       saved = String(result.data && result.data.text || '{}\n').replace(/\r\n?/g, '\n');
       revision = String(result.data && result.data.revision || '');
       area.value = saved;
@@ -80,7 +83,8 @@ export function mount(root) {
       status.textContent = 'Loaded';
       const tz = result.data && result.data.timezone;
       if (tz) { root.querySelector('#tz-slot').innerHTML = zoneCard(tz); zoneSaved = tz.saved || ''; }
-    } catch (e) { if (!dead) status.textContent = e.message; }
+    } catch (e) { if (!dead && mine === turn) status.textContent = e.message; }
+    finally { if (mine === turn) area.readOnly = false; }
   };
   const onInput = () => { button.disabled = area.value === saved; status.textContent = ''; };
   const onClick = async e => {
