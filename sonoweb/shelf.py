@@ -108,8 +108,13 @@ class Shelf:
         for a in self.albums.values():
             a["all"].sort(key=lambda s: (s.place, _order(s.title)))
             who = {s.by for s in a["all"]}
-            a.update(songs=len(a["all"]), artist=who.pop() if len(who) == 1 else "Various artists", year=max(s.year for s in a["all"]) or None,
+            by = a["all"][0].by if len(who) == 1 else ""
+            a.update(songs=len(a["all"]), artist=by if len(who) == 1 else "Various artists", year=max(s.year for s in a["all"]) or None,
                      cover=next((s.cover for s in a["all"] if s.cover), None), at=max(s.at for s in a["all"]))
+            # 1 Jan 2027: songs that were never on an album get the album "Singles", one for each artist (tags/albums_apply.py), so a
+            # page of albums said "Singles" over and over. Only the name shown here changes; the files keep their tag.
+            if a["name"].strip().casefold() == "singles" and by:
+                a["name"] = "Singles by " + by
 
     def sorted(self, what, how):
         if (what, how) not in self._sorted:
