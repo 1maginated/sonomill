@@ -445,7 +445,7 @@ def start_job(name):
     if not builtin_scheduler():
         raise NotNow("Sonomill's own scheduler isn't running here, so a rule can't start jobs")
     if not switched_on(name):
-        raise NotNow("%s is switched off (Settings > Schedule)" % job_title(name))
+        raise NotNow("%s is switched off (Settings > System > Schedule)" % job_title(name))
     scheduler.request_run(name)
 
 
