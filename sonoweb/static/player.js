@@ -18,7 +18,7 @@
   const empty = () => ({ now: null, at: 0, from: "", next: [], list: [], done: [], of: null, station: [], keep: true, shuffle: false, repeat: "", v: 2, start: null, begun: 0, ask: [], state: "", play: "", heard: 0, past: [], t: 0 });
   let S = empty(), who = "", mine = { orbit: true, share: "balanced", even: true }, live = false;
   let loaded = false, want = false, waiting = false, told = 0, last = 0, clock = 0, tries = 0, failed = 0, since = 0, filling = null, round = 0, sleep = 0, sent = Promise.resolve();
-  let vol = 1, muted = false;
+  let vol = 1, muted = false, rate = 1;
   const listeners = [];
   const tellAll = (what) => { for (const f of listeners) f(what); };
   const name = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -70,6 +70,7 @@
 
   // ------------------------------------------------------------------------------------------ playing
   function begin(song, from, opt = {}) {
+    if (!S.now || S.now.id !== song.id) rate = 1;                   // a speed is for one song: nobody wants the next one fast by surprise
     S.now = song; S.from = from; S.at = opt.at || 0; S.play = opt.play || name(); S.heard = opt.heard || 0;
     told = S.heard; tries = 0;
     level(); measure(); open(opt.paused);
@@ -78,7 +79,8 @@
   function open(paused) {
     if (!paused) awake();
     loaded = true; want = !paused; since = S.heard;
-    audio.src = U("/api/play/song/" + encodeURIComponent(S.now.id)) + (tries ? "?again=" + tries : "");
+    audio.defaultPlaybackRate = rate;                               // a new address starts at this one
+    audio.src = U("/api/play/song/" + encodeURIComponent(S.now.id)) + (tries ? "?again=" + tries : ""); audio.playbackRate = rate;
     last = S.at; clock = performance.now();
     if (want) start();
   }
@@ -299,11 +301,11 @@
 
   // ------------------------------------------------------------------------------------------ what the <audio> element says
   // seconds really heard between two looks: the song moved on, and not faster than the clock did
-  function step(at, was, wall) { const d = at - was; return d > 0 && d <= wall * 1.25 + .5 ? d : 0; }
+  function step(at, was, wall, fast = 1) { const d = at - was; return d > 0 && d <= wall * fast * 1.25 + .5 ? d : 0; }
   audio.addEventListener("timeupdate", () => {
     if (!loaded || !S.now || audio.seeking || !audio.readyState) return;        // a new address puts the clock at 0 and says so, before the song is there
     const t = performance.now();
-    if (!audio.paused) S.heard += step(audio.currentTime, last, (t - clock) / 1000);
+    if (!audio.paused) S.heard += step(audio.currentTime, last, (t - clock) / 1000, rate);
     last = S.at = audio.currentTime; clock = t;
     if (S.heard - told >= EVERY) { told = S.heard; report(current()); save(); }
     if (S.heard - since > 5) failed = tries = 0;                    // it plays again: an old failure no longer counts
@@ -354,7 +356,7 @@
       artwork: S.now.cover ? [{ src: new URL(U("/api/cover/" + encodeURIComponent(S.now.cover) + "?size=800"), location.href).href, sizes: "800x800" }] : [] });
     m.playbackState = want ? "playing" : "paused";
     const length = audio.duration || S.now.duration;
-    if (m.setPositionState && isFinite(length) && length > 0) try { m.setPositionState({ duration: length, position: Math.min(S.at, length), playbackRate: 1 }); } catch (e) { /* an odd length */ }
+    if (m.setPositionState && isFinite(length) && length > 0) try { m.setPositionState({ duration: length, position: Math.min(S.at, length), playbackRate: rate }); } catch (e) { /* an odd length */ }
   }
   // no seekbackward and seekforward on purpose: with them, an iPhone's lock screen shows those in place of the previous and next song
   const KEYS = { play: () => { if (!want) toggle(); }, pause, previoustrack: prev, nexttrack: () => skip(), seekto: (d) => seek(d.seekTime), stop: pause };
@@ -367,6 +369,8 @@
   addEventListener("pagehide", () => { if (!live) return; if (S.now && loaded && S.heard > 0) report(current(), "closed", true); save(); });
 
   function volume(v, m) { vol = v == null ? vol : v; muted = m == null ? false : m; level(); audio.muted = muted; try { localStorage.setItem("sono.volume", JSON.stringify({ vol, muted })); } catch (e) { /* not kept */ } tellAll("volume"); }
+  // how fast this song plays; the voice keeps its height
+  function setRate(to) { rate = to; audio.defaultPlaybackRate = audio.playbackRate = to; tellAll("state"); media(true); }
   // 0 = off, 1 = at the end of this song, else minutes from now
   function setSleep(m) { sleep = m > 1 ? Date.now() + m * 60e3 : m; tellAll("state"); }
 
@@ -385,9 +389,9 @@
     choose(c) { const other = c.share !== mine.share; mine = Object.assign({}, c); if (!live) return; level(true); measure(); tellAll("choice"); if (other) again(0); },
     on(f) { listeners.push(f); if (live) f("start"); },
     get: () => ({ now: S.now, at: S.at, length: length(), next: S.next, list: S.list, of: S.of, station: S.station, keep: S.keep, start: S.start, ask: S.ask,
-      state: S.state, message: S.message || "", playing: want, busy: want && (waiting || (loaded && audio.readyState < 3)), thinking: !!filling, from: S.from, past: S.past, orbit: mine.orbit, share: mine.share, shuffle: S.shuffle, repeat: repeats(), vol, muted, loud: LOUD, sleep, live }),
+      state: S.state, message: S.message || "", playing: want, busy: want && (waiting || (loaded && audio.readyState < 3)), thinking: !!filling, from: S.from, past: S.past, orbit: mine.orbit, share: mine.share, shuffle: S.shuffle, repeat: repeats(), vol, muted, rate, loud: LOUD, sleep, live }),
     device: DEVICE, moved, adopt, mine: () => ({ now: S.now, next: S.next, list: S.list, done: S.done, of: S.of, start: S.start, begun: S.begun, station: S.station, keep: S.keep, shuffle: S.shuffle, repeat: S.repeat, from: S.from }),
-    clock: () => (loaded && audio.readyState && !audio.seeking ? audio.currentTime : S.at), toggle, start_: start, pause, skip, prev, seek, nudge, play, playList, setShuffle, setRepeat, listMore, playNext, playLast, move, replay, jump, take, clearNext, clearList, playStation, setKeep, notForMe, moreLike, volume, setSleep, retry: () => { S.state = ""; fill(); },
+    clock: () => (loaded && audio.readyState && !audio.seeking ? audio.currentTime : S.at), toggle, start_: start, pause, skip, prev, seek, nudge, play, playList, setShuffle, setRepeat, listMore, playNext, playLast, move, replay, jump, take, clearNext, clearList, playStation, setKeep, notForMe, moreLike, volume, setSleep, setRate, retry: () => { S.state = ""; fill(); },
     _audio: audio, _step: step,
   };
 })();

@@ -262,6 +262,11 @@ class Reports(unittest.TestCase):
         self.assertAlmostEqual(mine[-1]["listened"], 65, delta=1.5)
         self.assertEqual(mine[-1]["source"], "station")
 
+    def test_a_speed_is_for_one_song_and_all_of_it_counts_as_heard(self):
+        out = run("""await begin(); P.playStation(); await settle(); P.setRate(2); out.rate = [a.playbackRate, g().rate]; for (let i = 0; i < 20; i++) { NOW += 1000; a.currentTime += 2; a.fire("timeupdate"); }
+            await finish(); out.heard = reports().filter((r) => r.reason)[0].listened; out.next = [a.playbackRate, a.defaultPlaybackRate, g().rate]""")
+        self.assertEqual(out, {"rate": [2, 2], "heard": 40.1, "next": [1, 1, 1]})
+
     def test_jumping_ahead_is_not_listening(self):
         out = run("""await begin(); P.playStation(); await settle(); hear(5); P.seek(190); a.fire("seeking"); hear(4); P.skip(); await settle();
             out.r = reports().filter((r) => r.reason).pop(); out.step = [P._step(10, 9, 1), P._step(190, 9, 1), P._step(8, 9, 1), P._step(12, 9, 4)]""")

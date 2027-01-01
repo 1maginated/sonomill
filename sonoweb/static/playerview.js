@@ -110,7 +110,7 @@
       <div class="pltop"><div class="glass plclear">${btn("close", "down", "Close the player")}</div><p><span class="muted">Playing from</span><b data-from></b></p><div class="glass plclear">${btn("sleep", "moon", "Sleep timer")}${btn("dots", "dots", "More for this song")}</div></div>
       <div class="plbody"><div class="plstage"></div>
         <div class="plside"><div class="pltxt"><div><h2 data-title></h2><p data-artist></p></div><p class="plwhy" data-why></p></div>
-          <div class="plprog">${place()}${TIMES('<button type="button" class="plpart" data-pl="parts" hidden><b></b><span></span></button>')}</div>${CTL.replace("plctl", "plctl plbigc glass plclear lens")}
+          <div class="plprog">${place()}${TIMES('<button type="button" class="plpart" data-pl="parts" hidden><b></b><span></span></button><button type="button" class="plspeed" data-pl="speed" hidden></button>')}</div>${CTL.replace("plctl", "plctl plbigc glass plclear lens")}
           <div class="pltools glass plclear lens">${btn("no", "no", "Not for me")}${btn("more", "more", "More like this")}${ORDER}${btn("words", "words", "Words", "plib plw")}${VOL}${btn("queue", "queue", "Queue", "plib plq")}</div>
           <button type="button" class="plnx" data-pl="queue" aria-label="Next in the queue"><span class="muted small">Next</span><span data-nart></span><span class="what"><b data-ntitle></b><span data-nartist></span></span></button></div></div></section>`);
   const queue = make(`<aside class="plqueue glass thick lens" id="plQueue" aria-label="Queue" hidden>
@@ -219,6 +219,7 @@
     const st = g(), off = st.sleep;
     full.toggleAttribute("data-sounding", st.playing); queue.toggleAttribute("data-sounding", st.playing); card.toggleAttribute("data-sounding", st.playing && st.from === "station");
     drawPlay(st);
+    const sp = full.querySelector(".plspeed"); sp.hidden = st.rate === 1; sp.textContent = times(st.rate); call(sp, `Speed: ${times(st.rate)}. Change it`);
     if (window.SonoMixes) window.SonoMixes.playing();
     full.querySelector('[data-pl="sleep"]').toggleAttribute("data-on", !!off);
     full.querySelector('[data-pl="sleep"]').setAttribute("aria-label", off === 1 ? "Sleep timer: stops after this song" : off ? `Sleep timer: stops at ${new Date(off).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "Sleep timer");
@@ -339,7 +340,7 @@
 
   // ------------------------------------------------------------------------------------------ small sheets
   function sheet(head, sub, items) {
-    dlg.innerHTML = `<h2 id="plDlgT">${esc(head)}</h2>${sub ? `<p class="muted small">${esc(sub)}</p>` : ""}<ul class="picks">${items.map((x, i) => `<li><button type="button" data-n="${i}">${esc(x[0])}</button></li>`).join("")}</ul><div class="row end"><button type="button" data-shut>Close</button></div>`;
+    dlg.innerHTML = `<h2 id="plDlgT">${esc(head)}</h2>${sub ? `<p class="muted small">${esc(sub)}</p>` : ""}<ul class="picks">${items.map((x, i) => `<li><button type="button" data-n="${i}"${x[2] ? ' aria-current="true"' : ""}>${esc(x[0])}</button></li>`).join("")}</ul><div class="row end"><button type="button" data-shut>Close</button></div>`;
     dlg.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.hasAttribute("data-shut")) dlg.close(); else if (b.dataset.n) { dlg.close(); items[+b.dataset.n][1](); } };
     openSheet();
   }
@@ -348,10 +349,16 @@
     const st = g();
     sheet("Sleep timer", "Music stops by itself.", [...(st.sleep ? [["Turn it off", () => P.setSleep(0)]] : []), ["After this song", () => P.setSleep(1)], ...[15, 30, 45, 60].map((m) => [`In ${m} minutes`, () => P.setSleep(m)])]);
   }
+  const times = (r) => `${r.toLocaleString()}\u00d7`;
+  function speedSheet() {
+    const s = g().now; if (!s) return;
+    sheet("Speed", "For this song. The next one plays at its own speed.", [.75, .9, 1, 1.1, 1.25, 1.5, 2].map((r) => [r === 1 ? "Normal" : times(r), () => { if (g().now && g().now.id === s.id) P.setRate(r); }, r === g().rate]));
+  }
   function songSheet() {
     const st = g(), s = st.now; if (!s) return;
     sheet(s.title, s.artist, [["Add to a playlist", () => window.SonoAddTo && window.SonoAddTo.open(s.id, s.title + (s.artist ? " - " + s.artist : ""), full.querySelector('[data-pl="dots"]'))],
       ["Love", async () => { try { toast((await api("/api/home/love", { id: s.id, on: true })).message); } catch (e) { toast(e.message); } }],
+      [`Speed${st.rate === 1 ? "" : ": " + times(st.rate)}`, speedSheet],
       ["Start a station from this song", () => { P.playStation({ song: s.id, label: s.title }, s); }],
       [st.orbit ? "Show one big cover" : "Show the songs in orbit", () => window.SonoPlaying.set({ orbit: !st.orbit })]]);
   }
@@ -403,7 +410,7 @@
   const ACTS = {
     toggle: P.toggle, prev: () => { side = -1; P.prev(); side = 1; }, skip: () => P.skip(), back10: () => P.nudge(-10), on10: () => P.nudge(10), shuffle: () => P.setShuffle(!g().shuffle), no: P.notForMe, more: P.moreLike, clear: P.clearNext, clearlist: P.clearList, full: openFull, parts: partsSheet, close: () => closeFull(), sleep: sleepSheet, dots: songSheet, from: fromSheet,
     repeat: () => { const st = g(); P.setRepeat(!st.repeat ? (st.of ? "list" : "one") : st.repeat === "list" ? "one" : ""); },
-    mute: () => P.volume(null, !g().muted), queue: () => { const on = queue.hidden; if (on && open && wide.matches && W.showing()) W.turn(false); showQueue(on); }, turned: turnedSheet, words: () => { if (open) W.turn(!W.showing()); else { W.turn(true); openFull(); } }, before: () => toPast(), closeq: () => showQueue(false),
+    mute: () => P.volume(null, !g().muted), queue: () => { const on = queue.hidden; if (on && open && wide.matches && W.showing()) W.turn(false); showQueue(on); }, turned: turnedSheet, speed: speedSheet, words: () => { if (open) W.turn(!W.showing()); else { W.turn(true); openFull(); } }, before: () => toPast(), closeq: () => showQueue(false),
     station: () => { const st = g(); if (st.now && st.from === "station") P.toggle(); else P.playStation(st.start, null); },
   };
   // up to the songs that played: the newest stand right above the one that plays
