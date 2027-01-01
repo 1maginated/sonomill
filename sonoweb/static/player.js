@@ -111,8 +111,14 @@
   function prev() {
     if (!S.now) return;
     if (S.at > 3 || !S.past.length) { seek(0); if (!want) start(); return; }
-    const back = S.past.pop(), i = S.done.findIndex((s) => s.id === back.id && s.n === back.n);        // a song of the list belongs to it again
-    report(current(), "chosen"); putBack(); if (i >= 0) S.done.splice(i, 1);
+    replay(S.past.length - 1);
+  }
+  // a song that played before, again. The one that plays now comes after it
+  function replay(at) {
+    const back = S.past.splice(at, 1)[0]; if (!back) return;
+    const i = S.done.findIndex((s) => s.id === back.id && s.n === back.n);        // a song of the list belongs to it again
+    if (S.now) { report(current(), "chosen"); putBack(); }
+    if (i >= 0) S.done.splice(i, 1);
     begin(back, i >= 0 ? "list" : "back");
   }
   // the song that has to wait after all goes in front of the list it came from
@@ -164,6 +170,16 @@
     S.list.push(...songs.map((s, i) => Object.assign({}, s, { n: n + i }))); if (S.shuffle) order(); tellAll("lists"); save(); return true;
   }
   function playNext(song) { drop(song); S.next.unshift(song); if (!S.now) advance(); else { tellAll("lists"); save(); } }
+  // behind what the listener already put in Up next, before the rest of a playlist and the station
+  function playLast(song) { drop(song); S.next.push(song); if (!S.now) advance(); else { tellAll("lists"); save(); } }
+  // a song to another place: in its own list, or into Up next. before: the song it goes in front of, null = to the end. Songs, not their numbers:
+  // while a row is dragged the next song may begin
+  function move(from, song, to, before = null) {
+    const i = S[from].indexOf(song); if (i < 0 || (to !== from && to !== "next")) return false;
+    S[from].splice(i, 1); if (from === "list" && to !== "list") S.done.push(song);        // repeat still has the whole playlist
+    const j = before ? S[to].indexOf(before) : -1; S[to].splice(j < 0 ? S[to].length : j, 0, song);
+    tellAll("lists"); save(); fill(); return true;
+  }
   function jump(list, i) { const s = S[list][i]; if (!s) return; clear("chosen"); const past = S[list].splice(0, i + 1); if (list === "station") leaveList(); if (list === "list") S.done.push(...past.slice(0, -1)); begin(s, list); }
   function leaveList() { S.list = []; S.done = []; S.of = null; }
   function take(list, i) { S[list].splice(i, 1); tellAll("lists"); save(); fill(); }
@@ -335,8 +351,8 @@
     choose(c) { const other = c.share !== mine.share; mine = Object.assign({}, c); if (!live) return; tellAll("choice"); if (other) again(0); },
     on(f) { listeners.push(f); if (live) f("start"); },
     get: () => ({ now: S.now, at: S.at, length: length(), next: S.next, list: S.list, of: S.of, station: S.station, keep: S.keep, start: S.start, ask: S.ask,
-      state: S.state, message: S.message || "", playing: want, busy: want && (waiting || (loaded && audio.readyState < 3)), thinking: !!filling, from: S.from, past: S.past.length, orbit: mine.orbit, share: mine.share, shuffle: S.shuffle, repeat: repeats(), vol, muted, loud: LOUD, sleep, live }),
-    toggle, start_: start, pause, skip, prev, seek, nudge, play, playList, setShuffle, setRepeat, listMore, playNext, jump, take, clearNext, clearList, playStation, setKeep, notForMe, moreLike, volume, setSleep, retry: () => { S.state = ""; fill(); },
+      state: S.state, message: S.message || "", playing: want, busy: want && (waiting || (loaded && audio.readyState < 3)), thinking: !!filling, from: S.from, past: S.past, orbit: mine.orbit, share: mine.share, shuffle: S.shuffle, repeat: repeats(), vol, muted, loud: LOUD, sleep, live }),
+    toggle, start_: start, pause, skip, prev, seek, nudge, play, playList, setShuffle, setRepeat, listMore, playNext, playLast, move, replay, jump, take, clearNext, clearList, playStation, setKeep, notForMe, moreLike, volume, setSleep, retry: () => { S.state = ""; fill(); },
     _audio: audio, _step: step,
   };
 })();

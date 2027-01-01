@@ -7,7 +7,7 @@
 // one ends (--go, player.css). It stands still when calm motion is on or the device asks for less.
 "use strict";
 (() => {
-  const P = window.SonoPlayer, K = window.SonoPlayerLook, g = () => P.get();
+  const P = window.SonoPlayer, K = window.SonoPlayerLook, Q = window.SonoPlayerQueue, g = () => P.get();
   const ICON = {
     play: '<path class="fill" d="M7.5 4.8v14.4L19 12z"/>', pause: '<path class="thick" d="M8.5 5.5v13M15.5 5.5v13"/>',
     next: '<path class="fill" d="M5.5 5v14l10-7z"/><path d="M18.5 5v14"/>', prev: '<path class="fill" d="M18.5 5v14l-10-7z"/><path d="M5.5 5v14"/>',
@@ -15,13 +15,14 @@
     more: '<path d="M12 20s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 1-.2 1.9-.6 2.800M18 15v6M15 18h6"/>',
     queue: '<path d="M4 6h16M4 12h10M4 18h7"/><path class="fill" d="M17 13.500v7l5-3.500z"/>',
     vol: '<path d="M4 9.500v5h3.500l4.5 4v-13l-4.5 4zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', mute: '<path d="M4 9.500v5h3.500l4.5 4v-13l-4.5 4zM16 9.500l5 5M21 9.500l-5 5"/>',
-    down: '<path d="m6 9 6 6 6-6"/>', moon: '<path d="M20 14.500A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.500z"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
+    down: '<path d="m6 9 6 6 6-6"/>', up: '<path d="m6 15 6-6 6 6"/>', moon: '<path d="M20 14.500A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.500z"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
     dots: '<circle class="fill" cx="5" cy="12" r="1.5"/><circle class="fill" cx="12" cy="12" r="1.5"/><circle class="fill" cx="19" cy="12" r="1.5"/>',
     shuffle: '<path d="M4 7h3.200c1.300 0 2.500.700 3.200 1.800l3.200 6.400A3.600 3.600 0 0 0 16.800 17H20M4 17h3.200c1.300 0 2.500-.700 3.200-1.800M13.600 8.800A3.600 3.600 0 0 1 16.800 7H20M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500"/>',
     repeat: '<path d="M4.500 11V9.500A3 3 0 0 1 7.500 6.500h11M16 4l2.500 2.500L16 9M19.500 13v1.500a3 3 0 0 1-3 3h-11M8 20l-2.500-2.500L8 15"/>',
     one: '<path d="M4.500 11V9.500A3 3 0 0 1 7.500 6.500h11M16 4l2.500 2.500L16 9M19.500 13v1.500a3 3 0 0 1-3 3h-11M8 20l-2.500-2.500L8 15"/><path d="m11 10.800 1.300-.800v4"/>',
     back10: '<path d="M7.200 5.700A8.200 8.200 0 1 1 3.800 12M7.600 2.500 7 5.900l3.400.600"/><text x="12" y="15.200">10</text>',
     on10: '<path d="M16.800 5.700A8.200 8.200 0 1 0 20.200 12M16.400 2.500 17 5.900l-3.400.600"/><text x="12" y="15.200">10</text>',
+    grip: '<g class="fill"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g>',
     disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
   };
   const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
@@ -112,16 +113,19 @@
           <div class="pltools glass plclear lens">${btn("no", "no", "Not for me")}${btn("more", "more", "More like this")}${ORDER}${VOL}${btn("queue", "queue", "Queue", "plib plq")}</div>
           <button type="button" class="plnx" data-pl="queue" aria-label="Next in the queue"><span class="muted small">Next</span><span data-nart></span><span class="what"><b data-ntitle></b><span data-nartist></span></span></button></div></div></section>`);
   const queue = make(`<aside class="plqueue glass thick lens" id="plQueue" aria-label="Queue" hidden>
-      <div class="plqh plqtop"><h2>Queue</h2>${btn("closeq", "x", "Close the queue")}</div>
+      <div class="plqh plqtop"><h2>Queue</h2>${btn("closeq", "x", "Close the queue")}</div><p class="sr" id="plGripT">Drag to move. The up and down arrows move it too, and a press opens its menu.</p><p class="sr" role="status" data-moved></p>
+      <div class="plqbody"><div data-pastbox><div class="plqh"><h2>Played before</h2></div><ul class="pllist plpast" data-list="past"></ul></div>
+      <div class="plqrest"><div data-nowbox><div class="plqh"><h2>Now playing</h2><button type="button" class="linkbtn" data-pl="before">${ic("up")}<span></span></button></div><ul class="pllist plnow" data-list="now"></ul></div>
       <div data-nextbox><div class="plqh"><h2>Up next</h2><button type="button" class="linkbtn" data-pl="clear">Clear</button></div><ul class="pllist" data-list="next"></ul></div>
       <div data-listbox><div class="plqh"><h2 data-from3></h2><div class="plqb">${ORDER}<button type="button" class="linkbtn" data-pl="clearlist">Clear</button></div></div><p class="muted small" data-rest></p><ul class="pllist" data-list="list"></ul></div>
       <div class="plqh"><h2 data-from2></h2><label class="plkeep"><span class="muted small">Keep playing</span><input type="checkbox" class="switch" role="switch" data-keep></label></div>
-      <p class="muted small" data-note role="status"></p><ul class="pllist" data-list="station"></ul></aside>`);
+      <p class="muted small" data-note role="status"></p><ul class="pllist" data-list="station"></ul></div></div></aside>`);
   const card = make(`<section class="plstation glass thick rise" id="plStation" aria-labelledby="plStationT">
       <div class="plpic"></div><div class="plwords"><h2 class="ptitle" id="plStationT"></h2><p class="muted" data-lead></p>
         <div class="row"><button type="button" class="primary plgo" data-pl="station"></button><button type="button" class="plgo" data-pl="from">Start from a song or artist</button></div>
         <div class="plfam"><span class="muted" id="plFamT">How familiar</span><div class="seg" role="radiogroup" aria-labelledby="plFamT">${[["favourites", "Favourites"], ["balanced", "Balanced"], ["explore", "Explore"]].map(([v, t]) => `<button type="button" role="radio" data-share="${v}">${t}</button>`).join("")}</div></div></div></section>`);
   const dlg = make(`<dialog class="glass thick addsheet plsheet" aria-labelledby="plDlgT"></dialog>`);
+  const body = queue.querySelector(".plqbody"), rest = body.querySelector(".plqrest");       // what scrolls; from the song that plays on
   let bigLook = null, homeLook = null, count = null, told = "", side = 1, open = false;       // side: where the next title comes in from
   [...full.querySelectorAll(".lens"), queue].forEach(K.lens);
 
@@ -130,10 +134,14 @@
   const ahead = (st) => LISTS.flatMap((l) => st[l].slice(0, NEAR));
   const each = (sel, f) => { for (const root of [bar, full, queue, card]) root.querySelectorAll(sel).forEach(f); };
   const put = (root, sel, words) => { const el = root.querySelector(sel); if (el && el.textContent !== words) el.textContent = words; };
+  // list: past, next, list, station, or ask (songs to start again from: nothing to sort there)
   function row(s, list, i) {
-    return `<li data-k="${esc(s.id)}"><button type="button" class="plrow" data-jump="${list}" data-i="${i}" aria-label="Play ${esc(s.title)}${s.artist ? " by " + esc(s.artist) : ""}">${pic(s, "plth", false, true)}<span class="what"><b>${esc(s.title)}</b><span>${esc(s.artist)}</span></span><span class="plt">${clock(s.duration)}</span></button>
-      ${list === "ask" ? "" : `<button type="button" class="plib plrm" data-drop="${list}" data-i="${i}" aria-label="Take ${esc(s.title)} out of the queue">${ic("x")}</button>`}</li>`;
+    const t = esc(s.title), past = list === "past", press = past ? `data-again="${i}"` : `data-jump="${list}" data-i="${i}"`;
+    return `<li data-k="${esc(s.id)}"${list === "ask" ? "" : ` data-l="${list}" data-i="${i}" data-menu`}><button type="button" class="plrow" ${press} aria-label="Play ${t}${s.artist ? " by " + esc(s.artist) : ""}${past ? " again" : ""}">${pic(s, "plth", false, true)}<span class="what"><b>${t}</b><span>${esc(s.artist)}</span></span>${list === "ask" ? `<span class="plt">${clock(s.duration)}</span>` : ""}</button>
+      ${list === "ask" ? "" : past ? `<button type="button" class="plib dots" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${t}">${ic("dots")}</button>`
+    : `<button type="button" class="plib plrm" data-drop="${list}" data-i="${i}" aria-label="Take ${t} out of the queue">${ic("x")}</button><button type="button" class="plib dots plgrip" data-grip="${list}" data-i="${i}" aria-haspopup="menu" aria-expanded="false" aria-describedby="plGripT" aria-label="Move ${t}">${ic("grip")}</button>`}</li>`;
   }
+  const nowRow = (s) => `<li data-k="${esc(s.id)}"><div class="plrow" aria-current="true"><span class="plbars">${pic(s, "plth")}<i></i><i></i><i></i></span><span class="what"><b>${esc(s.title)}</b><span>${esc(s.artist)}</span></span></div>${btn("toggle", "play", "Play", "plplay")}</li>`;
 
   function looks(st) {
     const Big = st.orbit ? Orbit : Cover;
@@ -161,29 +169,34 @@
     each('[data-pl="no"], [data-pl="more"], [data-pl="skip"], [data-pl="prev"], .pl10', (b) => { b.disabled = !s; });
     drawLists(); drawState(); drawTime();
   }
-  const drawLists = () => K.glide(queue, putLists);
+  // the song that plays stays where it is in the window: the ones before it pile up above
+  const drawLists = () => { if (!Q.busy()) K.glide(body, () => { const y = rest.offsetTop - body.scrollTop; putLists(); body.scrollTop = rest.offsetTop - y; }); };
   function putLists() {
     const st = g(), after = ahead(st), n = after[0], held = queue.contains(document.activeElement) && document.activeElement.dataset;
     if (st.now) bigLook.draw(st.now, after);
     full.querySelector(".plnx").hidden = !n;
     if (n) { full.querySelector("[data-nart]").innerHTML = pic(n, "plth"); put(full, "[data-ntitle]", n.title); put(full, "[data-nartist]", n.artist); }
+    queue.querySelector("[data-pastbox]").hidden = !st.past.length; queue.querySelector('[data-list="past"]').innerHTML = st.past.map((s, i) => row(s, "past", i)).join("");
+    queue.querySelector("[data-nowbox]").hidden = !st.now; queue.querySelector('[data-list="now"]').innerHTML = st.now ? nowRow(st.now) : "";
+    queue.querySelector('[data-pl="before"]').hidden = !st.past.length; put(queue, '[data-pl="before"] span', `${st.past.length} played before`);
     queue.querySelector("[data-nextbox]").hidden = !st.next.length;
     queue.querySelector('[data-list="next"]').innerHTML = st.next.map((s, i) => row(s, "next", i)).join("");
     queue.querySelector("[data-listbox]").hidden = !st.list.length; put(queue, "[data-from3]", st.of ? "From " + st.of.name : "");
     queue.querySelector('[data-list="list"]').innerHTML = st.list.slice(0, drawn).map((s, i) => row(s, "list", i)).join("") + (st.list.length > drawn ? '<li class="plmore" aria-hidden="true"></li>' : "");
     const end = queue.querySelector(".plmore"); if (end && near) { near.disconnect(); near.observe(end); }
-    put(queue, "[data-rest]", st.list.length ? `${st.list.length.toLocaleString()} ${st.list.length === 1 ? "song" : "songs"} to go${st.repeat === "list" ? ", then from the top" : ""}.` : "");
+    put(queue, "[data-rest]", st.list.length ? `${st.list.length.toLocaleString()} ${st.list.length === 1 ? "song" : "songs"} to go${st.repeat === "list" ? ", then from the top" : ""}${length(st.list)}.` : "");
     each('[data-pl="shuffle"]', (b) => { b.setAttribute("aria-pressed", String(st.shuffle)); b.disabled = !st.of; call(b, st.of || !full.contains(b) ? "Shuffle" : "Shuffle is for a playlist"); });
     each('[data-pl="repeat"]', (b) => { b.setAttribute("aria-pressed", String(!!st.repeat)); if (b.dataset.rep !== (b.dataset.rep = st.repeat || "off")) b.innerHTML = ic(st.repeat === "one" ? "one" : "repeat"); call(b, st.repeat === "one" ? "Repeats this song" : st.repeat ? "Repeats the list" : "Repeat"); });
     put(queue, "[data-from2]", st.start && st.start.label ? title(st) : "From your station"); queue.querySelector("[data-keep]").checked = st.keep;
     queue.querySelector('[data-list="station"]').innerHTML = st.ask.length ? st.ask.map((s, i) => row(s, "ask", i)).join("") : st.keep ? st.station.map((s, i) => row(s, "station", i)).join("") : "";
     put(queue, "[data-note]", note(st));
     // a row that was pressed is gone: the keyboard stays where it was
-    if (held && !queue.contains(document.activeElement)) { const l = held.drop || held.jump, to = l && [...queue.querySelectorAll(`[data-${held.drop ? "drop" : "jump"}="${l}"]`)]; (to && to[Math.min(+held.i, to.length - 1)] || queue.querySelector("[data-keep]")).focus({ preventScroll: true }); }
-    drawCard(st);
+    if (held && !queue.contains(document.activeElement)) { const kind = ["drop", "jump", "grip", "again"].find((k) => held[k]), to = kind && [...queue.querySelectorAll(kind === "again" ? "[data-again]" : `[data-${kind}="${held[kind]}"]`)]; (to && to[Math.min(+(held.i || held.again), to.length - 1)] || queue.querySelector("[data-keep]")).focus({ preventScroll: true }); }
+    drawPlay(st); drawCard(st);
   }
+  const length = (l) => { const w = window.SonoMixes && window.SonoMixes.long(l.reduce((n, s) => n + (s.duration || 0), 0)); return w ? ", " + w : ""; };
   // the next part of a long list, before the listener gets there
-  const near = window.IntersectionObserver ? new IntersectionObserver((l) => { if (l.some((x) => x.isIntersecting)) further(); }, { root: queue, rootMargin: "800px" }) : null;
+  const near = window.IntersectionObserver ? new IntersectionObserver((l) => { if (l.some((x) => x.isIntersecting)) further(); }, { root: body, rootMargin: "800px" }) : null;
   if (!near) drawn = Infinity;
   function further() {
     const end = queue.querySelector(".plmore"), all = g().list, from = drawn; if (!end) return;
@@ -203,12 +216,15 @@
   }
   function drawState() {
     const st = g(), off = st.sleep;
-    full.toggleAttribute("data-sounding", st.playing); card.toggleAttribute("data-sounding", st.playing && st.from === "station");
-    each(".plplay", (b) => { if (b.dataset.on !== (b.dataset.on = String(st.playing))) { b.innerHTML = ic(st.playing ? "pause" : "play"); K.pop(b.firstChild); } call(b, st.playing ? "Pause" : "Play"); b.toggleAttribute("data-busy", st.busy); });
+    full.toggleAttribute("data-sounding", st.playing); queue.toggleAttribute("data-sounding", st.playing); card.toggleAttribute("data-sounding", st.playing && st.from === "station");
+    drawPlay(st);
     if (window.SonoMixes) window.SonoMixes.playing();
     full.querySelector('[data-pl="sleep"]').toggleAttribute("data-on", !!off);
     full.querySelector('[data-pl="sleep"]').setAttribute("aria-label", off === 1 ? "Sleep timer: stops after this song" : off ? `Sleep timer: stops at ${new Date(off).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "Sleep timer");
     drawCard(st);
+  }
+  function drawPlay(st) {
+    each(".plplay", (b) => { const was = b.dataset.on; if (was !== (b.dataset.on = String(st.playing))) { b.innerHTML = ic(st.playing ? "pause" : "play"); if (was) K.pop(b.firstChild); } call(b, st.playing ? "Pause" : "Play"); b.toggleAttribute("data-busy", st.busy); });
   }
   function drawTime() {
     const st = g(), part = st.length ? Math.min(1, st.at / st.length) : 0;
@@ -307,7 +323,7 @@
     queue.hidden = !on; queue.classList.toggle("infull", open); full.classList.toggle("withq", on);
     document.documentElement.toggleAttribute("data-queue", on && !open);          // a wide page makes room for it (player.css)
     each('[data-pl="queue"]', (b) => { if (!b.classList.contains("plnx")) b.setAttribute("aria-expanded", String(on)); });
-    if (on) drawLists(); else if (near) drawn = FIRST;
+    if (on) { body.scrollTop = 0; drawLists(); body.scrollTop = rest.offsetTop; } else if (near) drawn = FIRST;       // it opens at the song that plays
     if (on && focus) queue.querySelector('[data-pl="closeq"]').focus({ preventScroll: true });
     if (!on && focus) { const b = open || !bar.hidden ? (open ? full : bar).querySelector('[data-pl="queue"]') : card.querySelector('[data-pl="station"]'); if (b) b.focus({ preventScroll: true }); }
   }
@@ -360,23 +376,34 @@
   const ACTS = {
     toggle: P.toggle, prev: () => { side = -1; P.prev(); side = 1; }, skip: () => P.skip(), back10: () => P.nudge(-10), on10: () => P.nudge(10), shuffle: () => P.setShuffle(!g().shuffle), no: P.notForMe, more: P.moreLike, clear: P.clearNext, clearlist: P.clearList, full: openFull, parts: partsSheet, close: () => closeFull(), sleep: sleepSheet, dots: songSheet, from: fromSheet,
     repeat: () => { const st = g(); P.setRepeat(!st.repeat ? (st.of ? "list" : "one") : st.repeat === "list" ? "one" : ""); },
-    mute: () => P.volume(null, !g().muted), queue: () => showQueue(queue.hidden), closeq: () => showQueue(false),
+    mute: () => P.volume(null, !g().muted), queue: () => showQueue(queue.hidden), before: () => toPast(), closeq: () => showQueue(false),
     station: () => { const st = g(); if (st.now && st.from === "station") P.toggle(); else P.playStation(st.start, null); },
   };
+  // up to the songs that played: the newest stand right above the one that plays
+  function toPast() {
+    const all = body.querySelectorAll("[data-again]"), last = all[all.length - 1]; if (!last) return;
+    body.scrollTo({ top: Math.max(0, rest.offsetTop - body.clientHeight * .6), behavior: calm() ? "auto" : "smooth" }); last.focus({ preventScroll: true });
+  }
   const SONGS = new Map();                                          // the songs with a play button on the page, by id
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("button"); if (!b) return;
     if (b.dataset.pl) ACTS[b.dataset.pl]();
     else if (b.dataset.jump === "ask") { const s = g().ask[+b.dataset.i]; if (s) P.playStation({ song: s.id, label: s.title }, s); }
+    else if (b.dataset.again) P.replay(+b.dataset.again);
     else if (b.dataset.jump) P.jump(b.dataset.jump, +b.dataset.i);
     else if (b.dataset.drop) P.take(b.dataset.drop, +b.dataset.i);
     else if (b.dataset.share) window.SonoPlaying.set({ share: b.dataset.share });
     else if (b.dataset.plsong) P.play(SONGS.get(b.dataset.plsong));
-    else if (b.dataset.plnext) { const s = SONGS.get(b.dataset.plnext); P.playNext(s); toast(`${s.title} plays next.`); }
   });
   card.querySelector(".seg").addEventListener("keydown", (e) => {   // a group of choices is one stop for Tab; the arrows move inside it
     const way = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!way) return;
     e.preventDefault(); const all = [...card.querySelectorAll("[data-share]")], to = all[(all.indexOf(document.activeElement) + way + all.length) % all.length]; to.focus(); to.click();
+  });
+  Q.wire(body, drawLists, (words) => put(queue, "[data-moved]", words));
+  // Find: what can be done with a song that is in the library
+  window.SonoMenu.rows(document.getElementById("find"), (li) => {
+    const b = li.querySelector("[data-plsong]"), s = b && SONGS.get(b.dataset.plsong); if (!s) return null;
+    return { title: s.title, sub: s.artist, cover: s.cover ? U("/api/cover/") + encodeURIComponent(s.cover) : "", items: [...Q.after(s), Q.playlist(s), { icon: "orbit", label: "Start a station from this", run: () => P.playStation({ song: s.id, label: s.title }, s) }] };
   });
   queue.querySelector("[data-keep]").addEventListener("change", (e) => P.setKeep(e.target.checked));
   for (const r of [...bar.querySelectorAll("[data-plr]"), ...full.querySelectorAll("[data-plr]")]) {
@@ -423,11 +450,11 @@
     else if (what === "stuck") { if (g().ask.length) showQueue(true); else if (note(g())) toast(note(g())); }        // says why it is silent, also where there is no bar yet
     else { drawSong(); if (what === "choice" && open) showQueue(wide.matches && g().orbit, false); }
   });
-  // app.js, for a song found in the library: play it now, or after this one
+  // app.js, for a song found in the library: play it now, and the rest of what can be done with it
   P.buttons = (s) => {
     if (!g().live || !s.id) return "";
     SONGS.set(s.id, s);
-    return `<button type="button" class="plib" data-plsong="${esc(s.id)}" aria-label="Play ${esc(s.title)}">${ic("play")}</button><button type="button" class="plib plnextb" data-plnext="${esc(s.id)}" aria-label="Play ${esc(s.title)} next">${ic("queue")}</button>`;
+    return `<button type="button" class="plib" data-plsong="${esc(s.id)}" aria-label="Play ${esc(s.title)}">${ic("play")}</button><button type="button" class="plib dots" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(s.title)}">${ic("dots")}</button>`;
   };
   P._orbit = Orbit;
 })();

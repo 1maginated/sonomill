@@ -289,7 +289,7 @@ plays music here. `sonoweb/stationweb.py` feeds `station.py` and answers `/api/p
 3. Not for me skips at once and is told to the server when Undo has gone. It holds until it is taken back; a page to take it back
    later is still missing.
 4. The queue, the song and the second are kept in the browser, not on the account, so another device starts its own.
-5. Songs can be played from Find, the station and a list's page (below). Up next can't be put in another order yet.
+5. Songs can be played from Find, the station and a list's page (below).
 6. Tried in WebKit on Linux with made-up songs. Not tried: a real phone, a lock screen, a real library.
 
 **Playing a playlist or mix (30 Dec 2026).** A song pressed on a list's page plays, and the rest of that list after it.
@@ -343,6 +343,22 @@ colours and far more movement, with the switch for calm motion turning it off. `
 5. Pointing at the bar shows the time, and the part, of that spot, for every song.
 6. Tried with made-up mixes of 13 and 65 parts. Not tried: a real mix from the owner's library.
 
+**The queue, sorted and with what played (1 Jan 2027).** The first of the list below. The owner also asked to see the song that plays and the
+ones already heard in the queue. `static/playerqueue.js` has the dragging and the menu of a song.
+
+1. **One line in time:** the songs that played, the one that plays, Up next, the rest of the list, the station. The queue opens at the song that
+   plays; the ones before it stand above, as in Apple Music, and a button says how many there are. The last 50 are kept, 20 after a reload.
+2. **A played song pressed plays again,** and the one that was playing comes right after it. It isn't a way back to that moment: what was heard
+   in between isn't played twice.
+3. **Sorting:** a mouse drags the whole row, a finger the grip, so the list still scrolls. The up and down arrows move the song whose grip has
+   the keyboard, and the grip's menu has Move up, Move down, Play next and Add to Up next, so nobody has to drag.
+4. **Where a song can go:** anywhere in its own list, or into Up next. Nothing goes from Up next into a playlist or the station, because both are
+   filled by something else. A song taken from a playlist into Up next is still part of it when repeat starts over, and switching shuffle off
+   brings the playlist's own order back.
+5. **"Play last" is called "Add to Up next".** It puts a song behind the others the listener chose, before the rest of the playlist. Behind a playlist
+   of 90 songs or an endless station, "last" would promise something else.
+6. The length of each song made room for the grip; the queue says how long the rest of the list is.
+
 ### What other players can do, and what comes next here
 
 Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/feishin/release/v1.0.0-beta.1),
@@ -352,7 +368,7 @@ Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/fei
 
 | | Feature | Who has it | Why here |
 |---|---|---|---|
-| 1 | Put Up next in another order by dragging; "Play last" beside "Play next"; what played before, in the queue | Feishin; most big apps | A queue that can be seen will be sorted next |
+| 1 | Put Up next in another order by dragging; "Play last" beside "Play next"; what played before, in the queue | Feishin; most big apps | A queue that can be seen will be sorted next (built 1 Jan 2027) |
 | 2 | Words of the song, moving along with it | Most of them | Sonomill already fetches and times lyrics |
 | 3 | The same loudness for every song (ReplayGain) | Supersonic, ampcast, Plexamp and many more | Sonomill already writes the numbers. It can only turn songs down, since there is no Web Audio |
 | 4 | Chapters of a long mix on the progress bar (built 31 Dec) | None of these pages names it | The owner asked for it, and the chapters are known |
