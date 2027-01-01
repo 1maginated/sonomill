@@ -228,7 +228,7 @@ def _begin(con, sub, user, play, song, source, now, ApiError):
 
 
 def _count(con, sub, user, play, song, started, ApiError):
-    """Tell Navidrome about one play, once. 31 Dec 2026: marked SENDING first and COUNTED only when Navidrome answered; it used
+    """Tell Navidrome about one play, once. -> True when Navidrome has it. 31 Dec 2026: marked SENDING first and COUNTED only when Navidrome answered; it used
     to say counted from the start, so a play was lost for good when the server stopped in between. A play found as SENDING is one
     whose answer nobody saw, so Navidrome is asked whether it has it."""
     key = (user["id"], play)
@@ -237,8 +237,8 @@ def _count(con, sub, user, play, song, started, ApiError):
         with con:
             con.execute("update player_plays set counted = ? where nd_user = ? and play = ?", (n, *key))
     with _LOCK:
-        if key in _NOW:                                 # the report beside this one is sending it
-            return True
+        if key in _NOW:                                 # the report beside this one is sending it, and can still fail (1 Jan 2027)
+            return False
         _NOW.add(key)
     try:
         was = con.execute("select counted from player_plays where nd_user = ? and play = ?", key).fetchone()["counted"]

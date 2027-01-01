@@ -378,10 +378,30 @@ class ReportTest(PlayingTest):
         with mock.patch.object(ndclient.Subsonic, "call", slow):
             t = threading.Thread(target=self.report, args=(120,)); t.start()
             self.assertTrue(inside.wait(10))
-            self.assertTrue(self.report(121)[1]["counted"])
+            self.assertEqual(self.report(121)[:2], (200, {"ok": True, "counted": False}))      # nobody knows yet
             go.set(); t.join(10)
         self.assertEqual(self.nd.counts, ["s1"])
         self.assertEqual(playweb._NOW, set())
+        self.assertTrue(self.report(122)[1]["counted"])
+
+    def test_two_reports_side_by_side_and_navidrome_fails(self):
+        """1 Jan 2027, a bug search with Codex: the second report said counted, and then the first one's call failed."""
+        self.report(0); self.age(150)
+        inside, go, got, real = threading.Event(), threading.Event(), [], ndclient.Subsonic.call
+
+        def broken(sub, v, **k):
+            if v == "scrobble.view":
+                inside.set(); go.wait(10)
+                raise ndclient.NDError("navidrome unreachable: TimeoutError")
+            return real(sub, v, **k)
+        with mock.patch.object(ndclient.Subsonic, "call", broken):
+            t = threading.Thread(target=lambda: got.append(self.report(120)[0])); t.start()
+            self.assertTrue(inside.wait(10))
+            self.assertFalse(self.report(121)[1]["counted"])
+            go.set(); t.join(10)
+        self.assertEqual((got, self.nd.counts, playweb.plays("nd-user")[0]["counted"]), ([503], [], playweb.SENDING))
+        self.assertTrue(self.report(122)[1]["counted"])                    # the next report brings it in, once
+        self.assertEqual(self.nd.counts, ["s1"])
 
     def test_bad_reports(self):
         for kw in ({"play": "short"}, {"play": "bad id!!"}, {"song": "../x"}, {"reason": "bored"}):
