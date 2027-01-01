@@ -49,6 +49,7 @@ def get():
     status = "ok"
     keys = library_keys()
     here = set(keys)
+    read = bool(here) or os.path.isdir(str(c.LIB))    # a library folder that is there and empty holds no songs; one that is away says nothing
 
     # ---- genres
     rows = c.read_jsonl(c.NAV / "genre-results.jsonl")
@@ -56,7 +57,7 @@ def get():
     for r in rows:
         if r.get("id"):
             latest[r["id"]] = r
-    if here:                                         # verdicts of songs that left the library don't count
+    if read:                                         # verdicts of songs that left the library don't count
         latest = {k: r for k, r in latest.items() if k in here}
     total = len(latest)
     cur = sum(1 for r in latest.values() if (r.get("v") or 0) >= CURRENT_VERDICT)
@@ -78,7 +79,7 @@ def get():
             {"label": g, "value": n, "max": top[0][1], "text": str(n)} for g, n in top]})
 
     # ---- artists
-    ev = c.read_jsonl(c.NAV / "artist-evidence.jsonl")
+    ev = [r for r in c.read_jsonl(c.NAV / "artist-evidence.jsonl") if not read or r.get("id") in here]
     tiers = Counter(r.get("tier") or "?" for r in ev)
     tiers_file = c.NAV / "artist-write-tiers.txt"
     if not tiers_file.exists():
@@ -108,7 +109,7 @@ def get():
     bad = c.read_json(c.NAV / "replaygain-bad.json", {}) or {}
     gave = 0
     if isinstance(bad, dict):
-        bad = {k: v for k, v in bad.items() if k in here} if here else bad
+        bad = {k: v for k, v in bad.items() if k in here} if read else bad
         gave = sum(1 for v in bad.values() if isinstance(v, dict) and (v.get("gave_up") or v.get("status") == "gave_up"))
     blocks.append({"type": "stats", "title": "ReplayGain", "items": [
         c.stat("Songs measured", measured if measured is not None else "?"),

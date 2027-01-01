@@ -81,7 +81,10 @@ export function mount(root) {
     if (feet) CARDS.forEach(([id]) => { const p = card(id).querySelector('[data-foot]'); if (p) p.innerHTML = FOOT[id](r.data); });
     else draw(r.data);
     watch(r.data);
-  }).catch(e => { if (!gone) CARDS.forEach(([id]) => { card(id).innerHTML = unavailable('these settings (' + (e.message || e) + ')'); }); });
+  }).catch(e => {
+    if (gone) return;
+    if (feet) { clearTimeout(timer); timer = setTimeout(() => load(true), 5000); return; }       // one look that failed: what is on the cards stays
+    CARDS.forEach(([id]) => { card(id).innerHTML = unavailable('these settings (' + (e.message || e) + ')'); }); });
   const signIns = () => post('/api/action/keys/list', {}).then(d => {
     if (!gone) root.querySelectorAll('[data-sign]').forEach(el => { const r = d.cookies.find(x => x.id === el.dataset.sign); el.innerHTML = r ? `<ul class="kx-list">${signInRow(r, d.owner)}</ul>` : ''; });
   }).catch(e => { if (!gone) root.querySelectorAll('[data-sign]').forEach(el => { el.innerHTML = unavailable('the sign-in (' + (e.message || e) + ')'); }); });

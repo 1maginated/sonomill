@@ -168,12 +168,21 @@ export function mount(root) {
       bodyOf(root, 'up-rules').innerHTML = '';
     }
   };
+  // a change made while another one is on its way is sent right after it
+  let wanted = null;
   const save = async changes => {
+    wanted = Object.assign(wanted || {}, changes);
     if (busy) return; busy = true;
-    try { const r = await post(URL_ACT('save'), { changes }); if (r.data) d = r.data; toast('Saved'); }
-    catch (e) { toast('Not saved: ' + ((e.data && e.data.error) || e.message || e)); }
-    finally { busy = false; if (!gone && d) draw(); }
+    let ok = false;
+    while (wanted && !gone) {
+      const now = wanted; wanted = null;
+      try { const r = await post(URL_ACT('save'), { changes: now }); if (r.data) d = r.data; ok = true; }
+      catch (e) { ok = false; toast('Not saved: ' + ((e.data && e.data.error) || e.message || e)); }
+    }
+    if (ok) toast('Saved');
+    busy = false; if (!gone && d) draw();
   };
+  const free = () => { busy = false; if (wanted && !gone) save({}); };
   const click = async e => {
     const ins = e.target.closest('#up-install, #up-cancel');
     if (ins && !busy) {
@@ -184,14 +193,14 @@ export function mount(root) {
           : await post(URL_ACT('cancel'), {});
         if (r) toast(r.message || 'Done');
       } catch (err) { toast('Not done: ' + ((err.data && err.data.error) || err.message || err)); }
-      finally { busy = false; if (!gone) load(); }
+      finally { free(); if (!gone) load(); }
       return;
     }
     const b = e.target.closest('#up-check'); if (!b || b.disabled || busy) return;
     busy = true; b.disabled = true; b.textContent = 'Checking...';
     try { const r = await post(URL_ACT('check'), {}); if (r.data) d = r.data; toast(r.message || 'Checked'); }
     catch (err) { toast('Check failed: ' + ((err.data && err.data.error) || err.message || err)); }
-    finally { busy = false; if (!gone && d) draw(); }
+    finally { free(); if (!gone && d) draw(); }
   };
   const change = e => {
     const t = e.target;

@@ -74,6 +74,7 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .lb-2 { background: var(--chart-3); }
 .lb-3 { background: var(--sig-warn); }
 .lb-4 { background: var(--line-strong); }
+.lb-6 { background: var(--text-3); }
 .lb-5 { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .lb-legend i { width: 10px; height: 10px; border-radius: 3px; }
 
