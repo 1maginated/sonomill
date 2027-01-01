@@ -6,6 +6,7 @@ songs it can play. Everything answers only while listener_web.player is on, and 
 GET  /api/play/station          {"state", "songs"}: how many songs the station can choose from
 GET  /api/play/chapters/<id>    {"parts": [{"start", "artist", "title"}]}: the parts of a long mix, as its chapters name them; [] for any
                                 other song (roadmap 79h). They come from the nightly mix-detect, so a new mix has them the next day
+     /api/play/queue...         the queue on another device, in handoffweb.py
 GET  /api/play/words/<id>       the words of a song, in wordsweb.py
 GET  /api/play/no               {"total", "songs"}: the songs turned down with Not for me, newest first, with "since" (when, in seconds), 100 at most.
                                 One that left the library isn't shown, and stays turned down should it come back
@@ -29,7 +30,7 @@ import time
 
 import numpy as np
 
-from . import mydash, ndclient, playweb, songsearch, wordsweb
+from . import handoffweb, mydash, ndclient, playweb, songsearch, wordsweb
 
 CHOICE = {"on": False, "orbit": True, "share": "balanced", "even": True}
 SITTING = 1800                      # half an hour without music starts a new sitting, as in station_score.py
@@ -382,6 +383,8 @@ def route_get(user, path, ApiError):
         return about(user)
     if path.startswith("/api/play/chapters/"):
         return chapters(user, path.rsplit("/", 1)[1], ApiError)
+    if path.startswith("/api/play/queue/"):
+        return handoffweb.other(user, path.rsplit("/", 1)[1], ApiError)
     if path == "/api/play/no":
         return turned_down(user, ApiError)
     if path.startswith("/api/play/words/"):
@@ -392,7 +395,12 @@ def route_get(user, path, ApiError):
 def route_post(user, path, body, ApiError):
     act = path[len("/api/play/"):]
     if act == "report":
-        return playweb.report(user, body, ApiError)
+        out, moved = playweb.report(user, body, ApiError), handoffweb.after_report(user, body)
+        return dict(out, moved=moved) if moved else out
+    if act == "queue":
+        return handoffweb.keep(user, body, ApiError)
+    if act == "queue/take":
+        return handoffweb.take(user, body, ApiError)
     if act == "more":
         return more(user, body, ApiError)
     if act == "mark":

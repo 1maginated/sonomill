@@ -391,6 +391,22 @@ class Loudness(unittest.TestCase):
         self.assertEqual(out, {"v": 1})
 
 
+@unittest.skipUnless(NODE, "node is not installed")
+class Elsewhere(unittest.TestCase):
+    def test_the_music_of_another_device_goes_on_here(self):
+        out = run(GYM + """await begin(); P.playStation(); await settle(); const was = g().now.id; hear(4);
+            P.adopt({ now: song("x"), from: "list", next: [song("u")], list: L.slice(1), done: L.slice(0, 1), of, station: [], keep: false, shuffle: false, repeat: "" }, 61); await settle();
+            out.now = [g().now.id, Math.round(P.clock()), g().playing, g().from, g().of.name, g().keep]; out.lists = [ids("next"), ids("list").length]; out.past = g().past.map((s) => s.id).join() === was;
+            await finish(); out.then = g().now.id; P.adopt({ now: song("y"), next: "no", list: null }, 0); await settle(); out.odd = [g().now.id, ids("next"), ids("list")]""")
+        self.assertEqual(out, {"now": ["x", 61, True, "list", "Gym", False], "lists": [["u"], 5], "past": True, "then": "u", "odd": ["y", [], []]})
+
+    def test_it_stops_when_the_music_moved_on_and_only_while_it_plays(self):
+        out = run("""const f0 = fetch; let to = ""; globalThis.fetch = async (u, o) => { const r = await f0(u, o); return String(u).endsWith("/report") ? { ok: true, status: 200, json: async () => ({ ok: true, moved: to }) } : r; };
+            await begin(); P.playStation(); await settle(); hear(5); out.device = reports()[0].device === P.device && /^[a-f0-9]{16}$/.test(P.device); to = "Safari on iPhone"; hear(31); await settle();
+            out.stopped = [g().playing, TOASTS.pop()]; to = ""; P.toggle(); await settle(); hear(3); out.again = g().playing; P.pause(); P.moved("x"); out.said = TOASTS.length""")
+        self.assertEqual(out, {"device": True, "stopped": [False, "Your music goes on with Safari on iPhone."], "again": True, "said": 0})
+
+
 class Page(unittest.TestCase):
     """The page's rules: nothing of the player is loaded for a listener without it, and no inline styles (style-src 'self')."""
 
@@ -398,7 +414,7 @@ class Page(unittest.TestCase):
         html = (STATIC / "index.html").read_text(encoding="utf-8")
         self.assertIn("static/playing.js", html)
         small = (STATIC / "playing.js").read_text(encoding="utf-8")
-        for f in ("player.js", "playerlook.js", "playerqueue.js", "playerwords.js", "playerview.js", "player.css"):
+        for f in ("player.js", "playerlook.js", "playerqueue.js", "playerwords.js", "playerview.js", "playerelsewhere.js", "player.css"):
             self.assertNotIn("static/" + f, html)
             self.assertIn('"%s"' % f, small)
             self.assertTrue((STATIC / f).is_file())
@@ -425,7 +441,7 @@ class Page(unittest.TestCase):
         self.assertNotRegex((STATIC / "player.js").read_text(encoding="utf-8"), r"seek(backward|forward):")
 
     def test_no_inline_styles_and_no_raw_colours(self):
-        for f in ("playing.js", "playerlook.js", "playerqueue.js", "playerwords.js", "playerview.js"):
+        for f in ("playing.js", "playerlook.js", "playerqueue.js", "playerwords.js", "playerview.js", "playerelsewhere.js"):
             self.assertNotRegex((STATIC / f).read_text(encoding="utf-8"), r"style=\"|<style")
         css = (STATIC / "player.css").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b(?=[;, )])", css), [])

@@ -16,7 +16,7 @@ from sonomill.audio import similar_service
 from sonomill.core import ndread, users
 from sonomill.listening import mixsongs, skipdata
 from sonomill.mixes import station
-from sonoweb import mydash, ndclient, playweb, stationweb, wordsweb
+from sonoweb import handoffweb, mydash, ndclient, playweb, server, stationweb, wordsweb
 from tests import test_sonoweb as base
 
 N, DAY, LIB = 120, 86400, 1
@@ -112,6 +112,63 @@ class Station(base.ServerTest):
             self.assertEqual((ask("n003"), ask("n004"), ask("n005")[0], ask("bad!")[0]), (none, none, 503, 400))
             self.gone.add("n001")
             self.assertEqual(ask("n001")[0], 404)
+
+    # ---------------------------------------------------------------------------- the listener's other devices (handoffweb.py)
+    def queue(self, device, now, song="n001", position=30, playing=True, **state):
+        state = dict({"now": {"id": song, "title": "One"}, "next": [], "list": [{"id": "n002"}], "station": []}, **state)
+        return handoffweb.keep({"id": "nd-user"}, {"device": device, "name": "Chrome  on Windows", "song": song, "position": position, "playing": playing, "state": state}, server.ApiError, now)
+
+    def test_another_device_can_go_on_with_the_queue_and_the_first_one_stops(self):
+        me, pc, phone, T = {"id": "nd-user"}, "a" * 16, "b" * 16, 1_000_000
+        other = lambda d, now: handoffweb.other(me, d, server.ApiError, now)["other"]  # noqa: E731
+        said = lambda d, now, **k: handoffweb.after_report(me, dict({"device": d, "song": "n001", "position": 60}, **k), now)  # noqa: E731
+        self.assertIsNone(other(phone, T))
+        self.queue(pc, T)
+        self.assertEqual(said(pc, T + 30), "")
+        got = other(phone, T + 40)
+        self.assertEqual((got["device"], got["name"], got["playing"], got["position"], got["ago"], got["state"]["list"]), (pc, "Chrome on Windows", True, 60, 10, [{"id": "n002"}]))
+        self.assertFalse(other(phone, T + 200)["playing"])                 # silent for longer than a report takes: it isn't playing now
+        self.assertIsNone(other(pc, T + 40))                               # the last one was this device itself
+        self.assertIsNone(handoffweb.other({"id": "someone"}, phone, server.ApiError, T + 40)["other"])
+        handoffweb.take(me, {"device": phone, "from": pc, "name": "Safari on iPhone"}, server.ApiError, T + 41)
+        self.assertEqual(said(pc, T + 50, reason="finished"), "")          # an ending doesn't ask; the next song's report does
+        self.assertEqual([said(pc, T + 51), said(pc, T + 52)], ["Safari on iPhone", ""])        # told once: Play pressed there again is meant
+
+    def test_the_answer_to_a_report_says_where_the_music_went(self):
+        pc, phone = "a" * 16, "b" * 16
+        report = lambda: self.post("report", {"play": "play0001", "song": "n001", "listened": 1, "position": 5, "reason": "", "source": "list", "device": pc})  # noqa: E731
+        self.assertEqual(report(), {"ok": True, "counted": False})
+        self.queue(pc, time.time())
+        self.post("queue/take", {"device": phone, "from": pc, "name": "Safari on iPhone"})
+        self.assertEqual(report(), {"ok": True, "counted": False, "moved": "Safari on iPhone"})
+
+    def test_a_long_list_of_japanese_titles_fits_as_the_page_counts_it(self):
+        songs = [{"id": f"n{i:03}", "title": "残酷な天使のテーゼ" * 8} for i in range(200)]
+        self.assertEqual(self.queue("a" * 16, 1_000_000, list=songs)["ok"], True)
+        with self.assertRaises(server.ApiError):
+            self.queue("a" * 16, 1_000_000, list=songs * 5)
+
+    def test_a_paused_or_sleeping_device_is_not_stopped_later(self):
+        me, pc, phone, T = {"id": "nd-user"}, "a" * 16, "b" * 16, 1_000_000
+        take = lambda now: handoffweb.take(me, {"device": phone, "from": pc, "name": "x"}, server.ApiError, now)  # noqa: E731
+        self.queue(pc, T, playing=False); take(T + 5)
+        self.assertEqual(self.queue(pc, T + 10)["moved"], "")
+        take(T + 20)
+        self.assertEqual(self.queue(pc, T + 500)["moved"], "")
+        self.assertEqual(self.queue(pc, T + 501)["moved"], "")
+
+    def test_a_queue_is_checked_and_kept_for_two_weeks(self):
+        post = lambda **k: self.call("POST", "/api/play/queue", dict({"device": "c" * 16, "song": "n001", "state": {"now": {}, "next": [], "list": [], "station": []}}, **k), cookie=self.ck)[0]  # noqa: E731
+        self.assertEqual([post(), post(device="C"), post(song="a b"), post(state=[]), post(state={"now": {}, "next": 1, "list": [], "station": []})], [200, 400, 400, 400, 400])
+        self.assertEqual(self.call("GET", "/api/play/queue/" + "d" * 16, cookie=self.ck)[1]["other"]["device"], "c" * 16)
+        self.assertEqual(self.call("GET", "/api/play/queue/x", cookie=self.ck)[0], 400)
+        for i in range(12):
+            self.queue("%016x" % i, time.time() + i)
+        con = playweb.connect()
+        self.assertEqual(con.execute("select count(*) from player_queue").fetchone()[0], handoffweb.DEVICES)
+        self.queue("e" * 16, time.time() + handoffweb.KEEP + 60)
+        self.assertEqual(con.execute("select count(*) from player_queue").fetchone()[0], 1)
+        con.close()
 
     def test_songs_that_were_turned_down_can_be_taken_back(self):
         """/api/play/no: this listener's own, newest first; a song that left the library isn't shown but stays turned down."""

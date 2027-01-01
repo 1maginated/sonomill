@@ -289,7 +289,7 @@ plays music here. `sonoweb/stationweb.py` feeds `station.py` and answers `/api/p
 3. Not for me skips at once and is told to the server when Undo has gone. It holds until it is taken back, under You
    (since 1 Jan 2027): the songs turned down, newest first, each with a button. One that was taken back stays in the list until it is closed, so
    a wrong press is put right in the same place.
-4. The queue, the song and the second are kept in the browser, not on the account, so another device starts its own.
+4. The queue, the song and the second are kept in the browser, so another device starts its own. Since 1 Jan 2027 it can go on with the first one's.
 5. Songs can be played from Find, the station and a list's page (below).
 6. Tried in WebKit on Linux with made-up songs. Not tried: a real phone, a lock screen, a real library.
 
@@ -385,6 +385,19 @@ ones already heard in the queue. `static/playerqueue.js` has the dragging and th
 5. **Not on an iPhone or iPad:** there a page can't set the volume at all, so the switch isn't shown.
 6. By song, not by album, because that is what Sonomill measures. A quiet interlude between two loud songs comes out louder than its makers meant.
 
+**The queue on another device (1 Jan 2027).** The sixth of the list below. `sonoweb/handoffweb.py` keeps it, `static/playerelsewhere.js` offers it.
+
+1. **Every device keeps its own queue, and nothing moves by itself.** When the page opens on a device and music played last on another one, a small
+   bar says which song, where it was left and on what. "Play here" goes on at that second with everything that comes after it.
+2. **The rule for two devices at once:** the one where Play here was pressed last plays. The other hears of it with its next report, at most
+   half a minute later, stops, and says where the music went. A device that was paused, or hears of it after two minutes, isn't stopped.
+3. Why half a minute and not at once: that would need a line kept open to every page, and the server answers 16 requests at a time.
+4. A queue of at most 64 KB goes along: what stands in Up next, the next 150 songs of a playlist and 20 of the station. The page says so when
+   a playlist was longer.
+5. Not Subsonic's own saved queue (`savePlayQueue`): it has song ids and a second only, no playlist, station or shuffle, and the listener's other
+   music app may already keep its own there.
+6. Queues are kept for two weeks, ten devices for each listener, and no one else is told.
+
 ### What other players can do, and what comes next here
 
 Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/feishin/release/v1.0.0-beta.1),
@@ -399,7 +412,7 @@ Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/fei
 | 3 | The same loudness for every song (ReplayGain) | Supersonic, ampcast, Plexamp and many more | Sonomill already writes the numbers. It can only turn songs down, since there is no Web Audio (built 1 Jan 2027) |
 | 4 | Chapters of a long mix on the progress bar (built 31 Dec) | None of these pages names it | The owner asked for it, and the chapters are known |
 | 5 | Take back "Not for me" | | Missing since the first version (built 1 Jan 2027) |
-| 6 | The queue follows the listener to another device | Plexamp's handoff | Often asked for; needs a rule for two devices at once |
+| 6 | The queue follows the listener to another device | Plexamp's handoff | Often asked for; needs a rule for two devices at once (built 1 Jan 2027) |
 | 7 | Songs on the device for a tunnel or a flight | Plexamp, Castafiore, Vibrdrome | Large; browsers may delete it |
 | 8 | Speed, for long mixes and talk | | Small, but only for some songs |
 
