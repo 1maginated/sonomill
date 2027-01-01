@@ -50,6 +50,19 @@ Measured on 2,371 library songs (19 Nov):
    - `none`.
 7. **Attribution when several library songs match (owner confirmed 20 Nov):** the exact video id first, then the best score, then the copy with the most plays (since 21 Nov 2026: this listener's own plays, in their own library only), then the oldest file. The other copies are listed as probable library duplicates. On 19 Nov there were 46 such groups, for example *Too Sweet* (lyric video and official video). They are listed for review, never merged automatically.
 
+### 3b. "Do you have this already?" (`sonomill/tags/samesong.py`, 1 Jan 2027)
+
+Find, pasted links, Release Radar and the nightly new songs compare a search result with the library, where both lengths are usually
+known and must agree within 3 seconds. They use the version rules above (`songid.version()`) but read the words more simply, because
+a library title often carries more than the title: "Artist - Title (feat. Someone) [Official Video]" is the plain song.
+
+- The artist, "feat." and "prod." notes, notes in brackets and endings such as "Official Video" don't count. Other extra words do:
+  "Love" is not "Love Story".
+- The version must be the same on both sides, also when it stands behind a dash ("Starlight - Live at Rome"). A demo, a cappella,
+  piano, orchestral or stripped version, an interlude and a part number ("Pt. 2") count as versions here; plays ignore them.
+- Two remixes or covers that name different people are different songs.
+- Letters of every script count. A bracket in another alphabet is read as the title once more ("夜に駆ける (Racing into the Night)").
+
 ## 4. What happens to each kind of browser listen
 
 | Listen | Example (from the 19 Nov log) | Result |

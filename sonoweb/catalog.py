@@ -18,7 +18,10 @@ TTL = 600
 
 
 def _fold(s):
-    return re.sub(r"[^a-z0-9]+", " ", (s or "").lower()).strip()
+    """A name to compare: lower case, without accents and punctuation. Letters of every script stay (1 Jan 2027): with only a to z
+    kept, every Japanese or Cyrillic name was the same empty one."""
+    from sonomill.ops import follow
+    return follow.fold(s)
 
 
 # ------------------------------------------------------------------------------------------------- loading
@@ -193,17 +196,11 @@ def popular(songs, n=20):
 
 
 def find_local(songs, artist, title, duration=None, tol=3.0):
-    """A song in `songs` that is the same as an online result (artist + title folded, duration within tol s), or None."""
-    fa, ft = _fold(artist), _fold(title)
-    if not ft:
-        return None
+    """The song in `songs` that an online result is, the same version of it (samesong.same) and a length within tol s, or None."""
+    from sonomill.tags import samesong
     for s in songs:
-        st = _fold(s["title"])
-        if not (st == ft or ft in st):
-            continue
-        if fa and fa not in _fold(s["artist"] + " " + s["title"]):
-            continue
         if duration and s["duration"] and abs(float(duration) - s["duration"]) > tol:
             continue
-        return s
+        if samesong.same(artist, title, s["artist"], s["title"]):
+            return s
     return None

@@ -154,10 +154,14 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(per.get("Jazzer"), 3)                     # artist picks come before the genre spread
 
     def test_find_local_matches_messy_titles(self):
-        lib = [song("x1", "KENTENSHI", ["Phonk"], title="(SPED UP) kentenshi - paranoia (remix)", dur=80)]
+        lib = [song("x1", "KENTENSHI", ["Phonk"], title="kentenshi - paranoia (prod. someone) [Official Visualizer] 4K", dur=80)]
         self.assertIsNotNone(catalog.find_local(lib, "Kentenshi", "Paranoia", 81))
         self.assertIsNone(catalog.find_local(lib, "Kentenshi", "Paranoia", 200))
         self.assertIsNone(catalog.find_local(lib, "Someone Else", "Paranoia", 80))
+        # 1 Jan 2027: another version is another song (docs/SONG_IDENTITY.md); until then this one stood for the plain song
+        lib = [song("x1", "KENTENSHI", ["Phonk"], title="(SPED UP) kentenshi - paranoia (remix)", dur=80)]
+        self.assertIsNone(catalog.find_local(lib, "Kentenshi", "Paranoia", 81))
+        self.assertIsNotNone(catalog.find_local(lib, "Kentenshi", "Paranoia (sped up remix)", 81))
 
     def test_shared_pool_reads_every_library(self):
         with mock.patch("sonomill.core.ndread.library_path", return_value="/listeners/u7"):

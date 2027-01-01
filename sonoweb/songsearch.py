@@ -223,7 +223,8 @@ def artist_top(q, n=10):
 
 
 def _fold(s):
-    return re.sub(r"[^a-z0-9]+", " ", (s or "").lower()).strip()
+    from . import catalog
+    return catalog._fold(s)
 
 
 ENGINES = {"ytm": search_ytm, "sc": search_sc}
@@ -254,7 +255,7 @@ def online(q, src, cfg=None, con=None):
 
 def fold(results, local_songs):
     """Split online results: (still to get, already here). A result is "here" when the listener's library has the same
-    song (artist + title, length within 3 s) or a file named after the same YouTube id."""
+    song in the same version (catalog.find_local) or a file named after the same YouTube id."""
     from . import catalog
     by_sid = {s["sid"]: s for s in local_songs}
     get, here = [], []

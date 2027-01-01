@@ -137,7 +137,18 @@ def quota_left(con, user, now=None, cfg=None):
 
 
 def _fold(s):
-    return re.sub(r"[^a-z0-9]+", " ", (s or "").lower()).strip()
+    from . import catalog
+    return catalog._fold(s)
+
+
+# Scripts written without spaces (Thai, Lao, Japanese, Chinese): a blocked word there can stand inside a longer run of letters.
+_NO_SPACES = re.compile("[\u0e00-\u0eff\u3040-\u30ff\u3400-\u9fff]")
+
+
+def _blocked(text, terms):
+    """Does the text hold one of the admin's blocked words, as a word of its own?"""
+    hay = _fold(text)
+    return any(t in hay if _NO_SPACES.search(t) else re.search(r"\b%s\b" % re.escape(t), hay) for t in map(_fold, terms) if t)
 
 
 def check_item(item, cfg=None):
@@ -156,10 +167,8 @@ def check_item(item, cfg=None):
         return "That's over %d minutes, so it's probably a mix. Tick \"long mix\" if you really want it." % cfg["max_minutes"]
     if dur and dur < 45 and item.get("source") == "sc":
         return "That looks like a short preview, not the full song."
-    hay = _fold("%s %s" % (item.get("artist"), item.get("title")))
-    for term in cfg["blocked_terms"]:
-        if _fold(term) and re.search(r"\b%s\b" % re.escape(_fold(term)), hay):
-            return "The admin has blocked requests like this one."
+    if _blocked("%s %s" % (item.get("artist"), item.get("title")), cfg["blocked_terms"]):
+        return "The admin has blocked requests like this one."
     return None
 
 
@@ -288,10 +297,8 @@ def submit_album(user, album, now=None, con=None, cfg=None, songs=None, tracks=N
             q = quota_left(con, user, now, cfg)
             if q["bulk"] is not None and q["bulk"] <= 0 and not adding:
                 return False, {"message": "You've used today's album or top 10 request. Try again tomorrow."}
-            hay = _fold("%s %s" % (album.get("artist"), album.get("title")))
-            for term in cfg["blocked_terms"]:
-                if _fold(term) and re.search(r"\b%s\b" % re.escape(_fold(term)), hay):
-                    return False, {"message": "The admin has blocked requests like this one."}
+            if _blocked("%s %s" % (album.get("artist"), album.get("title")), cfg["blocked_terms"]):
+                return False, {"message": "The admin has blocked requests like this one."}
             hold = needs_approval(user, "albumreq", cfg)
             new_state = "waiting" if hold else "queued"
             if row and (row["state"] == "downloading" or (row["state"] == "queued" and hold and not _covered(con, row["id"], songs))):
