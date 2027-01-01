@@ -19,6 +19,7 @@ const LABEL = {
   'listener_dashboard.enabled': 'Home, Mixes and You on the listener page', self_sources: 'Add their own playlists', max_sources: 'Most playlists per person',
   discovery_max_per_week: 'Most Discovery songs a week', playlist_files: 'Add playlists from a file (Spotify data download or CSV)', lookback: 'Look back at their month, their year and all time',
   story: 'Play their year as a story, from a banner on top of Home', story_more: 'Play a month, half a year and all time as a story too', story_from: 'The year\'s story is on Home from', story_to: 'Until and including',
+  artist_photos: 'See photos of artists, from Deezer and YouTube',
   password_change: 'Change their own password', password_reset: 'Ask for a password reset when they forgot it', password_min_length: 'Shortest new password (6-64)',
   password_tries_per_10min: 'Wrong current passwords allowed per 10 min (1-20)', wallpaper_account: 'Keep their look on their account', wallpaper_mb: 'Wallpaper space per account (MB, 1-20)',
   taste_lastfm: 'Connect their Last.fm', taste_listenbrainz: 'Connect their ListenBrainz (loves, listens and weekly playlists)', taste_youtube: 'Upload their YouTube history (Google Takeout)',

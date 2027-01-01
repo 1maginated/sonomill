@@ -1557,6 +1557,13 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError(404, "No cover.")
                 self._send(200, data, "image/jpeg", extra={"Cache-Control": "private, max-age=86400"})
                 raise _Streamed()
+            if cid.startswith("ph-"):                                 # 1 Jan 2027 (roadmap 79): an artist's photo
+                from sonoweb import photos
+                data = photos.picture(cid)
+                if not data:
+                    raise ApiError(404, "No photo.")
+                self._send(200, data, "image/jpeg", extra={"Cache-Control": "private, max-age=2592000, immutable"})   # a new photo has a new id
+                raise _Streamed()
             self._proxy_cover(s, cid, 800 if one("size") == "800" else 300)
             raise _Streamed()
         if path == "/api/search":
