@@ -368,6 +368,29 @@ class Kept(unittest.TestCase):
         self.assertEqual(out, {"src": None, "live": False, "end": "closed", "now": "s1", "playing": False})
 
 
+@unittest.skipUnless(NODE, "node is not installed")
+class Loudness(unittest.TestCase):
+    """Songs are turned down to one loudness (-14 LUFS; a gain is measured against -18), never up."""
+    GAINS = """const f0 = fetch, ASKED = []; globalThis.fetch = async (u, o) => { if (!String(u).endsWith("/loud")) return f0(u, o); const l = JSON.parse(o.body).songs; ASKED.push(l);
+        return { ok: true, status: 200, json: async () => ({ gains: Object.fromEntries(Object.entries({ g0: -10, g1: -3, g3: -5 }).filter(([k]) => l.includes(k))) }) }; };
+        const v = () => Math.round(a.volume * 1000) / 1000, calm = () => new Promise((r) => setTimeout(r, 400)); """ + GYM
+
+    def test_loud_songs_come_down_and_quiet_ones_stay(self):
+        out = run(self.GAINS + """await begin({ even: true }); P.playList(L, 0, of); out.before = v(); await settle(); await calm(); out.v = [v()]; out.asked = ASKED[0];
+            for (let i = 0; i < 3; i++) { P.skip(); out.v.push(v()); } P.volume(.5); out.half = v(); P.skip(); await settle(); P.skip(); await settle(); out.asks = ASKED.length""")
+        self.assertEqual(out["v"], [0.501, 1, 0.794, 0.891])     # -6 dB; +1 can't go up; not measured: the mean of the others, -2 dB; -1 dB
+        self.assertEqual((out["before"], out["half"]), (0.562, 0.446))        # until the answer is there: as most songs are
+        self.assertEqual(out["asked"], ["g0", "g1", "g2", "g3", "g4", "g5"])
+        self.assertEqual(out["asks"], 2)                                    # the ones after them, when the station comes; nothing twice
+
+    def test_switched_off_or_never_measured_nothing_changes(self):
+        out = run(self.GAINS + """await begin({ even: false }); P.playList(L, 0, of); await settle(); out.off = [v(), ASKED.length]; P.choose({ on: true, share: "balanced", even: true }); await settle(); await calm(); out.on = v();
+            P.choose({ on: true, share: "balanced", even: false }); await calm(); out.off2 = v()""")
+        self.assertEqual(out, {"off": [1, 0], "on": 0.501, "off2": 1})
+        out = run("""await begin({ even: true }); P.play(song("x")); await settle(); await new Promise((r) => setTimeout(r, 400)); out.v = a.volume""")
+        self.assertEqual(out, {"v": 1})
+
+
 class Page(unittest.TestCase):
     """The page's rules: nothing of the player is loaded for a listener without it, and no inline styles (style-src 'self')."""
 

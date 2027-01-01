@@ -16,7 +16,9 @@ POST /api/play/more             {"queue", "n", "share", "start", "begun"} -> {"s
     ask     after six skips in a row the station stops guessing: songs to start again from
     state   "ready", "loading" (the library is still being read: ask again), "empty" (nothing fits any more), "error"
 POST /api/play/mark             {"song", "kind": "no" | "more", "on"}: Not for me and More like this. "no" stays until it is taken back
-POST /api/play/choice           {"on", "orbit", "share"}: the listener's own choices, kept with their other ones on their account
+POST /api/play/loud             {"songs": [ids]} -> {"gains": {id: decibels}}: how much louder (or, below 0, quieter) a song has to play to be as loud
+                                as the others (ReplayGain, replaygain_scan.py). A song that wasn't measured is left out
+POST /api/play/choice           {"on", "orbit", "share", "even"}: the listener's own choices, kept with their other ones on their account
 
 Every pick is written down with the chance it had (player_picks), so that ways of picking can be compared fairly later.
 """
@@ -27,7 +29,7 @@ import numpy as np
 
 from . import mydash, ndclient, playweb, songsearch, wordsweb
 
-CHOICE = {"on": False, "orbit": True, "share": "balanced"}
+CHOICE = {"on": False, "orbit": True, "share": "balanced", "even": True}
 SITTING = 1800                      # half an hour without music starts a new sitting, as in station_score.py
 LOOK_BACK = 12 * 3600
 MOST, QUEUE = 25, 50                # songs in one answer; ids the page may send
@@ -54,7 +56,7 @@ def connect():
 
 # ------------------------------------------------------------------------------------------------ the listener's own choices
 def choice(uid):
-    """{"on", "orbit", "share", "asked"}; a new listener's page is for their library only. asked: they have answered, at the first
+    """{"on", "orbit", "share", "even", "asked"}; a new listener's page is for their library only. asked: they have answered, at the first
     sign-in, on Home, under You or in the question that a pressed song opens, so nobody asks them again."""
     from sonomill.mixes import station
     kept = (mydash._read_json(mydash._prefs_file(uid), {}) or {}).get("player")
@@ -316,6 +318,24 @@ def chapters(user, song, ApiError):
     return {"parts": [{"start": round(at, 1), "artist": artist, "title": title} for at, artist, title in (mixsongs.parts_of(songkey.of(row[0] or "")) if row else [])]}
 
 
+def loud(user, body, ApiError):
+    """{song id: decibels} from the files' ReplayGain tags, as Navidrome read them, for songs in libraries this listener can open."""
+    from sonomill.core import ndread
+    ids = body.get("songs")
+    if not isinstance(ids, list) or not 0 < len(ids) <= QUEUE or not all(isinstance(i, str) and playweb.SONG_ID.fullmatch(i) for i in ids):
+        raise ApiError(400, "Bad request.")
+    try:
+        con = ndread.connect(row_factory=None)
+        try:
+            rows = con.execute("select m.id, m.rg_track_gain from media_file m join user_library l on l.library_id = m.library_id "
+                               "where l.user_id = ? and m.id in (%s)" % ",".join("?" * len(ids)), (user["id"], *ids)).fetchall()
+        finally:
+            con.close()
+    except Exception:  # noqa: BLE001  a database that can't be read, or keeps this elsewhere: the page plays songs as they are
+        rows = []
+    return {"gains": {i: round(float(g), 2) for i, g in rows if g}}         # exactly 0 is how an older Navidrome writes "not known"
+
+
 def mark(user, body, ApiError, now=None):
     song, kind, on = str(body.get("song") or ""), str(body.get("kind") or ""), body.get("on") is not False
     if not playweb.SONG_ID.fullmatch(song) or kind not in ("no", "more"):
@@ -353,6 +373,8 @@ def route_post(user, path, body, ApiError):
         return more(user, body, ApiError)
     if act == "mark":
         return mark(user, body, ApiError)
+    if act == "loud":
+        return loud(user, body, ApiError)
     if act == "choice":
         return save_choice(user["uid"], body, ApiError)
     raise ApiError(404, "Not found.")

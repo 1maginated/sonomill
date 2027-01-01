@@ -24,7 +24,7 @@
   const live = () => !!(window.SonoPlayer && window.SonoPlayer.get().live);
   async function run() { await load(); if (mine && mine.on) window.SonoPlayer.start(mine, ME.user.username); }
 
-  // changes: {on, orbit, share}. The page follows at once and goes back if the server says no
+  // changes: {on, orbit, share, even}. The page follows at once and goes back if the server says no
   async function set(changes) {
     const before = mine;
     mine = Object.assign({}, mine, changes, "on" in changes ? { asked: true } : {}); follow();
@@ -35,7 +35,7 @@
   function follow() {
     if (window.loadHome && window.loadHome.redraw) window.loadHome.redraw();      // Home and You hold other cards with a player on the page
     const on = document.getElementById("plOn"), orbit = document.getElementById("plOrbit");
-    if (on) { on.checked = mine.on; orbit.checked = mine.orbit; orbit.closest("label").hidden = !mine.on; }
+    if (on) { on.checked = mine.on; orbit.checked = mine.orbit; orbit.closest("label").hidden = !mine.on; const even = document.getElementById("plEven"); if (even) { even.checked = mine.even; even.closest("label").hidden = !mine.on; } }
     if (!window.SonoPlayer) return;
     if (mine.on) window.SonoPlayer.choose(mine); else window.SonoPlayer.stop();
   }
@@ -48,10 +48,15 @@
       <label class="opt"><span>Use Sonomill as a player<small class="muted">Your station, a queue and a player at the bottom of every page. Off, the page is for looking after your library, and you play in your own app.</small></span>
         <input type="checkbox" class="switch" role="switch" id="plOn"></label>
       <label class="opt plorbitopt"><span>Songs in orbit<small class="muted">The next four songs circle the cover. Off, you get one big cover.</small></span>
-        <input type="checkbox" class="switch" role="switch" id="plOrbit"></label>`;
+        <input type="checkbox" class="switch" role="switch" id="plOrbit"></label>
+      <label class="opt plorbitopt"><span>Even loudness<small class="muted">Loud songs are turned down, so you don't reach for the volume between two songs.</small></span>
+        <input type="checkbox" class="switch" role="switch" id="plEven"></label>`;
     document.getElementById("youBody").before(el);
     el.querySelector("#plOn").onchange = (e) => set({ on: e.target.checked });
     el.querySelector("#plOrbit").onchange = (e) => set({ orbit: e.target.checked });
+    const a = new Audio(); a.volume = .5;
+    if (a.volume !== .5) el.querySelector("#plEven").closest("label").remove();        // an iPhone keeps the volume to its own buttons
+    else el.querySelector("#plEven").onchange = (e) => set({ even: e.target.checked });
   }
 
   // A song was pressed: play() does it, at once when the player is there. Without it the listener is asked, or told who can switch it on
