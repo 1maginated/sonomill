@@ -110,6 +110,25 @@ class Lists(unittest.TestCase):
             a.currentTime = 1; P.prev(); await settle(); out.b = g().now.id; out.next = ids("station")[0]""")
         self.assertEqual(out, {"a": ["s2", 0], "b": "s1", "next": "s2"})
 
+    def test_up_next_can_be_added_to_at_its_end(self):
+        out = run("""await begin(); P.playLast(song("a")); await settle(); out.first = [g().now.id, g().playing]; P.playNext(song("b")); P.playLast(song("c")); P.playNext(song("d")); P.playLast(song(ids("station")[3]));
+            out.next = ids("next").slice(0, 3); out.twice = ids("station").includes(ids("next")[3])""")
+        self.assertEqual(out, {"first": ["a", True], "next": ["d", "b", "c"], "twice": False})
+
+    def test_songs_move_inside_their_list_and_into_up_next(self):
+        out = run("""await begin(); P.playStation(); await settle(); const st = () => g().station, top = ids("station").slice(0, 4);
+            out.down = P.move("station", st()[0], "station", st()[2]); out.a = ids("station").slice(0, 3).map((x) => top.indexOf(x)); P.playNext(song("x"));
+            P.move("station", st()[3], "next", g().next[0]); P.move("station", st()[0], "next"); out.b = ids("next").map((x) => x === "x" ? "x" : top.indexOf(x)); await settle(); out.full = ids("station").length;
+            out.gone = P.move("station", song("nope"), "station"); out.back = P.move("next", g().next[0], "station"); const before = ids("station").join(); P.skip(); await settle(); out.plays = top.indexOf(g().now.id)""")
+        self.assertEqual(out, {"down": True, "a": [1, 0, 2], "b": [3, "x", 1], "full": 20, "gone": False, "back": False, "plays": 3})
+
+    def test_a_song_that_played_before_plays_again_and_the_music_goes_on_from_there(self):
+        out = run("""await begin(); P.playStation(); await settle(); const all = [g().now.id, ...ids("station")]; await finish(); await finish(); await finish(); out.played = g().past.map((s) => all.indexOf(s.id));
+            hear(9); P.replay(0); await settle(); out.now = [all.indexOf(g().now.id), g().playing]; out.left = g().past.map((s) => all.indexOf(s.id)); out.next = all.indexOf(g().station[0].id);
+            out.reason = reports().filter((r) => r.reason).pop(); await finish(); out.then = all.indexOf(g().now.id); out.end = g().past.map((s) => all.indexOf(s.id))""")
+        self.assertEqual(out.pop("reason")["reason"], "chosen")
+        self.assertEqual(out, {"played": [0, 1, 2], "now": [0, True], "left": [1, 2], "next": 3, "then": 3, "end": [1, 2, 0]})
+
     def test_keep_playing_off_stops_after_the_song(self):
         out = run("""await begin(); P.playStation(); await settle(); P.setKeep(false); await finish(); out.playing = g().playing; out.src = a.getAttribute("src")""")
         self.assertEqual(out, {"playing": False, "src": None})
@@ -214,8 +233,13 @@ class AListThatPlays(unittest.TestCase):
         self.assertEqual(out["top"], ["g0", ["g1", "g2", "g3", "g4", "g5"]])
         self.assertEqual(out["again"][1], 5)                                    # nothing got lost on the way, back and forth
 
+    def test_a_song_taken_from_the_list_into_up_next_is_there_again_when_the_list_starts_over(self):
+        out = run(GYM + """await begin(); P.playList(L.slice(0, 4), 0, of); await settle(); P.setRepeat("list"); P.move("list", g().list[2], "next"); out.next = ids("next"); out.list = ids("list"); const heard = [];
+            for (let i = 0; i < 8; i++) { heard.push(g().now.id); await finish(); } out.heard = heard.map((x) => L.findIndex((s) => s.id === x))""")
+        self.assertEqual([len(out["next"]), len(out["list"]), out["heard"]], [1, 2, [0, 3, 1, 2, 0, 1, 2, 3]])
+
     def test_repeat_one_plays_the_song_again_as_a_play_of_its_own_until_next(self):
-        out = run(GYM + """await begin(); P.playList(L, 0, of); await settle(); P.setRepeat("one"); hear(5); await finish(); out.same = [g().now.id, g().playing, Math.round(g().at), g().past]; const r = reports().filter((x) => x.song === "g0");
+        out = run(GYM + """await begin(); P.playList(L, 0, of); await settle(); P.setRepeat("one"); hear(5); await finish(); out.same = [g().now.id, g().playing, Math.round(g().at), g().past.length]; const r = reports().filter((x) => x.song === "g0");
             out.plays = new Set(r.map((x) => x.play)).size; out.end = r.filter((x) => x.reason).map((x) => x.reason); P.skip(); await settle(); out.next = g().now.id""")
         self.assertEqual(out, {"same": ["g0", True, 0, 0], "plays": 2, "end": ["finished"], "next": "g1"})
 
@@ -276,7 +300,7 @@ class Trouble(unittest.TestCase):
             out = run("const NO = %d;" % status + self.FAST + """const f0 = fetch; globalThis.fetch = async (u, o) => { if (!SONG) throw new TypeError("no connection"); return f0(u, o); };
                 await begin(); P.playStation(); await settle(); hear(20); SONG = NO; for (let i = 0; i < 6; i++) await fail(); out.waits = [g().now.id, g().playing, Math.round(a.currentTime)];
                 SONG = 206; hear(6); SONG = NO; for (let i = 0; i < 7; i++) await fail(); out.still = g().playing; await fail();
-                out.stop = [g().now.id, g().playing, Math.round(g().at)]; out.said = TOASTS.pop(); out.ends = reports().filter((r) => r.reason).length; out.past = g().past;
+                out.stop = [g().now.id, g().playing, Math.round(g().at)]; out.said = TOASTS.pop(); out.ends = reports().filter((r) => r.reason).length; out.past = g().past.length;
                 SONG = 206; P.toggle(); await settle(); out.back = [g().playing, Math.round(a.currentTime)]""")
             self.assertEqual(out["waits"], ["s1", True, 20])
             self.assertTrue(out["still"])                                       # it had played again, so it gets the whole patience again
@@ -284,7 +308,7 @@ class Trouble(unittest.TestCase):
             self.assertIn("Check the connection", out["said"])
 
     def test_a_song_that_breaks_while_it_is_paused_waits_for_play(self):
-        out = run(self.FAST + """await begin(); P.playStation(); await settle(); hear(20); P.pause(); SONG = 502; for (let i = 0; i < 4; i++) await fail(); out.paused = [g().now.id, g().playing, g().past];
+        out = run(self.FAST + """await begin(); P.playStation(); await settle(); hear(20); P.pause(); SONG = 502; for (let i = 0; i < 4; i++) await fail(); out.paused = [g().now.id, g().playing, g().past.length];
             SONG = 206; P.toggle(); await settle(); out.on = [g().now.id, g().playing, Math.round(a.currentTime)]""")
         self.assertEqual(out, {"paused": ["s1", False, 0], "on": ["s1", True, 20]})
 
@@ -350,9 +374,23 @@ class Page(unittest.TestCase):
     def test_only_the_small_file_is_on_the_page(self):
         html = (STATIC / "index.html").read_text(encoding="utf-8")
         self.assertIn("static/playing.js", html)
-        for f in ("player.js", "playerlook.js", "playerview.js", "player.css"):
+        small = (STATIC / "playing.js").read_text(encoding="utf-8")
+        for f in ("player.js", "playerlook.js", "playerqueue.js", "playerview.js", "player.css"):
             self.assertNotIn("static/" + f, html)
+            self.assertIn('"%s"' % f, small)
             self.assertTrue((STATIC / f).is_file())
+
+    def test_the_queue_shows_what_played_and_every_song_can_be_moved_without_dragging(self):
+        view, q = ((STATIC / f).read_text(encoding="utf-8") for f in ("playerview.js", "playerqueue.js"))
+        rows = view[view.index("function row(s, list, i)"):view.index("function looks(st)")]
+        for use in re.findall(r"\$\{([^{}]*s\.(?:title|artist)[^{}]*)\}", rows):
+            self.assertIn("esc(", use)
+        for part in ("past", "now", "next", "list", "station"):
+            self.assertIn('data-list="%s"' % part, view)
+        self.assertIn("aria-describedby=\"plGripT\"", rows)
+        self.assertRegex(q, r"ArrowUp: -1, ArrowDown: 1")
+        for words in ("Move up", "Move down", "Play next", "Add to Up next", "Take out of the queue"):
+            self.assertIn('label: "%s"' % words, q)
 
     def test_the_view_shows_why_the_station_is_silent_also_without_a_bar(self):
         view, css = ((STATIC / f).read_text(encoding="utf-8") for f in ("playerview.js", "player.css"))
@@ -364,7 +402,7 @@ class Page(unittest.TestCase):
         self.assertNotRegex((STATIC / "player.js").read_text(encoding="utf-8"), r"seek(backward|forward):")
 
     def test_no_inline_styles_and_no_raw_colours(self):
-        for f in ("playing.js", "playerlook.js", "playerview.js"):
+        for f in ("playing.js", "playerlook.js", "playerqueue.js", "playerview.js"):
             self.assertNotRegex((STATIC / f).read_text(encoding="utf-8"), r"style=\"|<style")
         css = (STATIC / "player.css").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b(?=[;, )])", css), [])

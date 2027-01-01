@@ -478,7 +478,7 @@ async function linkSearch(text, seq) {
 }
 function serverRow(s) {
   // 14 Dec 2026 (item 40): "Add to" one of your playlists, a new one or your liked songs (static/addto.js)
-  return `<li>${s.cover ? `<img class="cover" alt="" src="${U("/api/cover/")}${encodeURIComponent(s.cover)}">` : '<span class="cover"></span>'}
+  return `<li data-menu>${s.cover ? `<img class="cover" alt="" src="${U("/api/cover/")}${encodeURIComponent(s.cover)}">` : '<span class="cover"></span>'}
     <div class="what"><b>${esc(s.title)}</b><span>${esc(s.artist)}${s.album ? " · " + esc(s.album) : ""}</span></div><span class="muted small">${fmtTime(s.duration)}</span>
     ${window.SonoPlayer ? window.SonoPlayer.buttons(s) : ""}${s.id ? `<button type="button" class="addto" data-addto="${esc(s.id)}" data-title="${esc(s.title)}" aria-label="Add ${esc(s.title)} to a playlist">Add to</button>` : ""}</li>`;
 }
