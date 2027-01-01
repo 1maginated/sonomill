@@ -7,6 +7,8 @@ GET  /api/play/station          {"state", "songs"}: how many songs the station c
 GET  /api/play/chapters/<id>    {"parts": [{"start", "artist", "title"}]}: the parts of a long mix, as its chapters name them; [] for any
                                 other song (roadmap 79h). They come from the nightly mix-detect, so a new mix has them the next day
 GET  /api/play/words/<id>       the words of a song, in wordsweb.py
+GET  /api/play/no               {"total", "songs"}: the songs turned down with Not for me, newest first, with "since" (when, in seconds), 100 at most.
+                                One that left the library isn't shown, and stays turned down should it come back
 POST /api/play/more             {"queue", "n", "share", "start", "begun"} -> {"state", "songs", "ask", "begun"}
     queue   the song ids that are playing or waiting already, in order; n: how many more the page wants
     share   favourites, balanced or explore: how much of it is familiar
@@ -33,6 +35,7 @@ CHOICE = {"on": False, "orbit": True, "share": "balanced", "even": True}
 SITTING = 1800                      # half an hour without music starts a new sitting, as in station_score.py
 LOOK_BACK = 12 * 3600
 MOST, QUEUE = 25, 50                # songs in one answer; ids the page may send
+SHOWN = 100                         # songs turned down that the page lists
 FRESH = 300                         # seconds a listener's history is kept before it is read again
 STARTS, TOGETHER = 5, 4             # songs that stand for an artist, and artists one station can start from
 KEEP_PICKS = 400 * 86400
@@ -336,6 +339,25 @@ def loud(user, body, ApiError):
     return {"gains": {i: round(float(g), 2) for i, g in rows if g}}         # exactly 0 is how an older Navidrome writes "not known"
 
 
+def turned_down(user, ApiError):
+    con = connect()
+    try:
+        rows = con.execute("select song, at from player_marks where nd_user = ? and kind = 'no' order by at desc", (user["id"],)).fetchall()
+    finally:
+        con.close()
+    sub, songs, gone = ndclient.Subsonic(user), [], 0
+    for r in rows:
+        if len(songs) == SHOWN:
+            break
+        try:
+            songs.append(dict(songsearch._song_row(sub.call("getSong.view", id=r["song"]).get("song") or {}), id=r["song"], since=int(r["at"])))
+        except ndclient.NDError as e:
+            if e.code != 70:
+                raise ApiError(503, "The music server isn't answering. Try again in a minute.") from None
+            gone += 1
+    return {"total": len(rows) - gone, "songs": songs}
+
+
 def mark(user, body, ApiError, now=None):
     song, kind, on = str(body.get("song") or ""), str(body.get("kind") or ""), body.get("on") is not False
     if not playweb.SONG_ID.fullmatch(song) or kind not in ("no", "more"):
@@ -360,6 +382,8 @@ def route_get(user, path, ApiError):
         return about(user)
     if path.startswith("/api/play/chapters/"):
         return chapters(user, path.rsplit("/", 1)[1], ApiError)
+    if path == "/api/play/no":
+        return turned_down(user, ApiError)
     if path.startswith("/api/play/words/"):
         return wordsweb.words(user, path.rsplit("/", 1)[1], ApiError)
     raise ApiError(404, "Not found.")

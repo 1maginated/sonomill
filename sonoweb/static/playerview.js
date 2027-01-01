@@ -355,6 +355,25 @@
       ["Start a station from this song", () => { P.playStation({ song: s.id, label: s.title }, s); }],
       [st.orbit ? "Show one big cover" : "Show the songs in orbit", () => window.SonoPlaying.set({ orbit: !st.orbit })]]);
   }
+  // the songs turned down with Not for me. Taken back, a song stays in the list, so a wrong press is taken back the same way
+  async function turnedSheet() {
+    const shut = '<div class="row end"><button type="button" data-shut>Close</button></div>', head = '<h2 id="plDlgT">Songs you turned down</h2>';
+    dlg.innerHTML = `${head}<p class="muted small" role="status">Reading the list...</p>${shut}`; let songs = [];
+    dlg.onclick = async (e) => {
+      const b = e.target.closest("button"); if (!b) return; if (b.hasAttribute("data-shut")) return dlg.close();
+      const s = songs[+b.dataset.n], back = !s.back; b.disabled = true;
+      try { await api("/api/play/mark", { song: s.id, kind: "no", on: !back }); s.back = back; b.textContent = back ? "Turn down again" : "Take back"; put(b.closest("li"), "[data-since]", back ? "Can play again" : since(s)); call(b, `${b.textContent}: ${s.title}`); }
+      catch (x) { toast(x.message); } finally { b.disabled = false; b.focus({ preventScroll: true }); }
+    };
+    const since = (s) => `Since ${new Date(s.since * 1000).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}`;
+    openSheet();
+    try {
+      const d = await api("/api/play/no"); songs = d.songs;
+      dlg.innerHTML = `${head}<p class="muted small">${!songs.length ? "None so far. Press Not for me while a song plays, and it stays out of your station." : d.total > songs.length ? `The newest ${songs.length} of ${d.total.toLocaleString()}. They stay out of your station.` : "They stay out of your station until you take them back."}</p>
+        ${songs.length ? `<ul class="pllist plturned">${songs.map((s, i) => `<li>${pic(s, "plth", false, true)}<span class="what"><b>${esc(s.title)}</b><span>${esc(s.artist)}</span><span data-since>${since(s)}</span></span><button type="button" data-n="${i}" aria-label="Take back: ${esc(s.title)}">Take back</button></li>`).join("")}</ul>` : ""}${shut}`;
+      dlg.querySelector("button").focus({ preventScroll: true });
+    } catch (x) { dlg.querySelector("p").textContent = x.message; }
+  }
   // Start from a song or artist: the library's own search, as you type
   function fromSheet() {
     dlg.innerHTML = `<h2 id="plDlgT">Start from a song or artist</h2><form><label class="sr" for="plQ">Song or artist</label><input id="plQ" type="search" autocomplete="off" placeholder="Song or artist"></form><ul class="pllist" id="plFound" aria-live="polite"></ul>
@@ -384,7 +403,7 @@
   const ACTS = {
     toggle: P.toggle, prev: () => { side = -1; P.prev(); side = 1; }, skip: () => P.skip(), back10: () => P.nudge(-10), on10: () => P.nudge(10), shuffle: () => P.setShuffle(!g().shuffle), no: P.notForMe, more: P.moreLike, clear: P.clearNext, clearlist: P.clearList, full: openFull, parts: partsSheet, close: () => closeFull(), sleep: sleepSheet, dots: songSheet, from: fromSheet,
     repeat: () => { const st = g(); P.setRepeat(!st.repeat ? (st.of ? "list" : "one") : st.repeat === "list" ? "one" : ""); },
-    mute: () => P.volume(null, !g().muted), queue: () => { const on = queue.hidden; if (on && open && wide.matches && W.showing()) W.turn(false); showQueue(on); }, words: () => { if (open) W.turn(!W.showing()); else { W.turn(true); openFull(); } }, before: () => toPast(), closeq: () => showQueue(false),
+    mute: () => P.volume(null, !g().muted), queue: () => { const on = queue.hidden; if (on && open && wide.matches && W.showing()) W.turn(false); showQueue(on); }, turned: turnedSheet, words: () => { if (open) W.turn(!W.showing()); else { W.turn(true); openFull(); } }, before: () => toPast(), closeq: () => showQueue(false),
     station: () => { const st = g(); if (st.now && st.from === "station") P.toggle(); else P.playStation(st.start, null); },
   };
   // up to the songs that played: the newest stand right above the one that plays

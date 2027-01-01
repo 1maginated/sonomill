@@ -69,6 +69,8 @@ input.plrange { appearance: none; -webkit-appearance: none; flex: 1; width: 100%
 .plbar .pltip { bottom: calc(100% + 60px); }      /* clear of the buttons over it */
 .pltime > span[data-at], .pltime > span[data-len] { flex: none; }
 .plparts { max-height: min(56dvh, 440px); overflow: auto; overscroll-behavior: contain; } .plparts .plrow { margin-left: 0; }
+#plNo button { flex: none; white-space: nowrap; }
+.plturned { max-height: min(56dvh, 440px); overflow: auto; overscroll-behavior: contain; } .plturned li { gap: 12px; min-height: 76px; } .plturned .what { flex: 1; } .plturned button { flex: none; white-space: nowrap; }
 .plparts .plt { flex: 0 0 52px; text-align: left; } .plparts [aria-current] { background: color-mix(in srgb, var(--text) 12%, transparent); } .plparts .what span:empty { display: none; }
 
 /* ------------------------------------------------------------------------------------------ the bar */
