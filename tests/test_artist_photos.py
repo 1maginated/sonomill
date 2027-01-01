@@ -336,7 +336,7 @@ class Address(Base):
         self.assertEqual(photos.cover("Nova", "id1"), "ar-id1")                         # the one somebody put in Navidrome
         self.assertEqual(photos.cover("NOVA", "id2"), "ph-" + "a" * 12 + "-" + "b" * 12)
         self.assertIsNone(photos.cover("Juno", "id3"))
-        for bad in ("ph-../../secret", "ph-", "index", "ph-" + "a" * 12 + "-" + "c" * 12):
+        for bad in ("ph-../../secret", "ph-", "index", "ph-" + "a" * 12 + "-" + "c" * 12, "ph-" + "a" * 12 + "-" + "b" * 12):
             self.assertIsNone(photos.picture(bad))
         (self.t / "artist-photos" / "index.json").write_text("{", encoding="utf-8")
         self.assertIsNone(photos.cover("Nova", "id1"))
@@ -346,6 +346,7 @@ class Served(test_sonoweb.ServerTest):
     def test_only_for_somebody_who_is_signed_in(self):
         with tempfile.TemporaryDirectory() as t, mock.patch.object(sonopaths, "DIGEST", Path(t)):
             cid = photos._keep("nova", jpeg())
+            photos._save({"artists": {"nova": {"at": 1, "from": "deezer", "pic": cid}}, "own": []})
             self.assertEqual(self.call("GET", "/api/cover/" + cid)[0], 401)
             ck, _ = self.login()
             self.assertEqual(self.call("GET", "/api/cover/" + cid, cookie=ck)[:2], (200, jpeg()))

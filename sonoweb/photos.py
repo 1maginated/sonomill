@@ -73,16 +73,19 @@ def key_of(name):
 
 # --------------------------------------------------------------------------------------------------------- for the page
 def _index():
-    """{"artists": {key: {"at", "from", "pic"}}, "own": [Navidrome's ids of artists with a picture of their own]}, read again when it changed."""
+    """{"artists": {key: {"at", "from", "pic"}}, "own": [Navidrome's ids of artists with a picture of their own], "files": {pic: its file}},
+    read again when it changed."""
     f = folder() / "index.json"
     try:
         st = f.stat()
         mark = (str(f), st.st_mtime_ns, st.st_size)
         if mark != _INDEX["mark"]:
             d = json.loads(f.read_text(encoding="utf-8"))
-            _INDEX.update(mark=mark, d={"artists": dict(d["artists"]), "own": frozenset(d["own"])})
-    except (OSError, ValueError, KeyError, TypeError):
-        _INDEX.update(mark=None, d={"artists": {}, "own": frozenset()})
+            pics = [a["pic"] for a in d["artists"].values() if a.get("pic")]
+            _INDEX.update(mark=mark, d={"artists": dict(d["artists"]), "own": frozenset(d["own"]),
+                                        "files": {p: folder() / (p + ".jpg") for p in pics if PIC.fullmatch(p)}})
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        _INDEX.update(mark=None, d={"artists": {}, "own": frozenset(), "files": {}})
     return _INDEX["d"]
 
 
@@ -97,11 +100,10 @@ def cover(name, aid=None):
 
 
 def picture(cid):
-    """The photo's JPEG, or None."""
-    if not PIC.fullmatch(cid):
-        return None
+    """The photo's JPEG, or None. What the browser asks for is only looked up, so it never becomes part of a file's path."""
+    f = _index()["files"].get(cid)
     try:
-        return (folder() / (cid + ".jpg")).read_bytes()
+        return f.read_bytes() if f else None
     except OSError:
         return None
 
@@ -295,13 +297,14 @@ def _tidy(keep=()):
 
 def _keep(key, data):
     """Write a photo down. Its id changes with the picture, so a browser may keep it for long."""
+    from sonomill.core import durable
     cid = "ph-%s-%s" % (hashlib.sha256(key.encode("utf-8")).hexdigest()[:12], hashlib.sha256(data).hexdigest()[:12])
     f = folder() / (cid + ".jpg")
     if not f.exists():
         folder().mkdir(parents=True, exist_ok=True)
         tmp = f.with_suffix(".tmp%d" % os.getpid())
         tmp.write_bytes(data)
-        os.replace(tmp, f)
+        durable.replace_retry(str(tmp), str(f))
     return cid
 
 
