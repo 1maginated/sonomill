@@ -286,8 +286,9 @@ plays music here. `sonoweb/stationweb.py` feeds `station.py` and answers `/api/p
    "Songs in orbit". The question at the first sign-in is described above.
 2. The station's card stands on top of Home. It can start from the whole library, a song or an artist. What was played before a new
    start still counts as heard, but doesn't steer.
-3. Not for me skips at once and is told to the server when Undo has gone. It holds until it is taken back; a page to take it back
-   later is still missing.
+3. Not for me skips at once and is told to the server when Undo has gone. It holds until it is taken back, under You
+   (since 1 Jan 2027): the songs turned down, newest first, each with a button. One that was taken back stays in the list until it is closed, so
+   a wrong press is put right in the same place.
 4. The queue, the song and the second are kept in the browser, not on the account, so another device starts its own.
 5. Songs can be played from Find, the station and a list's page (below).
 6. Tried in WebKit on Linux with made-up songs. Not tried: a real phone, a lock screen, a real library.
@@ -397,7 +398,7 @@ Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/fei
 | 2 | Words of the song, moving along with it | Most of them | Sonomill already fetches and times lyrics (built 1 Jan 2027) |
 | 3 | The same loudness for every song (ReplayGain) | Supersonic, ampcast, Plexamp and many more | Sonomill already writes the numbers. It can only turn songs down, since there is no Web Audio (built 1 Jan 2027) |
 | 4 | Chapters of a long mix on the progress bar (built 31 Dec) | None of these pages names it | The owner asked for it, and the chapters are known |
-| 5 | Take back "Not for me" | | Missing since the first version |
+| 5 | Take back "Not for me" | | Missing since the first version (built 1 Jan 2027) |
 | 6 | The queue follows the listener to another device | Plexamp's handoff | Often asked for; needs a rule for two devices at once |
 | 7 | Songs on the device for a tunnel or a flight | Plexamp, Castafiore, Vibrdrome | Large; browsers may delete it |
 | 8 | Speed, for long mixes and talk | | Small, but only for some songs |

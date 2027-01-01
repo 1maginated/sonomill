@@ -113,6 +113,28 @@ class Station(base.ServerTest):
             self.gone.add("n001")
             self.assertEqual(ask("n001")[0], 404)
 
+    def test_songs_that_were_turned_down_can_be_taken_back(self):
+        """/api/play/no: this listener's own, newest first; a song that left the library isn't shown but stays turned down."""
+        ask = lambda: self.call("GET", "/api/play/no", cookie=self.ck)[:2]  # noqa: E731
+        self.assertEqual(ask(), (200, {"total": 0, "songs": []}))
+        for song, kind in (("n001", "no"), ("n002", "no"), ("n003", "more"), ("n004", "no")):
+            self.post("mark", {"song": song, "kind": kind})
+        con = playweb.connect()
+        with con:
+            con.execute("insert into player_marks values ('someone', 'n009', 'no', 5)")
+            con.execute("update player_marks set at = 1000 + substr(song, 2)")
+        con.close()
+        self.gone.add("n002")
+        st, d = ask()
+        self.assertEqual((st, d["total"], [(s["id"], s["title"], s["since"]) for s in d["songs"]]), (200, 2, [("n004", "Song n004", 1004), ("n001", "Song n001", 1001)]))
+        self.post("mark", {"song": "n004", "kind": "no", "on": False})
+        self.assertEqual([s["id"] for s in ask()[1]["songs"]], ["n001"])
+        with mock.patch.object(stationweb, "SHOWN", 1):
+            self.post("mark", {"song": "n005", "kind": "no"})
+            self.assertEqual((ask()[1]["total"], len(ask()[1]["songs"])), (3, 1))         # what is further down isn't looked up, so it still counts
+        with mock.patch.object(ndclient.Subsonic, "call", side_effect=ndclient.NDError("away")):
+            self.assertEqual(ask()[0], 503)
+
     def test_how_loud_a_song_is(self):
         """/api/play/loud: the measured gain of songs in the listener's libraries. What wasn't measured, or isn't theirs, is left out."""
         db = self.tmp / "nd.db"

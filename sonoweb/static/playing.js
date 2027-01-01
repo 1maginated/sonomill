@@ -35,7 +35,7 @@
   function follow() {
     if (window.loadHome && window.loadHome.redraw) window.loadHome.redraw();      // Home and You hold other cards with a player on the page
     const on = document.getElementById("plOn"), orbit = document.getElementById("plOrbit");
-    if (on) { on.checked = mine.on; orbit.checked = mine.orbit; orbit.closest("label").hidden = !mine.on; const even = document.getElementById("plEven"); if (even) { even.checked = mine.even; even.closest("label").hidden = !mine.on; } }
+    if (on) { on.checked = mine.on; orbit.checked = mine.orbit; orbit.closest("label").hidden = document.getElementById("plNo").hidden = !mine.on; const even = document.getElementById("plEven"); if (even) { even.checked = mine.even; even.closest("label").hidden = !mine.on; } }
     if (!window.SonoPlayer) return;
     if (mine.on) window.SonoPlayer.choose(mine); else window.SonoPlayer.stop();
   }
@@ -50,7 +50,9 @@
       <label class="opt plorbitopt"><span>Songs in orbit<small class="muted">The next four songs circle the cover. Off, you get one big cover.</small></span>
         <input type="checkbox" class="switch" role="switch" id="plOrbit"></label>
       <label class="opt plorbitopt"><span>Even loudness<small class="muted">Loud songs are turned down, so you don't reach for the volume between two songs.</small></span>
-        <input type="checkbox" class="switch" role="switch" id="plEven"></label>`;
+        <input type="checkbox" class="switch" role="switch" id="plEven"></label>
+      <div class="opt plorbitopt" id="plNo"><span>Not for me<small class="muted">The songs you turned down. They stay out of your station until you take them back.</small></span>
+        <button type="button" data-pl="turned">See them</button></div>`;
     document.getElementById("youBody").before(el);
     el.querySelector("#plOn").onchange = (e) => set({ on: e.target.checked });
     el.querySelector("#plOrbit").onchange = (e) => set({ orbit: e.target.checked });
