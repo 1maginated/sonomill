@@ -309,7 +309,7 @@
     each('[data-pl="queue"]', (b) => { if (!b.classList.contains("plnx")) b.setAttribute("aria-expanded", String(on)); });
     if (on) drawLists(); else if (near) drawn = FIRST;
     if (on && focus) queue.querySelector('[data-pl="closeq"]').focus({ preventScroll: true });
-    if (!on && focus) { const b = (open ? full : bar).querySelector('[data-pl="queue"]'); if (b) b.focus({ preventScroll: true }); }
+    if (!on && focus) { const b = open || !bar.hidden ? (open ? full : bar).querySelector('[data-pl="queue"]') : card.querySelector('[data-pl="station"]'); if (b) b.focus({ preventScroll: true }); }
   }
   wide.addEventListener("change", () => { if (open) showQueue(wide.matches && g().orbit, false); });
 
@@ -420,6 +420,7 @@
   P.on((what) => {
     if (what === "start") mount(true); else if (what === "stop") mount(false);
     else if (what === "time") drawTime(); else if (what === "volume") drawVolume(); else if (what === "state") drawState(); else if (what === "lists") drawLists();
+    else if (what === "stuck") { if (g().ask.length) showQueue(true); else if (note(g())) toast(note(g())); }        // says why it is silent, also where there is no bar yet
     else { drawSong(); if (what === "choice" && open) showQueue(wide.matches && g().orbit, false); }
   });
   // app.js, for a song found in the library: play it now, or after this one
