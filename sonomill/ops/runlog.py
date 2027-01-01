@@ -76,6 +76,23 @@ def last():
     return out
 
 
+def ends():
+    """{name: [every end row, oldest first]}"""
+    out = {}
+    try:
+        with open(LOG, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict) and row.get("event") == "end" and row.get("name"):
+                    out.setdefault(row["name"], []).append(row)
+    except OSError:
+        pass
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)

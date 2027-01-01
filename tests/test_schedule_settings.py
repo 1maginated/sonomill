@@ -85,6 +85,18 @@ class Rows(Base):
         self.assertNotIn("models", names)
         self.assertNotIn("dashboard", names)
 
+    def test_jobs_of_your_own_are_listed_and_can_be_changed(self):
+        self.user.write_text(json.dumps({"extra_jobs": [{"name": "mine", "title": "Mine", "daily": "12:00", "steps": []}]}), encoding="utf-8")
+        r = S.rows()[-1]
+        self.assertEqual((r["name"], r["value"], r["default"]["value"]), ("mine", "12:00", "12:00"))
+        self.assertEqual(S.save({"mine": {"daily": "13:00"}}), [])
+        self.assertEqual((S.rows()[-1]["value"], self.user_json()["extra_jobs"][0]["daily"]), ("13:00", "12:00"))
+
+    def test_jobs_that_clash_already_may_not_get_closer(self):
+        self.user.write_text(json.dumps({"extra_jobs": [{"name": "mine", "title": "Mine", "daily": "05:30", "writes": "data", "steps": []}]}), encoding="utf-8")
+        self.assertEqual(S.validate({"mine": {"daily": "05:31"}})[1], [])
+        self.assertIn("2 minutes apart", S.validate({"mine": {"daily": "05:17"}})[1][0])
+
     def test_row_shows_override_default_and_next_run(self):
         self.user.write_text(json.dumps({"jobs": {"backup": {"daily": "06:00", "enabled": False}}}), encoding="utf-8")
         self.status = {"jobs": {"backup": {"next_run": "2026-12-15T06:00:00"}}}
@@ -249,6 +261,17 @@ class Panel(Base):
         self.assertEqual(self.user_json()["jobs"]["backup"], {"daily": "06:00"})
         self.assertTrue(ctx.logged)
         self.assertIn("jobs", out["data"])
+
+    def test_the_time_of_a_job_that_is_off_can_be_changed(self):
+        S.save({"backup": {"enabled": False}})
+        ctx, change = Ctx(), {"backup": {"daily": "06:10", "enabled": False}}
+        with self.assertRaises(_Confirm) as c:
+            P.act("save", {"changes": change}, ctx)
+        self.assertIn("off, and daily at 06:10 once it is on", str(c.exception))
+        P.act("save", {"changes": change, "confirmed": True}, ctx)
+        r = {x["name"]: x for x in S.rows()}["backup"]
+        self.assertEqual((r["value"], r["enabled"]), ("06:10", False))
+        self.assertEqual(P.act("save", {"changes": change}, ctx)[1]["message"], "Nothing changed.")
 
     def test_save_refuses_bad_and_stacked_times_before_asking(self):
         code, out = P.act("save", {"changes": {"backup": {"daily": "6"}}}, Ctx())

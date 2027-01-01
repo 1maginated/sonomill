@@ -60,7 +60,7 @@ function form(d, r) {
   return `<input type="hidden" data-id value="${esc((r && r.id) || '')}">
     <fieldset><legend>When</legend>
       <select class="inp plain" data-kind aria-label="What the rule waits for">
-        ${[['songs', 'New songs arrive'], ['failed', 'A job fails'], ['finished', 'A job finishes']].map(([v, l]) => `<option value="${v}"${v === kind ? ' selected' : ''}>${l}</option>`).join('')}
+        ${[['songs', 'New songs arrive'], ['failed', 'A job fails'], ['finished', 'A job finishes'], ['any', 'A job ends, well or not']].map(([v, l]) => `<option value="${v}"${v === kind ? ' selected' : ''}>${l}</option>`).join('')}
       </select>
       <div data-for="songs"><p class="sx-foot">Leave these empty for every new song. Songs match when each one you fill in fits.</p>
         <div class="au-grid">${field('artist', 'Artist has')}${field('title', 'Title has')}${field('album', 'Album has')}${field('genre', 'Genre is', 'au-genres')}</div>
@@ -100,13 +100,21 @@ function read(f, on) {
 
 export function mount(root) {
   styleOnce();
-  let alive = true, data = null, editing = null;
+  let alive = true, data = null, editing = null, asking = false;
   root.innerHTML = `<section class="card au" aria-labelledby="au-h"><div class="chead"><span class="ico">${icon('zap')}</span><div class="ct">
       <h3 id="au-h">Automations</h3><div class="sum">When something happens, do something by itself. Checked every 5 minutes.</div></div></div>
     <div data-body><p class="calm">Loading…</p></div><form class="au-form" novalidate hidden></form></section>`;
   const body = root.querySelector('[data-body]'), f = root.querySelector('form');
 
   function draw(d) {
+    const now = document.activeElement, li = body.contains(now) && now.closest('.au-row');      // drawn again by itself: a button keeps its focus
+    const at = li && ['on', 'untag', 'edit', 'remove'].find(k => now.matches(`[data-${k}]`));
+    put(d);
+    const el = at && body.querySelector(`.au-row[data-id="${li.dataset.id}"] [data-${at}]`);
+    if (el) el.focus({ preventScroll: true });
+    if (editing && editing.id && !d.error && !d.rules.some(r => r.id === editing.id)) { close(); toast('That rule was removed meanwhile.'); }
+  }
+  function put(d) {
     data = d;
     if (d.error) { body.innerHTML = `<p class="calm">Unavailable: ${esc(d.error)}</p>`; return; }
     body.innerHTML = (d.rules.length ? `<ul class="au-list">${d.rules.map(row).join('')}</ul>`
@@ -117,9 +125,9 @@ export function mount(root) {
     const kind = f.querySelector('[data-kind]').value;
     f.querySelectorAll('[data-for]').forEach(el => { el.hidden = (el.dataset.for === 'songs') !== (kind === 'songs'); });
     const any = f.querySelector('[data-w="job"] option[value=""]');
-    any.disabled = any.hidden = kind === 'finished';
+    any.disabled = any.hidden = kind !== 'failed' && kind !== 'songs';       // some jobs end every few minutes
     const sel = f.querySelector('[data-w="job"]');
-    if (kind === 'finished' && !sel.value) sel.selectedIndex = Math.min(1, sel.options.length - 1);
+    if (any.disabled && !sel.value) sel.selectedIndex = Math.min(1, sel.options.length - 1);
   }
   function open(r) {
     editing = r || { on: true };
@@ -133,7 +141,17 @@ export function mount(root) {
     const b = body.querySelector('[data-new]'); if (b) b.focus();
   }
 
+  // what the rules did lately, and a rule switched on or removed somewhere else
+  async function refresh() {
+    if (document.hidden || asking || !data) return;
+    try { const d = await post(URL_ACT('list'), {}); if (alive && !asking && JSON.stringify(d.rules) !== JSON.stringify(data.rules)) draw(d); }
+    catch (e) { /* the next look tries again */ }
+  }
   async function act(name, payload, title, label) {
+    asking = true;
+    try { return await send(name, payload, title, label); } finally { asking = false; }
+  }
+  async function send(name, payload, title, label) {
     try {
       const r = await post(URL_ACT(name), payload);
       if (!alive) return true;
@@ -143,17 +161,18 @@ export function mount(root) {
     } catch (e) {
       if (e.status === 409 && e.data && e.data.needs_confirm) {
         if (!await confirmDialog({ title, message: e.data.needs_confirm, confirmLabel: label })) return false;
-        return act(name, Object.assign({}, payload, { confirmed: true }), title, label);
+        return send(name, Object.assign({}, payload, { confirmed: true }), title, label);
       }
       toast(e.message || 'Not saved');
-      if (alive && data) draw(data);
+      if (alive && data) draw((e.data && e.data.data) || data);
       return false;
     }
   }
 
   f.addEventListener('submit', async ev => {
     ev.preventDefault();
-    if (await act('save', { rule: read(f, editing.on !== false) }, 'Save this rule?', 'Save') && alive) close();
+    const saved = editing.id && data.rules.find(x => x.id === editing.id);      // its switch may have been pressed while the form was open
+    if (await act('save', { rule: read(f, (saved || editing).on !== false) }, 'Save this rule?', 'Save') && alive) close();
   });
   f.addEventListener('change', ev => { if (ev.target.matches('[data-kind]')) fit(); });
   f.addEventListener('input', ev => {                     // typing a playlist name ticks its box
@@ -165,7 +184,7 @@ export function mount(root) {
     const li = ev.target.closest('.au-row'), r = li && data.rules.find(x => x.id === li.dataset.id);
     if (!r) return undefined;
     if (ev.target.closest('[data-edit]')) return open(r);
-    if (ev.target.closest('[data-untag]')) return act('untag', { id: r.id }, 'Take the tag off?', 'Take it off');
+    if (ev.target.closest('[data-untag]')) return act('untag', { id: r.id, at: r.tagged && r.tagged.at }, 'Take the tag off?', 'Take it off');
     if (ev.target.closest('[data-remove]')) return act('remove', { id: r.id }, 'Remove this rule?', 'Remove');
     return undefined;
   });
@@ -175,5 +194,6 @@ export function mount(root) {
   });
 
   post(URL_ACT('list'), {}).then(d => { if (alive) draw(d); }, e => { if (alive) body.innerHTML = `<p class="calm">Unavailable: ${esc(e.message || e)}</p>`; });
-  return () => { alive = false; };
+  const timer = setInterval(refresh, 60000);
+  return () => { alive = false; clearInterval(timer); };
 }

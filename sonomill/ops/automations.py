@@ -46,18 +46,27 @@ RETRY_S = 86400                   # an action that failed is tried again for thi
 JOB_GAP_S = 3600
 PLAYLIST_MAX = 500                # songs one check adds to a playlist
 LOG_KEEP = 40
+TODO_MAX = 200                    # alerts and job starts that wait to be tried again
 TRIAL = "Discovery Trial/"
 WHENS, THENS, OUTCOMES = ("songs", "job"), ("playlist", "tag", "alert", "job"), ("failed", "finished", "any")
 WORDS = ("artist", "title", "album", "genre")
 
 
 # ------------------------------------------------------------------------------------------------ rules
-def _config():
+class Unreadable(RuntimeError):
+    """config.json is there but can't be read right now, which is not the same as having no rules."""
+
+
+def _config(strict=False):
     try:
         from sonomill.core.config_lock import read_text_retry
         d = json.loads(read_text_retry(CONFIG) or "{}")
         return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        if strict:
+            raise Unreadable("config.json can't be read: %s" % type(e).__name__) from e
         return {}
 
 
@@ -78,6 +87,11 @@ def startable():
         return tuple(scheduler.RUN_NOW)
     except Exception:
         return ()
+
+
+def job_of(name):
+    """The job a name in the run log stands for: the scheduler notes its jobs as "scheduler backup"."""
+    return re.sub(r"^scheduler ", "", str(name or ""))
 
 
 def _text(v, most):
@@ -101,7 +115,7 @@ def check(rule):
         if w.get("albums") is True:
             when["albums"] = True
     elif kind == "job":
-        when["job"] = _text(w.get("job"), 80)
+        when["job"] = job_of(_text(w.get("job"), 90))
         when["outcome"] = w.get("outcome") if w.get("outcome") in OUTCOMES else "failed"
         if not when["job"] and when["outcome"] != "failed":
             errors.append("Pick one job to wait for: some jobs finish every few minutes.")
@@ -158,8 +172,9 @@ def tag_gone(rule):
     return "There is no activity tag “%s”. Make it first (Library > Activity tags)." % name
 
 
-def save(rule=None, remove=None, path=None):
-    """Add or change one rule (by its id), or remove one. -> (rule or None, [errors]); nothing is written when there are any."""
+def save(rule=None, remove=None, path=None, change=False):
+    """Add or change one rule (by its id), or remove one. -> (rule or None, [errors]); nothing is written when there are any.
+    change: only a rule that is still there, so a form left open can't bring back one that was removed meanwhile."""
     clean = None
     if rule is not None:
         clean, errors = check(rule)
@@ -180,6 +195,8 @@ def save(rule=None, remove=None, path=None):
             rows = [r for r in rows if r.get("id") != remove]
         if clean is not None:
             at = next((i for i, r in enumerate(rows) if r.get("id") == clean["id"]), None)
+            if at is None and change:
+                return None, ["That rule was removed meanwhile. Press New rule to make it again."]
             if at is None and len(rows) >= MAX_RULES:
                 return None, ["There can be %d rules at most." % MAX_RULES]
             rows = rows + [clean] if at is None else rows[:at] + [clean] + rows[at + 1:]
@@ -193,6 +210,7 @@ def save(rule=None, remove=None, path=None):
 
 def job_title(name):
     """A job's name as Settings > Schedule shows it."""
+    name = job_of(name)
     try:
         from sonomill.settings import schedule
         for j, _d in schedule.merged():
@@ -231,6 +249,17 @@ def _state():
 def _write_state(st):
     from sonomill.core import durable
     durable.atomic_write_json(str(STATE), st)
+
+
+def nothing_yet():
+    """True when Navidrome holds no song at all, also none it misses. A drive that is off leaves every song in there as missing, so an
+    empty library_songs() alone can't tell a new library from one that is away."""
+    from sonomill.core import ndread
+    con = ndread.connect(row_factory=None)
+    try:
+        return con.execute("select 1 from media_file limit 1").fetchone() is None
+    finally:
+        con.close()
 
 
 def library_songs():
@@ -273,11 +302,16 @@ def _album(song):
     return (song["album"].strip().lower(), (song["albumartist"] or song["artist"]).strip().lower()) if song["album"].strip() else None
 
 
-def new_songs(st, songs, now):
-    """-> (new keys, keys of lately arrived songs whose genres changed since the last check). Updates what the state has seen.
+def _words(song):
+    return [song[k] for k in ("artist", "title", "album", "albumartist")]
 
-    A YouTube song usually arrives with the genre "Music" and gets its real ones that night, so having a genre says nothing:
-    every new song is kept in "waiting" for GENRE_WAIT_S as {since, genres, done: the genre rules that took it}."""
+
+def new_songs(st, songs, now):
+    """-> (new keys, keys of lately arrived songs to look at again). Updates what the state has seen.
+
+    A YouTube song usually arrives with the genre "Music" and gets its real ones that night, and its artist, title or album can be put
+    right later too. So every new song is kept in "waiting" for GENRE_WAIT_S as {since, genres, words, done: the rules that took it},
+    and is looked at again when one of these changes, or when another song of its album arrives."""
     if not isinstance(st.get("songs"), list):                 # the first check: what is here already isn't new
         st["songs"], st["waiting"] = sorted(songs), {}
         return [], []
@@ -286,17 +320,32 @@ def new_songs(st, songs, now):
         w = w if isinstance(w, dict) else {"since": w, "genres": [], "done": []}      # 41f step 1 kept only the time
         if k not in songs or now - float(w["since"]) >= GENRE_WAIT_S:
             continue
-        if songs[k]["genres"] != w["genres"]:
+        if songs[k]["genres"] != w["genres"] or _words(songs[k]) != w.get("words", _words(songs[k])):
             changed.append(k)
-        waiting[k] = dict(w, genres=songs[k]["genres"])
+        waiting[k] = dict(w, genres=songs[k]["genres"], words=_words(songs[k]))
     fresh = [k for k in songs if k not in seen]
-    waiting.update({k: {"since": now, "genres": songs[k]["genres"], "done": []} for k in fresh})
+    grown = {_album(songs[k]) for k in fresh + changed} - {None}
+    changed += [k for k in waiting if k not in changed and _album(songs[k]) in grown]
+    waiting.update({k: {"since": now, "genres": songs[k]["genres"], "words": _words(songs[k]), "done": []} for k in fresh})
     st["songs"], st["waiting"] = sorted(seen | set(fresh)), waiting
     return fresh, changed
 
 
+def _from_now_on(st, on, fresh):
+    """A rule switched on or made just now gets only what arrives from now on, not the songs still kept from the days before."""
+    known = st.get("rules")
+    if isinstance(known, list):
+        late = [r["id"] for r in on if r["id"] not in known]
+    else:                                                     # until 1 Jan 2027 only genre rules were noted under "done"
+        late = [r["id"] for r in on if not r["when"].get("genre")]
+    for k in set(st["waiting"]) - set(fresh):
+        w = st["waiting"][k]
+        w["done"] = w["done"] + [r for r in late if r not in w["done"]]
+    st["rules"] = [r["id"] for r in on]
+
+
 def _taken(st, rule, keys):
-    """The keys a genre rule hasn't had yet, noted as had."""
+    """The keys a rule hasn't had yet, noted as had."""
     out = []
     for k in keys:
         w = st["waiting"].get(k)
@@ -308,17 +357,21 @@ def _taken(st, rule, keys):
 
 
 def ended_jobs(st, last=None):
-    """[(job, ok, note, was ok before)] that ended since the last check. The first check only notes the last run of each."""
+    """[(job, ok, note, was ok before)], each run that ended since the last check, oldest first. The first check only notes the last run
+    of each job. last: {job: its end rows, oldest first, or only the last one}."""
     if last is None:
         from sonomill.ops import runlog
-        last = runlog.last()
+        last = runlog.ends()
+    last = {n: [r] if isinstance(r, dict) else r for n, r in last.items()}
     seen, first = st.get("runs") or {}, not isinstance(st.get("runs"), dict)
     out = []
-    for n, r in last.items():
-        before = seen.get(n) or [None, True]
-        if not first and before[0] != r.get("t"):
-            out.append((n, r.get("ok") is True, _text(r.get("error"), 160), before[1]))
-    st["runs"] = {n: [r.get("t"), r.get("ok") is True] for n, r in last.items()}
+    for n, rows in last.items():
+        t, ok = seen.get(n) or [None, True]
+        at = next((i for i in range(len(rows) - 1, -1, -1) if rows[i].get("t") == t), None)
+        for r in [] if first else rows[at + 1:] if at is not None else rows[-1:]:      # a run that isn't in the log any more: only the last
+            out.append((n, r.get("ok") is True, _text(r.get("error"), 160), ok))
+            ok = r.get("ok") is True
+    st["runs"] = {n: [rows[-1].get("t"), rows[-1].get("ok") is True] for n, rows in last.items() if rows}
     return out
 
 
@@ -381,10 +434,18 @@ def builtin_scheduler():
         return False
 
 
+def switched_on(name):
+    """Is this job on in Settings > Schedule? The scheduler only notes a request for one that is off, and nobody reads that."""
+    from sonomill.settings import schedule
+    return next((j.get("enabled", True) is not False for j, _d in schedule.merged() if j.get("name") == name), True)
+
+
 def start_job(name):
     from sonomill.ops import scheduler
     if not builtin_scheduler():
         raise NotNow("Sonomill's own scheduler isn't running here, so a rule can't start jobs")
+    if not switched_on(name):
+        raise NotNow("%s is switched off (Settings > Schedule)" % job_title(name))
     scheduler.request_run(name)
 
 
@@ -400,9 +461,10 @@ def tag_songs(name, keys):
         got = activity_tags.tag_songs(name, keys, cfg=_config())
     except LookupError:
         raise NotNow(tag_gone({"then": [{"type": "tag", "name": name}]}) or "that tag isn't there") from None
-    n, alone = got["changed"], got["alone"]
-    return "%d song%s tagged “%s”%s" % (n, "" if n == 1 else "s", name,
-                                       ". %d left alone: Sonomill didn't add them (Library > Overview)" % alone if alone else "")
+    n, alone, failed = got["changed"], got["alone"], got.get("failed") or 0
+    return "%d song%s tagged “%s”%s%s" % (n, "" if n == 1 else "s", name,
+                                         ". %d left alone: Sonomill didn't add them (Library > Overview)" % alone if alone else "",
+                                         ". %d couldn't be written; the nightly run tries again" % failed if failed else "")
 
 
 def last_tagged(st, rule):
@@ -410,14 +472,15 @@ def last_tagged(st, rule):
     return next((r for r in st.get("log") or [] if isinstance(r, dict) and r.get("rule") == rule and r.get("tagged")), None)
 
 
-def untag(rule):
-    """Take the tag off the songs a rule tagged last, only where Sonomill wrote it. -> (how many files, the tag), or None."""
+def untag(rule, at=None):
+    """Take the tag off the songs a rule tagged last, only where Sonomill wrote it. -> (how many files, the tag), or None.
+    at: when the batch the admin said yes to was tagged; None is returned when the rule has tagged others since."""
     from sonomill.tags import activity_tags
     from sonomill.core.config_lock import lock_config
     with lock_config(STATE):
         st = _state()
         row = last_tagged(st, rule)
-        if row is None:
+        if row is None or at is not None and row.get("at") != at:
             return None
         name, keys = row["tagged"]["tag"], row["tagged"]["keys"]
         n = activity_tags.tag_songs(name, keys, on=False, cfg=_config())["changed"]
@@ -458,25 +521,27 @@ def run(now=None, songs=None, last=None, do=None):
     STATE.parent.mkdir(parents=True, exist_ok=True)
     with lock_config(STATE):
         st = _state()
-        on = [r for r in rules() if r["on"]]
-        for kind, keys in (("songs", ("songs", "waiting")), ("job", ("runs",))):
+        on = [r for r in rules(_config(strict=True)) if r["on"]]      # unreadable: this check is left out, and what was seen stays
+        for kind, keys in (("songs", ("songs", "waiting", "rules")), ("job", ("runs",))):
             if not any(r["when"]["type"] == kind for r in on):
                 for k in keys:                                # nobody waits for these now, so a later rule starts fresh
                     st.pop(k, None)
         todo = []
         if any(r["when"]["type"] == "songs" for r in on):
-            songs = library_songs() if songs is None else songs
+            read = songs is None
+            songs = library_songs() if read else songs
+            if read and not songs and not isinstance(st.get("songs"), list) and nothing_yet():
+                st["songs"], st["waiting"] = [], {}           # a library before its first song: that song is new
             if songs:                                         # an empty answer is a library that isn't there, not a deleted one
                 fresh, changed = new_songs(st, songs, now)
+                _from_now_on(st, [r for r in on if r["when"]["type"] == "songs"], fresh)
                 sizes = {}
                 for s in songs.values():
                     sizes[_album(s)] = sizes.get(_album(s), 0) + 1
                 for r in on:
                     if r["when"]["type"] != "songs":
                         continue
-                    genre = r["when"].get("genre")
-                    hit = [k for k in fresh + (changed if genre else []) if matches(r["when"], songs[k], sizes)]
-                    hit = _taken(st, r["id"], hit) if genre else hit
+                    hit = _taken(st, r["id"], [k for k in fresh + changed if matches(r["when"], songs[k], sizes)])
                     if hit:
                         got = [songs[k] for k in hit]
                         item = {"rule": r["id"], "ids": [s["id"] for s in got], "keys": hit, "text": _songs_text(got), "level": "ok"}
@@ -485,11 +550,12 @@ def run(now=None, songs=None, last=None, do=None):
             for name, ok, why, was_ok in ended_jobs(st, last):
                 for r in on:
                     w = r["when"]
-                    if w["type"] != "job" or w["job"] not in ("", name) or w["outcome"] == ("failed" if ok else "finished"):
+                    if w["type"] != "job" or w["job"] not in ("", job_of(name)) or w["outcome"] == ("failed" if ok else "finished"):
                         continue
                     if w["outcome"] == "failed" and not was_ok:
                         continue
-                    text = "%s %s" % (job_title(name), "finished" if ok else "failed" + (": " + why if why else ""))
+                    how = " " + why if why.startswith("in the step ") else ": " + why if why else ""
+                    text = "%s %s" % (job_title(name), "finished" if ok else "failed" + how)
                     todo += [{"rule": r["id"], "ids": [], "text": text, "level": "ok" if ok else "warn", "action": a, "since": now}
                              for a in r["then"]]
         live, left, done = {r["id"] for r in on}, [], 0
@@ -499,6 +565,8 @@ def run(now=None, songs=None, last=None, do=None):
                 more = {"tagged": {"tag": a["name"], "keys": item.get("keys") or []}} if a["type"] == "tag" else {}
                 _log(st, now, item["rule"], do(a, item, st, now), True, **more)
                 done += 1
+                if a["type"] == "playlist" and len(item["ids"]) > PLAYLIST_MAX:      # the rest at the next check
+                    left.append(dict(item, ids=item["ids"][PLAYLIST_MAX:], since=now, told=False))
             except Exception as e:
                 why = str(e) if isinstance(e, NotNow) else "%s: %s" % (type(e).__name__, str(e)[:120])
                 if now - float(item.get("since") or now) < RETRY_S:
@@ -507,14 +575,20 @@ def run(now=None, songs=None, last=None, do=None):
                     left.append(dict(item, told=True))
                 else:
                     _log(st, now, item["rule"], "Given up after a day: " + why, False)
-        st["todo"], st["checked"] = left[-200:], int(now)
+        other = [t for t in left if not t["ids"]]                # songs are always kept; of the rest only the newest TODO_MAX
+        if len(other) > TODO_MAX:
+            drop = {id(t) for t in other[:-TODO_MAX]}
+            for rule in dict.fromkeys(t["rule"] for t in left if id(t) in drop):
+                _log(st, now, rule, "Given up on %d older ones: too many are waiting" % sum(1 for t in left if id(t) in drop and t["rule"] == rule), False)
+            left = [t for t in left if id(t) not in drop]
+        st["todo"], st["checked"] = left, int(now)
         _write_state(st)
     return done
 
 
 def idle(st=None):
     """True when no rule is on and nothing is kept from one, so a check would do nothing."""
-    if any(r["on"] for r in rules()):
+    if any(r["on"] for r in rules(_config(strict=True))):
         return False
     st = _state() if st is None else st
     return not any(k in st for k in ("songs", "runs")) and not st.get("todo")
@@ -550,7 +624,7 @@ def choices():
         pass
     try:
         from sonomill.ops import runlog
-        out["jobs"] = sorted(({"name": n, "title": job_title(n)} for n in runlog.last()), key=lambda j: j["title"].lower())
+        out["jobs"] = sorted(({"name": n, "title": job_title(n)} for n in {job_of(x) for x in runlog.last()}), key=lambda j: j["title"].lower())
     except Exception:
         pass
     return out
