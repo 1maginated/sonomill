@@ -59,6 +59,18 @@ def _http_json(url):                                  # replaced in tests
         return json.loads(r.read().decode("utf-8"))
 
 
+_SAME_SONG = re.compile(r"\b(remaster(ed)?|mono|stereo|single version|radio edit|radio mix|original mix|album version)\b", re.I)
+
+
+def kept_version(t):
+    """1 Jan 2027: " (Live)" when Deezer keeps that the track is another recording in title_version, apart from its name, else "".
+    Left out, a live or remixed track brought in the studio song."""
+    v, name = str(t.get("title_version") or "").strip(), set(words(t.get("title_short") or t.get("title")))
+    if not t.get("title_short") or not v or _SAME_SONG.search(v) or _FEAT.match(v):
+        return ""
+    return " " + v if any(w in VERSION_WORDS and w not in name for w in words(v)) else ""
+
+
 def read_deezer(pid, get=None, sleep=time.sleep):
     """[{id, artist, title, album, duration}] of a public Deezer playlist, in its order. ValueError with a plain reason
     when the playlist is missing or private, or Deezer answers with an error."""
@@ -78,8 +90,9 @@ def read_deezer(pid, get=None, sleep=time.sleep):
         for t in (d.get("data") or []):
             if not isinstance(t, dict) or t.get("type", "track") != "track" or not t.get("title"):
                 continue
-            out.append({"id": "deezer:%s" % t.get("id"), "artist": ((t.get("artist") or {}).get("name") or ""),
-                        "title": t.get("title_short") or t.get("title") or "",
+            title, version = t.get("title_short") or t.get("title") or "", kept_version(t)
+            out.append({"id": "deezer:%s%s" % (t.get("id"), ":v" if version else ""),          # :v, so a match made without it isn't used again
+                        "artist": ((t.get("artist") or {}).get("name") or ""), "title": title + version,
                         "album": ((t.get("album") or {}).get("title") or ""), "duration": int(t.get("duration") or 0)})
         url = d.get("next")
         if url:
@@ -161,10 +174,16 @@ def load_cache(path):
         return {}
 
 
+def _at(entry):
+    return float((entry or {}).get("at") or 0)
+
+
 def save_cache(path, cache):
     from sonomill.core import durable
+    now = load_cache(path)                        # 1 Jan 2027: what another run found since this one read the file stays
+    cache = dict(now, **{k: v for k, v in cache.items() if _at(v) >= _at(now.get(k))})
     if len(cache) > CACHE_KEEP:                   # keep the newest entries
-        keep = sorted(cache.items(), key=lambda kv: -float((kv[1] or {}).get("at") or 0))[:CACHE_KEEP]
+        keep = sorted(cache.items(), key=lambda kv: -_at(kv[1]))[:CACHE_KEEP]
         cache = dict(keep)
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     durable.atomic_write_json(str(path), cache)
@@ -207,6 +226,8 @@ def note(service, total, n):
         parts.append("%d still to look up" % n["waiting"])
     if n["missed"]:
         parts.append("%d not found" % n["missed"])
+    if total >= MAX_TRACKS:
+        parts.append("only the first %s songs are read" % format(MAX_TRACKS, ","))
     return ", ".join(parts)
 
 

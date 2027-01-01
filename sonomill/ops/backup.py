@@ -271,6 +271,9 @@ def ensure_repo():
     raise RuntimeError(_short(err) or "restic could not open the repository")
 
 
+NO_NAVIDROME = "Navidrome's database wasn't found, so its logins, likes and playlists aren't in this backup"
+
+
 def navidrome_source():
     """Return (source path, needs_snapshot), preferring Navidrome's newest consistent backup."""
     backups = sorted(Path(sonopaths.ND_BACKUPS).glob("navidrome_backup_*.db"), key=lambda p: p.stat().st_mtime) \
@@ -354,6 +357,7 @@ def _run_locked(cfg, base, t0):
         show_progress("database")
         made = ensure_repo()
         inc, exc = paths(cfg)
+        no_nd = navidrome_source()[0] is None      # 1 Jan 2027: everything else is still worth saving, but it isn't a full backup
         args = ["backup", "--json", "--host", HOST, "--tag", TAG]
         for e in exc:
             args += ["--exclude", e]
@@ -379,7 +383,9 @@ def _run_locked(cfg, base, t0):
         partial = r.returncode == 3
         msg = "%d files, %s added%s" % (summary.get("total_files_processed", 0), _mb(summary.get("data_added", 0)),
                                           "; some files could not be read: " + _short(r.stderr, 160) if partial else "")
-        out = dict(base, ok=True, partial=partial, snapshot=(summary.get("snapshot_id") or "")[:8],
+        if no_nd:
+            msg += "; " + NO_NAVIDROME
+        out = dict(base, ok=True, partial=partial, no_navidrome=no_nd, snapshot=(summary.get("snapshot_id") or "")[:8],
                    files=summary.get("total_files_processed"), added_bytes=summary.get("data_added"),
                    total_bytes=summary.get("total_bytes_processed"), duration_s=round(time.time() - t0),
                    new_repository=made, message=msg)
@@ -484,6 +490,9 @@ def health_row():
     if not st.get("ok"):
         return {"key": "feed:backup", "name": "Sonomill backup", "level": "bad", "sig": "failed",
                 "text": "Last backup FAILED: %s" % str(st.get("message"))[:200]}
+    if st.get("no_navidrome"):
+        return {"key": "feed:backup", "name": "Sonomill backup", "level": "warn", "sig": "no-navidrome",
+                "text": "The last backup ran, but " + NO_NAVIDROME + ". Sonomill looked for it at %s" % sonopaths.NDB}
     if st.get("partial"):
         return {"key": "feed:backup", "name": "Sonomill backup", "level": "warn", "sig": "partial",
                 "text": "Last backup skipped some files: %s" % str(st.get("message"))[:200]}

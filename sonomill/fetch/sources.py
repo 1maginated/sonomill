@@ -181,6 +181,7 @@ def note_cookies(err):
 # ---------------------------------------------------------------------------------------------------- platforms
 class YouTubePlaylist:
     platform = "youtube"
+    cut_short = False                              # the last read ended with an error after some songs
 
     def __init__(self, url, cookies=False):
         self.url, self.cookies = url, cookies
@@ -214,6 +215,7 @@ class YouTubePlaylist:
                 all_ids.append(i)
                 if not PLACEHOLDER.search(line):
                     playable.append(i)
+        self.cut_short = bool(all_ids) and r.returncode != 0          # YouTube stopped answering part of the way (accept)
         return (all_ids, playable, "ok" if all_ids else "no ids (exit %s)" % r.returncode), (r.stderr or "")
 
     def hidden(self, timeout=20):
@@ -348,6 +350,7 @@ class ServicePlaylist:
     each song is found on YouTube Music (sonomill/ops/playlist_sync.py, matches cached in MATCH_CACHE) and downloaded
     exactly like a YouTube playlist's song, so everything after the read is the same."""
     platform = "deezer"
+    cut_short = False                              # YouTubePlaylist's; a service's read that fails gives no songs at all
 
     def __init__(self, url, cookies=False):
         self.url, self.cookies = url, cookies
@@ -416,9 +419,15 @@ def meta(uid, sid):
         return {}
 
 
-def accept(uid, sid, ids, dry=False, playable=None):
+CUT_HOLD_S = 86400
+
+
+def accept(uid, sid, ids, dry=False, playable=None, cut=False):
     """Apply the read guard. -> (accepted, note). A read under ACCEPT_RATIO of the last accepted count is held back
-    until a later read returns the same short count again (the Gym rule of sync.ps1, per source).
+    until a later read returns the same songs again (the Gym rule of sync.ps1, per source; 1 Jan 2027: the same songs, where
+    it was the same number of any songs).
+    cut (1 Jan 2027): the read ended with an error after these songs. When it misses a song the last accepted one had, it is
+    held back for CUT_HOLD_S, as YouTube can stop at the same place for hours; a whole read in between ends the wait.
     13 Dec 2026 (roadmap item 21, bug 1): "count" is the number of songs a listener can play (`playable`, private and
     deleted placeholders left out), the one number every card shows; "count_all" keeps the full read. The membership
     file still holds every id, placeholders included, so a hidden video never looks removed."""
@@ -426,16 +435,23 @@ def accept(uid, sid, ids, dry=False, playable=None):
         return False, "empty read; membership kept"
     old = membership(uid, sid)
     m = meta(uid, sid)
-    if old and len(ids) < int(ACCEPT_RATIO * len(old)):
-        if m.get("short_count") != len(ids):
-            m["short_count"] = len(ids)
+    missing = len(set(old) - set(ids)) if cut else 0
+    short = len(ids) < int(ACCEPT_RATIO * len(old))
+    if old and (short or missing):
+        key, held = hashlib.sha256("\n".join(sorted(ids)).encode("ascii", "replace")).hexdigest()[:16], m.get("held") or {}
+        if held.get("songs") != key:
+            held = m["held"] = {"songs": key, "at": int(time.time())}
             if not dry:
                 _write(uid, sid, None, m)
-            return False, "read of %d is under %d%% of the accepted %d; held back until it repeats" % (len(ids), ACCEPT_RATIO * 100, len(old))
+            if not missing:
+                return False, "read of %d is under %d%% of the accepted %d; held back until it repeats" % (len(ids), ACCEPT_RATIO * 100, len(old))
+        if missing and time.time() - held["at"] < CUT_HOLD_S:
+            return False, "the read stopped with an error after %d songs, without %d of the accepted %d; held back" % (len(ids), missing, len(old))
         note = "short read of %d repeated; accepted" % len(ids)
     else:
         note = "accepted %d ids (was %d)" % (len(ids), len(old))
-    m.pop("short_count", None)
+    m.pop("held", None)
+    m.pop("short_count", None)                         # before 1 Jan 2027
     m.pop("problem", None)
     m.update(accepted=int(time.time()), count=len(ids) if playable is None else int(playable), count_all=len(ids))
     m.setdefault("first_accepted", m["accepted"])      # 21 Nov 2026: the listener's start, for the first-days ramp
@@ -504,7 +520,8 @@ def refresh(uid, dry=False, log=print):
         if obj is None:
             out[sid] = (False, [], "no link or unknown platform"); log("  %s/%s: no link or unknown platform" % (uid, sid)); continue
         all_ids, playable, why = obj.read()
-        ok, note = accept(uid, sid, all_ids, dry=dry, playable=len(playable)) if all_ids else (False, why)
+        cut = {"cut": True} if getattr(obj, "cut_short", False) else {}
+        ok, note = accept(uid, sid, all_ids, dry=dry, playable=len(playable), **cut) if all_ids else (False, why)
         if not all_ids:
             note_problem(uid, sid, why, dry=dry)
         out[sid] = (ok, playable, note)
@@ -917,6 +934,11 @@ def _mirror_base(uid, name):
     return name
 
 
+def _list_dir(uid):
+    """The folder of a user's list files: the library root for the owner (list_name), else library/_playlists/<uid>."""
+    return sonopaths.LIB if uid == users.OWNER_UID else sonopaths.LIB / "_playlists" / users.dir(uid).name
+
+
 def mirror_name(uid, name, source_id=None):
     """The list file's name (no extension) for a source name. 25 Nov 2026: the owner's extras are list files in the library
     root, next to FULL PLAYLIST V2.m3u8 and the Daily mixes (the owner's library ignores _playlists); the "YouTube - "
@@ -937,10 +959,11 @@ def mirror_name(uid, name, source_id=None):
         if _mirror_base(uid, other_name).rstrip(" .").casefold() == key:
             collides = True
             break
-    if collides:
-        suffix = hashlib.sha256((str(uid) + "\0" + str(source_id) + "\0" + name).encode("utf-8")).hexdigest()[:8]
-        return base + " ~" + suffix
-    return base
+    suffix = hashlib.sha256((str(uid) + "\0" + str(source_id) + "\0" + name).encode("utf-8")).hexdigest()[:8]
+    own = base + " ~" + suffix
+    # 1 Jan 2027: a list that got the suffix keeps it when the source before it is removed. Without it, this source wrote its
+    # songs into the removed one's playlist, which was promised to stay as it is.
+    return own if collides or (_list_dir(uid) / (own + ".m3u8")).exists() else base
 
 
 def list_name(uid, src):
@@ -972,9 +995,9 @@ def write_mirror(uid, src, ids, log=print, force=False):
     name = list_name(uid, src)
     owner = uid == users.OWNER_UID
     if owner:
-        prefix, target = "", sonopaths.LIB / (name + ".m3u8")
+        prefix, target = "", _list_dir(uid) / (name + ".m3u8")
     else:
-        prefix, target = "../../", sonopaths.LIB / "_playlists" / users.dir(uid).name / (name + ".m3u8")
+        prefix, target = "../../", _list_dir(uid) / (name + ".m3u8")
     lines = {}
     for v in ids:
         rel = _rel_on_disk(v)

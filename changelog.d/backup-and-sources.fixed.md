@@ -1,0 +1,5 @@
+- Backups: a backup that couldn't find Navidrome's database now shows a warning instead of saying all is well.
+- Playlists: when YouTube stops partway through reading a playlist, the songs it didn't send stay in your list.
+- Playlists: a list keeps its name when another playlist with nearly the same name is removed.
+- Deezer playlists: a live version or a remix brings in that version, not the studio song.
+- Playlists from a file: a list over 5,000 songs says that only the first 5,000 are added.

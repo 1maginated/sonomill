@@ -361,10 +361,10 @@ def _discovery_row():
 
 
 def _own_backup_age_h():
-    """Hours since Sonomill's own backup last finished, None when it never did or its last run failed."""
+    """Hours since Sonomill's own backup last saved Navidrome's database, None when it never did or its last run failed."""
     from sonomill.ops import backup
     st = backup.read_status() or {}
-    return _age_h(backup.STATUS) if st.get("ok") and not st.get("off") else None
+    return _age_h(backup.STATUS) if st.get("ok") and not st.get("off") and not st.get("no_navidrome") else None
 
 
 def _nd_backup_row():
