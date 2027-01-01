@@ -285,10 +285,10 @@ input[type="range"] { padding: 0; border: 0; background: transparent; accent-col
 #histList form label { flex: 1 1 240px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; }
 .tile { text-align: left; padding: 12px; min-height: 64px; border-radius: var(--r-tile); display: block; }
-.tile.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.tile.on, .tile.on:hover:not(:disabled) { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }     /* the general hover colour made the words of a picked tile vanish, for as long as a finger had been the last to touch it */
 .tile small { display: block; opacity: .8; font-size: var(--fs-small); }
 .chip { border-radius: 999px; padding: 6px 14px; }
-.chip.on { background: var(--accent); color: var(--accent-text); }
+.chip.on, .chip.on:hover:not(:disabled) { background: var(--accent); color: var(--accent-text); }
 .list { list-style: none; padding: 0; margin: 8px 0; }
 .list li { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
 .list li:last-child { border-bottom: 0; }
