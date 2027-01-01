@@ -7,7 +7,7 @@
 // one ends (--go, player.css). It stands still when calm motion is on or the device asks for less.
 "use strict";
 (() => {
-  const P = window.SonoPlayer, K = window.SonoPlayerLook, Q = window.SonoPlayerQueue, g = () => P.get();
+  const P = window.SonoPlayer, K = window.SonoPlayerLook, Q = window.SonoPlayerQueue, W = window.SonoPlayerWords, g = () => P.get();
   const ICON = {
     play: '<path class="fill" d="M7.5 4.8v14.4L19 12z"/>', pause: '<path class="thick" d="M8.5 5.5v13M15.5 5.5v13"/>',
     next: '<path class="fill" d="M5.5 5v14l10-7z"/><path d="M18.5 5v14"/>', prev: '<path class="fill" d="M18.5 5v14l-10-7z"/><path d="M5.5 5v14"/>',
@@ -16,6 +16,7 @@
     queue: '<path d="M4 6h16M4 12h10M4 18h7"/><path class="fill" d="M17 13.500v7l5-3.500z"/>',
     vol: '<path d="M4 9.500v5h3.500l4.5 4v-13l-4.5 4zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', mute: '<path d="M4 9.500v5h3.500l4.5 4v-13l-4.5 4zM16 9.500l5 5M21 9.500l-5 5"/>',
     down: '<path d="m6 9 6 6 6-6"/>', up: '<path d="m6 15 6-6 6 6"/>', moon: '<path d="M20 14.500A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.500z"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
+    words: '<path d="M4.500 5h15a1 1 0 0 1 1 1v9.500a1 1 0 0 1-1 1H12L7.500 20v-3.500h-3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M10.500 9c-1.700.3-2.500 1.200-2.500 2.700h2.200V9.800M16 9c-1.700.3-2.500 1.200-2.500 2.700h2.200V9.800"/>',
     dots: '<circle class="fill" cx="5" cy="12" r="1.5"/><circle class="fill" cx="12" cy="12" r="1.5"/><circle class="fill" cx="19" cy="12" r="1.5"/>',
     shuffle: '<path d="M4 7h3.200c1.300 0 2.500.700 3.200 1.800l3.200 6.400A3.600 3.600 0 0 0 16.800 17H20M4 17h3.200c1.300 0 2.500-.700 3.200-1.800M13.600 8.800A3.600 3.600 0 0 1 16.800 7H20M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500"/>',
     repeat: '<path d="M4.500 11V9.500A3 3 0 0 1 7.500 6.500h11M16 4l2.500 2.500L16 9M19.500 13v1.500a3 3 0 0 1-3 3h-11M8 20l-2.500-2.500L8 15"/>',
@@ -102,7 +103,7 @@
   const bar = make(`<section class="plbar glass thick" id="plBar" aria-label="Player" hidden>
       <button type="button" class="plwhat" data-pl="full" aria-label="Open the player"><span data-art></span><span class="what"><b data-title></b><span data-artist></span></span></button>
       <div class="plmid">${CTL}${TIMES(place())}</div>
-      <div class="plend">${btn("no", "no", "Not for me")}${btn("more", "more", "More like this")}${btn("queue", "queue", "Queue")}${VOL}</div>
+      <div class="plend">${btn("no", "no", "Not for me")}${btn("more", "more", "More like this")}${btn("words", "words", "Words", "plib plw")}${btn("queue", "queue", "Queue")}${VOL}</div>
       <i class="plhair" aria-hidden="true"></i></section>`);
   const full = make(`<section class="plfull" id="plFull" role="dialog" aria-modal="true" aria-label="Player" hidden>
       <div class="plbg" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -110,7 +111,7 @@
       <div class="plbody"><div class="plstage"></div>
         <div class="plside"><div class="pltxt"><div><h2 data-title></h2><p data-artist></p></div><p class="plwhy" data-why></p></div>
           <div class="plprog">${place()}${TIMES('<button type="button" class="plpart" data-pl="parts" hidden><b></b><span></span></button>')}</div>${CTL.replace("plctl", "plctl plbigc glass plclear lens")}
-          <div class="pltools glass plclear lens">${btn("no", "no", "Not for me")}${btn("more", "more", "More like this")}${ORDER}${VOL}${btn("queue", "queue", "Queue", "plib plq")}</div>
+          <div class="pltools glass plclear lens">${btn("no", "no", "Not for me")}${btn("more", "more", "More like this")}${ORDER}${btn("words", "words", "Words", "plib plw")}${VOL}${btn("queue", "queue", "Queue", "plib plq")}</div>
           <button type="button" class="plnx" data-pl="queue" aria-label="Next in the queue"><span class="muted small">Next</span><span data-nart></span><span class="what"><b data-ntitle></b><span data-nartist></span></span></button></div></div></section>`);
   const queue = make(`<aside class="plqueue glass thick lens" id="plQueue" aria-label="Queue" hidden>
       <div class="plqh plqtop"><h2>Queue</h2>${btn("closeq", "x", "Close the queue")}</div><p class="sr" id="plGripT">Drag to move. The up and down arrows move it too, and a press opens its menu.</p><p class="sr" role="status" data-moved></p>
@@ -127,7 +128,7 @@
   const dlg = make(`<dialog class="glass thick addsheet plsheet" aria-labelledby="plDlgT"></dialog>`);
   const body = queue.querySelector(".plqbody"), rest = body.querySelector(".plqrest");       // what scrolls; from the song that plays on
   let bigLook = null, homeLook = null, count = null, told = "", side = 1, open = false;       // side: where the next title comes in from
-  [...full.querySelectorAll(".lens"), queue].forEach(K.lens);
+  [...full.querySelectorAll(".lens"), queue].forEach(K.lens); full.querySelector(".plbody").append(W.box);
 
   const LISTS = ["next", "list", "station"], FIRST = 100, NEAR = 8;            // in the order they play; how many rows of a long list are drawn at first
   let drawn = FIRST;                                                // the rest is drawn as the listener scrolls to it
@@ -167,7 +168,7 @@
     if (window.SonoMixes) window.SonoMixes.playing();
     each('[data-pl="more"]', (b) => b.setAttribute("aria-pressed", String(!!(s && s.more))));
     each('[data-pl="no"], [data-pl="more"], [data-pl="skip"], [data-pl="prev"], .pl10', (b) => { b.disabled = !s; });
-    drawLists(); drawState(); drawTime();
+    drawLists(); drawState(); drawTime(); drawWords();
   }
   // the song that plays stays where it is in the window: the ones before it pile up above
   const drawLists = () => { if (!Q.busy()) K.glide(body, () => { const y = rest.offsetTop - body.scrollTop; putLists(); body.scrollTop = rest.offsetTop - y; }); };
@@ -304,7 +305,7 @@
   const grown = (shut, done) => K.grow({ bar, small: bar.querySelector(".plth"), full, big: full.querySelector(".plsun, .plbig"), shut, done });
   function openFull() {
     if (open || !g().now) return;
-    open = true; full.hidden = false; full.inert = false; behind(true); full.classList.add("fresh"); showQueue(wide.matches && g().orbit, false);
+    open = true; full.hidden = false; full.inert = false; behind(true); full.classList.add("fresh"); beside(); W.full(true);
     history.pushState(Object.assign({}, history.state, { player: 1 }), "");       // a phone's Back closes the player, not the page
     drawSong(); grown(false);
     full.querySelector('[data-pl="close"]').focus({ preventScroll: true });
@@ -312,7 +313,7 @@
   // The page and the bar can be used at once; the full view is only seen going. now: no movement, the page behind it changes
   function closeFull(back = true, now = false) {
     if (!open) { if (now) full.hidden = true; return; }
-    open = false; full.inert = true; behind(false); showQueue(false, false); full.classList.remove("fresh");
+    open = false; W.full(false); full.inert = true; behind(false); showQueue(false, false); full.classList.remove("fresh");
     const gone = () => { if (!open) full.hidden = true; };
     if (now) gone(); else grown(true, gone);
     if (back && history.state && history.state.player) history.back();
@@ -327,7 +328,14 @@
     if (on && focus) queue.querySelector('[data-pl="closeq"]').focus({ preventScroll: true });
     if (!on && focus) { const b = open || !bar.hidden ? (open ? full : bar).querySelector('[data-pl="queue"]') : card.querySelector('[data-pl="station"]'); if (b) b.focus({ preventScroll: true }); }
   }
-  wide.addEventListener("change", () => { if (open) showQueue(wide.matches && g().orbit, false); });
+  // what stands beside the orbit on a wide screen: the words while they are on and there are some, else the queue
+  function beside() { full.classList.toggle("withw", W.showing()); showQueue(wide.matches && g().orbit && !W.showing(), false); }
+  function drawWords() {
+    const on = W.showing(), none = open && W.has() === false;
+    each(".plw", (b) => { b.setAttribute("aria-pressed", String(open && on)); b.disabled = !g().now || none; call(b, none ? "No words for this song" : on ? "Hide the words" : "Words"); });
+  }
+  W.wire(() => { if (open && full.classList.contains("withw") !== W.showing()) K.shift([full.querySelector(".plstage"), full.querySelector(".plside")], beside, W.box); drawWords(); });
+  wide.addEventListener("change", () => { if (open) beside(); });
 
   // ------------------------------------------------------------------------------------------ small sheets
   function sheet(head, sub, items) {
@@ -376,7 +384,7 @@
   const ACTS = {
     toggle: P.toggle, prev: () => { side = -1; P.prev(); side = 1; }, skip: () => P.skip(), back10: () => P.nudge(-10), on10: () => P.nudge(10), shuffle: () => P.setShuffle(!g().shuffle), no: P.notForMe, more: P.moreLike, clear: P.clearNext, clearlist: P.clearList, full: openFull, parts: partsSheet, close: () => closeFull(), sleep: sleepSheet, dots: songSheet, from: fromSheet,
     repeat: () => { const st = g(); P.setRepeat(!st.repeat ? (st.of ? "list" : "one") : st.repeat === "list" ? "one" : ""); },
-    mute: () => P.volume(null, !g().muted), queue: () => showQueue(queue.hidden), before: () => toPast(), closeq: () => showQueue(false),
+    mute: () => P.volume(null, !g().muted), queue: () => { const on = queue.hidden; if (on && open && wide.matches && W.showing()) W.turn(false); showQueue(on); }, words: () => { if (open) W.turn(!W.showing()); else { W.turn(true); openFull(); } }, before: () => toPast(), closeq: () => showQueue(false),
     station: () => { const st = g(); if (st.now && st.from === "station") P.toggle(); else P.playStation(st.start, null); },
   };
   // up to the songs that played: the newest stand right above the one that plays
@@ -448,7 +456,7 @@
     if (what === "start") mount(true); else if (what === "stop") mount(false);
     else if (what === "time") drawTime(); else if (what === "volume") drawVolume(); else if (what === "state") drawState(); else if (what === "lists") drawLists();
     else if (what === "stuck") { if (g().ask.length) showQueue(true); else if (note(g())) toast(note(g())); }        // says why it is silent, also where there is no bar yet
-    else { drawSong(); if (what === "choice" && open) showQueue(wide.matches && g().orbit, false); }
+    else { drawSong(); if (what === "choice" && open) beside(); }
   });
   // app.js, for a song found in the library: play it now, and the rest of what can be done with it
   P.buttons = (s) => {

@@ -359,6 +359,20 @@ ones already heard in the queue. `static/playerqueue.js` has the dragging and th
    of 90 songs or an endless station, "last" would promise something else.
 6. The length of each song made room for the grip; the queue says how long the rest of the list is.
 
+**The words of the song (1 Jan 2027).** The second of the list below. `sonoweb/wordsweb.py` has the words, `static/playerwords.js` shows them.
+
+1. **From Navidrome,** asked as the listener, and not from Sonomill's own files: Navidrome already reads the .lrc and .txt files Sonomill
+   writes, and words inside a music file, so this page shows what every other app shows, and nobody sees words of a song that isn't theirs.
+2. **Where:** in the full view, beside the orbit on a wide screen, where the queue stood, and in place of the orbit on a phone. A button
+   switches them on, also in the small bar on a computer. The choice stays in this browser. A song without words shows the orbit again.
+3. **The line that is sung** is in full ink and stays a little above the middle; a press on a line jumps to it. Who scrolls reads on, and five
+   seconds after the last touch the words follow again.
+4. **Where nobody sings,** three dots fill up until the next line. Lyrics files often don't mark a break, so a silence of six seconds after a line
+   that must be over counts as one.
+5. Words without times stand still and say so. Words that AI wrote down say that they can be wrong.
+6. Lines, not single words: Sonomill's sources time lines. Navidrome can pass on times of words for files that have them; not used.
+7. Tried with made-up words. Not tried: real songs, where a lyrics file can be a second early or late.
+
 ### What other players can do, and what comes next here
 
 Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/feishin/release/v1.0.0-beta.1),
@@ -369,7 +383,7 @@ Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/fei
 | | Feature | Who has it | Why here |
 |---|---|---|---|
 | 1 | Put Up next in another order by dragging; "Play last" beside "Play next"; what played before, in the queue | Feishin; most big apps | A queue that can be seen will be sorted next (built 1 Jan 2027) |
-| 2 | Words of the song, moving along with it | Most of them | Sonomill already fetches and times lyrics |
+| 2 | Words of the song, moving along with it | Most of them | Sonomill already fetches and times lyrics (built 1 Jan 2027) |
 | 3 | The same loudness for every song (ReplayGain) | Supersonic, ampcast, Plexamp and many more | Sonomill already writes the numbers. It can only turn songs down, since there is no Web Audio |
 | 4 | Chapters of a long mix on the progress bar (built 31 Dec) | None of these pages names it | The owner asked for it, and the chapters are known |
 | 5 | Take back "Not for me" | | Missing since the first version |
