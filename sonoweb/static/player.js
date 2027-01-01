@@ -352,7 +352,7 @@
     on(f) { listeners.push(f); if (live) f("start"); },
     get: () => ({ now: S.now, at: S.at, length: length(), next: S.next, list: S.list, of: S.of, station: S.station, keep: S.keep, start: S.start, ask: S.ask,
       state: S.state, message: S.message || "", playing: want, busy: want && (waiting || (loaded && audio.readyState < 3)), thinking: !!filling, from: S.from, past: S.past, orbit: mine.orbit, share: mine.share, shuffle: S.shuffle, repeat: repeats(), vol, muted, loud: LOUD, sleep, live }),
-    toggle, start_: start, pause, skip, prev, seek, nudge, play, playList, setShuffle, setRepeat, listMore, playNext, playLast, move, replay, jump, take, clearNext, clearList, playStation, setKeep, notForMe, moreLike, volume, setSleep, retry: () => { S.state = ""; fill(); },
+    clock: () => (loaded && audio.readyState && !audio.seeking ? audio.currentTime : S.at), toggle, start_: start, pause, skip, prev, seek, nudge, play, playList, setShuffle, setRepeat, listMore, playNext, playLast, move, replay, jump, take, clearNext, clearList, playStation, setKeep, notForMe, moreLike, volume, setSleep, retry: () => { S.state = ""; fill(); },
     _audio: audio, _step: step,
   };
 })();

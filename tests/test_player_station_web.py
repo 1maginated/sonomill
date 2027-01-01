@@ -16,7 +16,7 @@ from sonomill.audio import similar_service
 from sonomill.core import ndread, users
 from sonomill.listening import mixsongs, skipdata
 from sonomill.mixes import station
-from sonoweb import mydash, ndclient, playweb, stationweb
+from sonoweb import mydash, ndclient, playweb, stationweb, wordsweb
 from tests import test_sonoweb as base
 
 N, DAY, LIB = 120, 86400, 1
@@ -88,6 +88,30 @@ class Station(base.ServerTest):
             self.gone.add("n001")
             self.assertEqual(ask("n001")[0], 404)          # not theirs: nothing of it is told
             self.assertEqual(ask("bad!")[0], 400)
+
+    def test_the_words_of_a_song(self):
+        """/api/play/words: asked in Navidrome as the listener, with times before without, and never a translation."""
+        line = lambda start, text: {"start": start, "value": text}  # noqa: E731
+        timed = {"synced": True, "offset": 100, "line": [line(0, wordsweb.NOTE), line(5100, " One  two "), line(9000, ""), line(5100, "Uno dos"), line(50, "")]}
+        plain = {"synced": False, "line": [{"value": x} for x in ("", "A", "", "", "B", "")]}
+        words, real = {}, self.navidrome
+        def call(_sub, view, **k):
+            if view != "getLyricsBySongId.view":
+                return real(view, **k)
+            if k["id"] in self.gone:
+                raise ndclient.NDError("gone", 70)
+            if isinstance(words[k["id"]], Exception):
+                raise words[k["id"]]
+            return {"lyricsList": {"structuredLyrics": words[k["id"]]}}
+        ask = lambda song: self.call("GET", "/api/play/words/" + song, cookie=self.ck)[:2]  # noqa: E731
+        with mock.patch.object(ndclient.Subsonic, "call", call):
+            words.update(n001=[dict(timed, kind="translation", line=[line(1, "Nein")]), plain, timed], n002=[plain], n003=[], n004=ndclient.NDError("no such view", 404), n005=ndclient.NDError("away"))
+            self.assertEqual(ask("n001"), (200, {"synced": True, "ai": True, "lines": [{"at": 5.0, "text": "One two\nUno dos"}, {"at": 8.9, "text": ""}]}))
+            self.assertEqual(ask("n002"), (200, {"synced": False, "ai": False, "lines": [{"at": None, "text": "A"}, {"at": None, "text": ""}, {"at": None, "text": "B"}]}))
+            none = (200, {"synced": False, "ai": False, "lines": []})
+            self.assertEqual((ask("n003"), ask("n004"), ask("n005")[0], ask("bad!")[0]), (none, none, 503, 400))
+            self.gone.add("n001")
+            self.assertEqual(ask("n001")[0], 404)
 
     def more(self, want=200, **body):
         return self.post("more", body, want)

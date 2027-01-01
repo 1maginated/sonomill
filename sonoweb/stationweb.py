@@ -6,6 +6,7 @@ songs it can play. Everything answers only while listener_web.player is on, and 
 GET  /api/play/station          {"state", "songs"}: how many songs the station can choose from
 GET  /api/play/chapters/<id>    {"parts": [{"start", "artist", "title"}]}: the parts of a long mix, as its chapters name them; [] for any
                                 other song (roadmap 79h). They come from the nightly mix-detect, so a new mix has them the next day
+GET  /api/play/words/<id>       the words of a song, in wordsweb.py
 POST /api/play/more             {"queue", "n", "share", "start", "begun"} -> {"state", "songs", "ask", "begun"}
     queue   the song ids that are playing or waiting already, in order; n: how many more the page wants
     share   favourites, balanced or explore: how much of it is familiar
@@ -24,7 +25,7 @@ import time
 
 import numpy as np
 
-from . import mydash, ndclient, playweb, songsearch
+from . import mydash, ndclient, playweb, songsearch, wordsweb
 
 CHOICE = {"on": False, "orbit": True, "share": "balanced"}
 SITTING = 1800                      # half an hour without music starts a new sitting, as in station_score.py
@@ -339,6 +340,8 @@ def route_get(user, path, ApiError):
         return about(user)
     if path.startswith("/api/play/chapters/"):
         return chapters(user, path.rsplit("/", 1)[1], ApiError)
+    if path.startswith("/api/play/words/"):
+        return wordsweb.words(user, path.rsplit("/", 1)[1], ApiError)
     raise ApiError(404, "Not found.")
 
 

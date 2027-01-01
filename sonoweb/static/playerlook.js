@@ -130,9 +130,16 @@
       else if (!w && was.size) li.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 380, delay: Math.min(n++, 8) * 25, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "backwards" });
     }
   }
+  // parts that stay glide to where change() puts them, and what it brings in rises
+  function shift(els, change, added) {
+    if (still()) return change();
+    const box = (el) => el.getBoundingClientRect(), was = els.map(box), there = added.offsetWidth; change();
+    els.forEach((el, i) => { const a = was[i], b = box(el); if (a.width && b.width) el.animate([{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${a.width / b.width})` }, { transform: "none" }], { duration: 560, easing: "cubic-bezier(.2, .8, .2, 1)" }); });
+    if (!there && added.offsetWidth) added.animate([{ opacity: 0, transform: "translateY(40px)" }, { opacity: 1, transform: "none" }], { duration: 560, delay: 90, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "backwards" });
+  }
   // one part takes the place of another: it comes in from the side (px)
   const swap = (el, from) => { if (el && !still()) el.animate([{ opacity: 0, transform: `translateX(${from}px)` }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.2, .8, .2, 1)" }); };
   const pop = (el) => { if (el && !still()) el.animate([{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2, 1.4, .4, 1)" }); };
 
-  window.SonoPlayerLook = { paint, lens, grow, glide, swap, pop, _hues: hues, _shades: shades, _tables: { light: LIGHT, dark: DARK } };
+  window.SonoPlayerLook = { paint, lens, grow, glide, shift, swap, pop, _hues: hues, _shades: shades, _tables: { light: LIGHT, dark: DARK } };
 })();

@@ -375,7 +375,7 @@ class Page(unittest.TestCase):
         html = (STATIC / "index.html").read_text(encoding="utf-8")
         self.assertIn("static/playing.js", html)
         small = (STATIC / "playing.js").read_text(encoding="utf-8")
-        for f in ("player.js", "playerlook.js", "playerqueue.js", "playerview.js", "player.css"):
+        for f in ("player.js", "playerlook.js", "playerqueue.js", "playerwords.js", "playerview.js", "player.css"):
             self.assertNotIn("static/" + f, html)
             self.assertIn('"%s"' % f, small)
             self.assertTrue((STATIC / f).is_file())
@@ -402,7 +402,7 @@ class Page(unittest.TestCase):
         self.assertNotRegex((STATIC / "player.js").read_text(encoding="utf-8"), r"seek(backward|forward):")
 
     def test_no_inline_styles_and_no_raw_colours(self):
-        for f in ("playing.js", "playerlook.js", "playerqueue.js", "playerview.js"):
+        for f in ("playing.js", "playerlook.js", "playerqueue.js", "playerwords.js", "playerview.js"):
             self.assertNotRegex((STATIC / f).read_text(encoding="utf-8"), r"style=\"|<style")
         css = (STATIC / "player.css").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b(?=[;, )])", css), [])
