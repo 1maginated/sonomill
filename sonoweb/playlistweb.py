@@ -50,7 +50,8 @@ def _down(err):
 
 
 def own_lists(user, sub):
-    """-> [{id, name, songs}] the playlists this login owns and Sonomill doesn't remake, by name."""
+    """-> [{id, name, songs}] the playlists this login owns and Sonomill doesn't remake, by name. All of them: whether a name is
+    taken depends on every one (1 Jan 2027). Only mine() stops at MAX_LISTS, for the page."""
     out = []
     for p in sub.playlists():
         name = str(p.get("name") or "")
@@ -58,7 +59,7 @@ def own_lists(user, sub):
             continue
         out.append({"id": str(p.get("id") or ""), "name": name, "songs": int(p.get("songCount") or 0)})
     out.sort(key=lambda p: p["name"].lower())
-    return out[:MAX_LISTS]
+    return out
 
 
 def _song(sub, sid, err):
@@ -77,7 +78,7 @@ def _song(sub, sid, err):
 def mine(s, err):
     sub = ndclient.Subsonic(s["user"])
     try:
-        return {"playlists": own_lists(s["user"], sub)}
+        return {"playlists": own_lists(s["user"], sub)[:MAX_LISTS]}
     except ndclient.NDError:
         raise _down(err)
 

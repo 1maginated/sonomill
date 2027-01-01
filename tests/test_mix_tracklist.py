@@ -158,6 +158,22 @@ class Copy(Base):
         with self.assertRaises(Err):
             P.copy(self.s, {"playlist": "d1", "name": "Road trip"}, Err)
 
+    def test_more_lists_than_the_page_shows(self):
+        """1 Jan 2027, a bug search with Codex: a name was only looked for among the first 200 lists."""
+        many = [{"id": "m%d" % i, "name": "A list %03d" % i, "owner": "lis"} for i in range(P.MAX_LISTS)]
+        FakeSub.lists, FakeSub.plays["d1"] = FakeSub.lists + many, list(range(1, 251))
+        for press in (lambda: P.copy(self.s, {"playlist": "d1", "name": "road trip"}, Err),
+                      lambda: P.new(self.s, {"song": "s1", "name": "road trip"}, Err)):
+            with mock.patch.object(P, "_song", return_value={"title": "Song 1"}), self.assertRaises(Err) as e:
+                press()
+            self.assertEqual(e.exception.code, 409)
+        FakeSub.adds_left = 1                                                     # a copy that stops halfway is found again
+        with self.assertRaises(Err):
+            P.copy(self.s, {"playlist": "d1", "name": "Zzz"}, Err)
+        P.copy(self.s, {"playlist": "d1", "name": "Zzz"}, Err)
+        self.assertEqual((FakeSub.plays["new1"], [c[0] for c in FakeSub.calls].count("createPlaylist.view")), (list(range(1, 251)), 1))
+        self.assertEqual(len(P.mine(self.s, Err)["playlists"]), P.MAX_LISTS)
+
     def test_two_presses_make_one_copy(self):
         FakeSub.plays["d1"], again, real = list(range(1, 251)), [], FakeSub.call
 
