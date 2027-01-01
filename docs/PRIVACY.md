@@ -59,6 +59,8 @@ when you set none ([KEYS.md](KEYS.md)).
 - Where two-step sign-in doesn't ask for a code again (since 26 Dec 2026): for each account, keyed hashes of the networks and browsers where a code worked, with the day each was added and last used, in `two-step-places.secrets.json`. No address or device name is in it. The browser holds a random secret in its own cookie. A place goes 30 days after its last sign-in (Settings > Sign-in and security), with a new password, or with Ask everywhere again under You.
 - The taste profile, mixes and recommendations, which are built on your server from the data above.
 
+- What each of a listener's devices played last, and its queue (since 1 Jan 2027), with the browser and system it says it is ("Chrome on Windows"). Kept for two weeks, shown only to that listener on their other devices. Only with the player on.
+
 Each listener's plays stay in their own data: one listener's history never shapes another's mixes.
 
 ### Wallpapers kept on an account (since 14 Dec 2026)

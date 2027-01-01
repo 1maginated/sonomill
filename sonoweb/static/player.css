@@ -91,6 +91,12 @@ html[data-player] .plbar.glass.thick, html[data-plays] .plqueue.glass.thick:not(
 .plib text { fill: currentColor; stroke: none; font: 700 7.4px/1 var(--font); text-anchor: middle; font-variant-numeric: tabular-nums; }
 .plhair { display: none; }
 
+/* the music of the listener's other device, over the bar (playerelsewhere.js) */
+.plelse { position: fixed; z-index: 11; left: 50%; translate: -50% 0; bottom: 16px; display: flex; align-items: center; gap: 12px; width: min(460px, 100% - 32px); padding: 10px 6px 10px 10px; border-radius: 24px; }
+.plelse[hidden], html:has(.plfull:not([hidden])) .plelse, #app[data-view="login"] ~ .plelse { display: none; } html[data-player] .plelse { bottom: calc(var(--plbar) + 32px); }
+.plelse .what { flex: 1; min-width: 0; } .plelse .what > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .plelse .what span { color: var(--text-2); font-size: var(--fs-small); line-height: var(--lh-small); }
+.plelse .primary { flex: none; } .plelse .plib { margin-left: -8px; }
+
 /* ------------------------------------------------------------------------------------------ the orbit: the ring of Sonomill's mark, 94 by 34, turned 18 degrees */
 @property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 .plorbit { position: relative; width: 100%; aspect-ratio: 1 / .8; container-type: inline-size; }
@@ -271,6 +277,8 @@ html[data-player] .plclear.glass, html[data-plays] .plqueue.infull.glass.thick {
   html[data-player] #toast { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 156px); }
   .plbar { left: 12px; right: 12px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); display: flex; gap: 2px; padding: 0 8px; border-radius: 22px; overflow: hidden; }
   .plwhat { flex: 1; } .plwhat .plth { width: 48px; height: 48px; border-radius: 14px; } .plwhat .what b { font-size: var(--fs-body); line-height: 20px; }
+  .plelse .what span { white-space: normal; }
+  .plelse, html[data-player] .plelse { width: auto; left: 12px; right: 12px; translate: none; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); } html[data-player] .plelse { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 148px); }
   .plmid, .plend { display: contents; }
   .plmid .pltime, .plmid [data-pl="prev"], .plmid .pl10, .plend > :not([data-pl="no"]) { display: none; }
   .plmid .plctl { order: 2; gap: 2px; }
@@ -316,6 +324,7 @@ html[data-player] .plclear.glass, html[data-plays] .plqueue.infull.glass.thick {
   :root:not([data-calm]) .fresh :is(.pltop, .plside > *) { animation: plup .55s .2s var(--spring) backwards; }
   :root:not([data-calm]) .fresh .plside > :nth-child(2) { animation-delay: .25s; } :root:not([data-calm]) .fresh .plside > :nth-child(3) { animation-delay: .3s; } :root:not([data-calm]) .fresh .plside > :nth-child(n+4) { animation-delay: .35s; }
   :root:not([data-calm]) .plfull[inert] :is(.pltop, .plside, .plring, .plmoon) { opacity: 0; transition: opacity .16s; }
+  :root:not([data-calm]) .plelse { animation: plup .5s var(--spring) backwards; }
   :root:not([data-calm]) .plqueue { animation: plin .5s var(--spring) backwards; }
   :root:not([data-calm]) .plqueue.infull { animation-delay: .22s; }
   :root:not([data-calm]) .plqbody[data-sorting] .plqrest :is(li, .plqh, p):not(.lift) { transition: transform .24s var(--spring); }

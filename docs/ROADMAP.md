@@ -1139,7 +1139,7 @@ with any check still to run on the server named.
       the whole queue and songs that fit after a single song; then the look and motion of the full view, then chapters of a
       mix on the progress bar (all built 31 Dec); then the player on the website. (Should)
     - 79i. What other players have, in this order: sort Up next, Play last and what played before (**built** 1 Jan 2027); words that move along (**built** 1 Jan 2027); even
-      loudness (**built** 1 Jan 2027); take back Not for me (**built** 1 Jan 2027); the queue on another device; songs kept on the device; speed.
+      loudness (**built** 1 Jan 2027); take back Not for me (**built** 1 Jan 2027); the queue on another device (**built** 1 Jan 2027); songs kept on the device; speed.
       The list, the reasons and what is left out are in the plan. (Should for the first four, Could for the rest)
     - 79f. Windows: the same page, installed. (Could)
     - 79g. Android, only if the player is used daily **[owner]**. (Could)
