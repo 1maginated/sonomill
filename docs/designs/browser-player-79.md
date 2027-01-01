@@ -373,6 +373,17 @@ ones already heard in the queue. `static/playerqueue.js` has the dragging and th
 6. Lines, not single words: Sonomill's sources time lines. Navidrome can pass on times of words for files that have them; not used.
 7. Tried with made-up words. Not tried: real songs, where a lyrics file can be a second early or late.
 
+**Even loudness (1 Jan 2027).** The third of the list below. `POST /api/play/loud` has the measured gain of up to 50 songs, `player.js` turns them down.
+
+1. Songs are measured each night against -18 LUFS. A page can only lower its volume, so the loud ones come down to **-14 LUFS**, where Spotify and
+   YouTube have theirs, and a quieter song stays as it is. At -18 everything would play needlessly soft.
+2. **A song that wasn't measured yet** plays as loud as the ones around it do on average. Where nothing is measured, nothing changes.
+3. The page asks for the song that plays and the five after it, so a song starts at its own loudness. Only the first one may be a moment late; it
+   starts as loud as most songs need, and glides to its own.
+4. It starts on, as in the big apps, and has a switch under You. The volume slider stays the listener's.
+5. **Not on an iPhone or iPad:** there a page can't set the volume at all, so the switch isn't shown.
+6. By song, not by album, because that is what Sonomill measures. A quiet interlude between two loud songs comes out louder than its makers meant.
+
 ### What other players can do, and what comes next here
 
 Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/feishin/release/v1.0.0-beta.1),
@@ -384,7 +395,7 @@ Read on 31 Dec 2026: [Feishin](https://newreleases.io/project/github/jeffvli/fei
 |---|---|---|---|
 | 1 | Put Up next in another order by dragging; "Play last" beside "Play next"; what played before, in the queue | Feishin; most big apps | A queue that can be seen will be sorted next (built 1 Jan 2027) |
 | 2 | Words of the song, moving along with it | Most of them | Sonomill already fetches and times lyrics (built 1 Jan 2027) |
-| 3 | The same loudness for every song (ReplayGain) | Supersonic, ampcast, Plexamp and many more | Sonomill already writes the numbers. It can only turn songs down, since there is no Web Audio |
+| 3 | The same loudness for every song (ReplayGain) | Supersonic, ampcast, Plexamp and many more | Sonomill already writes the numbers. It can only turn songs down, since there is no Web Audio (built 1 Jan 2027) |
 | 4 | Chapters of a long mix on the progress bar (built 31 Dec) | None of these pages names it | The owner asked for it, and the chapters are known |
 | 5 | Take back "Not for me" | | Missing since the first version |
 | 6 | The queue follows the listener to another device | Plexamp's handoff | Often asked for; needs a rule for two devices at once |
