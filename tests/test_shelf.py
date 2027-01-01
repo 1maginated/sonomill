@@ -88,6 +88,14 @@ class Order(Base):
         r = shelf.rows(self.ME, "albums", "name", 0, Refused)["albums"][0]
         self.assertEqual((r["name"], r["artist"], r["songs"], r["year"]), ("Low Tide", "Various artists", 3, None))
 
+    def test_singles_are_named_after_their_artist(self):
+        """1 Jan 2027: songs without an album are kept as "Singles", one for each artist, and the page showed that name over and over."""
+        self.nd.songs = [song(1, "One", "Nova", "Singles", "al1"), song(2, "Two", "Juno", "Singles", "al2"), song(3, "Three", "Juno", "Rooms", "al3"),
+                         song(4, "Four", "Ivy", "Singles", "al4"), song(5, "Five", "Kito", "Singles", "al4")]
+        names = [a["name"] for a in shelf.rows(self.ME, "albums", "name", 0, Refused)["albums"]]
+        self.assertEqual(names, ["Rooms", "Singles", "Singles by Juno", "Singles by Nova"], "one shared by two artists keeps its name")
+        self.assertEqual(shelf.rows(self.ME, "songs", "name", 0, Refused)["songs"][0]["album"], "Singles", "the song's own tag is shown as it is")
+
     def test_an_artist_and_an_album(self):
         a = shelf.artist(self.ME, "ar-Nova", Refused)
         self.assertEqual(([s["id"] for s in a["songs"]], [b["id"] for b in a["albums"]]), (["s1", "s3", "s4"], ["al1"]))
