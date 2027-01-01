@@ -47,6 +47,8 @@ STORE_PREFIX = "_store/"                              # songs only other listene
 SOURCES_PREFIX = "Sources/"                           # the owner's SoundCloud / Bandcamp songs (extsources.py, 30 Nov 2026)
 LISTENER_PREFIX = "songs/"                            # a listener's own library (/listeners/<uid>/songs, listener_library.py)
 LIBROOT_STORE = Path(str(_sp.LIB / r"_store"))
+from sonomill.core import songkey  # noqa: E402
+from sonomill.tags.formats import EXTS  # noqa: E402
 from sonomill.core import users as _users   # multi-user slice 3: this run's user's Discovery state; the owner's path is unchanged
 DISCOVERY_STATE = _users.state_dir() / "discovery" / "state.json"
 WINDOW_DAYS = 14          # plays older than this are ignored
@@ -87,13 +89,14 @@ def read_plays(detail=None, uid=None):
     out = []
     owner_kept = _owner_kept_trial_ids()
     # multi-user: a listener's plays are on the copies in their own library (songs/, listener_library.py); older ones on _store
-    stores = (PREFIX, SOURCES_PREFIX) if _users.current() == _users.OWNER_UID else (LISTENER_PREFIX, STORE_PREFIX)
+    stores = (PREFIX, SOURCES_PREFIX) if (uid or _users.current()) == _users.OWNER_UID else (LISTENER_PREFIX, STORE_PREFIX)
     for t, p in rows:
         p = str(p).replace("\\", "/")
-        if p.startswith(stores) and p.endswith(".mp3"):
-            out.append((float(t), Path(p).stem))
-        elif p.startswith(TRIAL_PREFIX) and p.endswith(".mp3") and Path(p).stem in owner_kept:
-            out.append((float(t), Path(p).stem))
+        if Path(p).suffix.lower() not in EXTS:
+            continue
+        key = songkey.of(p)
+        if p.startswith(stores) or (p.startswith(TRIAL_PREFIX) and key in owner_kept):
+            out.append((float(t), key))
     try:  # plays from the days the server was off, matched from AmpSonic's statistics (gapplays.py)
         from sonomill.listening import gapplays
         out += [(t, sid) for t, sid in gapplays.plays(now=None, uid=uid)]
@@ -102,9 +105,10 @@ def read_plays(detail=None, uid=None):
     youtube_count = 0
     try:  # completed laptop YouTube listens matched to a library file by video id or title/artist
         from sonomill.listening import ytlistens
+        from sonomill.listening import digest
         yt = ytlistens.plays(now=None, uid=uid)
-        out += yt
-        youtube_count = len(yt)
+        # 1 Jan 2027: as in the digest, a browser play next to a play Navidrome counted is the same listen
+        out, youtube_count = digest.merge_browser_plays(out, yt, {sid for _t, sid in yt})
     except Exception:
         pass
     try:  # 22 Dec 2026 (roadmap 48i step 3): the songs heard inside the video mixes this listener played

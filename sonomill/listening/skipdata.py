@@ -29,6 +29,7 @@ import sonomill.listening  # noqa: F401,E402  (puts the app folder on the import
 import sonopaths as _sp  # release prep 30 Nov 2026: folders come from config
 import json
 import os
+import re
 import shutil
 import sqlite3
 import sys
@@ -109,20 +110,26 @@ def read_events(path):
     return rows
 
 
+def _same_artist(a, b):
+    """False when two sources plainly name two artists for one title ("Intro"). They may spell one artist differently or leave it out."""
+    a, b = (set(re.findall(r"\w+", str(x or "").lower())) - {"the", "and", "feat", "ft", "x"} for x in (a, b))
+    return not a or not b or bool(a & b)
+
+
 def merge_tiers(tiers, window=SAME_START_SEC):
     """Rows from several start sources, best first: a row is kept unless a better source already has a start for the
-    same user and title within `window` s (whatever the player is called). Oldest first."""
+    same user and song within `window` s (whatever the player is called). Oldest first."""
     by_key = defaultdict(list)
     out = []
     for rows in tiers:
         keep = []
         for r in rows:
             ts = by_key.get((r.get("user", ""), r["title"]), [])
-            if any(abs(float(r["t"]) - t) <= window for t in ts):
+            if any(abs(float(r["t"]) - t) <= window and _same_artist(r.get("artist"), a) for t, a in ts):
                 continue
             keep.append(r)
         for r in keep:                   # rows of one source never hide each other (a quick replay is two starts)
-            by_key[(r.get("user", ""), r["title"])].append(float(r["t"]))
+            by_key[(r.get("user", ""), r["title"])].append((float(r["t"]), r.get("artist")))
         out += keep
     out.sort(key=lambda r: float(r["t"]))
     return out
@@ -205,20 +212,20 @@ def classify(rows, cand, dur, by_v, now):
     """-> (events, counts). events: [{"t", "id", "outcome", "listened", "bin"}] for starts that match exactly one
     library song (bin 0-3 only for skips: under 10 s, 10-30 s, 30 s to half the song, more than half).
     counts: starts, unmatched, ambiguous, completed, skipped, open, unknown."""
-    streams = defaultdict(list)          # (user, player) -> [(time, song id or None, title, ended by a fault)]
+    streams = defaultdict(list)          # (user, player) -> [(time, song id or None, title, ended by a fault, artist)]
     cnt = Counter()
     for r in rows:
         vs = cand.get((r["title"], r["artist"]), set())
         v = next(iter(vs)) if len(vs) == 1 else None
         s = streams[(r["user"], r["player"])]
-        if s and s[-1][2] == r["title"] and r["t"] - s[-1][0] < 5:
+        if s and s[-1][2] == r["title"] and r["t"] - s[-1][0] < 5 and _same_artist(r["artist"], s[-1][4]):
             continue                     # the same ping twice (a seek or reconnect), not a new start
         if v is None:
             cnt["unmatched" if not vs else "ambiguous"] += 1
-        s.append((r["t"], v, r["title"], bool(r.get("fault"))))
+        s.append((r["t"], v, r["title"], bool(r.get("fault")), r["artist"]))
     events = []
     for s in streams.values():
-        for i, (t, v, _title, fault) in enumerate(s):
+        for i, (t, v, _title, fault, _artist) in enumerate(s):
             cnt["starts"] += 1
             if v is None:
                 continue
@@ -288,6 +295,7 @@ def events(uid=None, fresh=False):
     except Exception:
         ev = []
     _cache["events"][uid] = ev
+    _cache["net"].pop(uid, None)             # worked out from the events read before
     return ev
 
 

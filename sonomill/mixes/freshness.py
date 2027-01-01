@@ -37,6 +37,8 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
+from sonomill.tags.formats import EXTS
+
 ENABLED = os.environ.get("MIX_FRESHNESS", "1") != "0"
 
 # newness
@@ -104,7 +106,7 @@ def positions():
         n = 0
         for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
             line = line.strip()
-            if line.lower().endswith(".mp3"):
+            if not line.startswith("#") and os.path.splitext(line)[1].lower() in EXTS:
                 stem = _stem(line)
                 pos[stem] = min(pos.get(stem, float(n)), float(n))
                 n += 1

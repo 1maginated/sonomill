@@ -197,6 +197,10 @@ def plan(slate, reg, existing, limit):
         taken.add(name.lower())
         acts.append({"op": "create", "name": name, "key": c["key"], "songs": ids})
     if len(acts) > MAX_CHANGES:
+        # 1 Jan 2027: refreshes came first and could take every change each night, so a new list was never made. What is left waits
+        # one night: new lists go before refreshes, and the list refreshed longest ago goes first.
+        rank = {"retire": 0, "adopt": 0, "rename": 1, "create": 2}
+        acts.sort(key=lambda a: (rank.get(a["op"], 3), float((owned.get(a.get("id")) or {}).get("refreshed") or 0) if a["op"] == "refresh" else 0))
         notes.append("%d changes planned; only the first %d are made tonight" % (len(acts), MAX_CHANGES))
         acts = acts[:MAX_CHANGES]
     return acts, notes

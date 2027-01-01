@@ -104,6 +104,8 @@ def weighted_plays(plays, now, days, half_life):
 def build_skip_evidence(db, nd2vid, plays, now):
     """Same event classification as digest.py and the daily mixes: {id: (completed, skipped)}."""
     rows = skipdata.read_starts(digest.NOWPLAYING, skipdata.API_STARTS, plugin_path=skipdata.PLUGIN_STARTS, stream_users=skipdata._stream_users())   # 20 Nov 2026: plus the getNowPlaying poll
+    mine = _users.feed_filter()                 # 1 Jan 2027: everyone's starts were judged against this listener's plays
+    rows = [r for r in rows if mine(r)]
     if not rows:
         return {}, {"starts": 0, "completed": 0, "skipped": 0}
     library = [(nd2vid[mid], title, artist, duration)
