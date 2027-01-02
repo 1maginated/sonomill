@@ -18,6 +18,7 @@ const PRESET_SUB = {
 };
 const OFFICIAL = [['off', 'Off'], ['official_uploads', 'Official uploads only'], ['all_matches', 'Every strict match']];
 const WHERE = [['off', 'Off'], ['local', 'This computer'], ['remote', 'Another computer'], ['cloud', 'Cloud service']];
+export const APPROVE = [['ask', 'Ask me first'], ['auto', 'Use automatically']];       // hold_ai_for_review; Cover review has the same choice
 const PLACE = { local: 'This computer', remote: 'Another computer', cloud: 'Cloud service' };
 const EDGE = { repaint: 'Repaint the whole cover (no seam)', keep_original: 'Keep the original sharp (may show an edge)', blend: 'Blend the edge' };
 const MODEL = { flux2_klein_4b: 'FLUX.2 klein 4B (8.4 GB GPU)', sdxl_controlnet: 'SDXL + ControlNet (8 GB GPU)' };
@@ -132,8 +133,8 @@ function formHtml(d, draft) {
         <label class="cs-check"><input type="checkbox" id="cs-live" ${draft.ai_live_action ? 'checked' : ''}> <span><b>Also on live action</b><small>AI may draw odd faces at the edges of real people.</small></span></label>
         <label for="cs-hours">Quiet hours (this computer's time)<input class="inp plain" id="cs-hours" value="${esc(draft.ai_quiet_hours)}" placeholder="01:00-07:00" pattern="[0-2][0-9]:[0-5][0-9]-[0-2][0-9]:[0-5][0-9]"></label>
         <label class="cs-check"><input type="checkbox" id="cs-quiet" ${draft.ai_quiet_hours_only ? 'checked' : ''}> <span><b>Only in quiet hours</b><small>Keeps the computer free while people listen.</small></span></label>
-        <label class="cs-check"><input type="checkbox" id="cs-hold" ${draft.hold_ai_for_review ? 'checked' : ''}> <span><b>Hold AI covers for review</b><small>${draft.hold_ai_for_review ? 'They wait under Library > Cover review until you press Use.' : 'They go into the songs by themselves, and Library > Cover review lists them with an Undo. One with a visible line still waits. Sonomill can\'t tell a photo from a drawing, so real people can get odd faces.'}</small></span></label>
       </div>
+      <div class="switchrow cs-gap"><div><b>New AI covers</b><div class="muted">${draft.hold_ai_for_review ? 'They wait under <a href="#/library/review">Cover review</a> until you press Use there.' : 'They go into the songs by themselves, and <a href="#/library/review">Cover review</a> lists them with an Undo. One with a visible line still waits. Sonomill can\'t tell a photo from a drawing, so real people can get odd faces.'}</div></div>${seg('New AI covers', APPROVE, draft.hold_ai_for_review ? 'ask' : 'auto', 'hold')}</div>
     </div>
     <div class="cs-actions"><button type="button" class="btn pri" id="cs-save" ${JSON.stringify(draft) === JSON.stringify(d.settings) ? 'disabled' : ''}>Save</button>
       <button type="button" class="btn" id="cs-reset" ${JSON.stringify(draft) === JSON.stringify(d.settings) ? 'disabled' : ''}>Undo changes</button></div>`;
@@ -175,6 +176,8 @@ export function mount(root) {
       if ((draft.ai_also || []).includes(v)) draft.ai_also = Object.keys(PLACE).filter(p => p !== v && (p === draft.ai_where || draft.ai_also.includes(p)));
       draft.ai_where = v; draw();
     });
+    const h = b.querySelector('[aria-label="New AI covers"]');
+    if (h) wireSeg(h, 'hold', v => { draft.hold_ai_for_review = v === 'ask'; draw(); });
     bodyOf(root, 'cs-redo').innerHTML = redoHtml(d);
   };
   const load = async quiet => {                 // quiet: only the numbers below, so a form being filled in is left alone
@@ -207,7 +210,6 @@ export function mount(root) {
     else if (t.id === 'cs-live') draft.ai_live_action = t.checked;
     else if (t.id === 'cs-hours') draft.ai_quiet_hours = t.value.trim();
     else if (t.id === 'cs-quiet') draft.ai_quiet_hours_only = t.checked;
-    else if (t.id === 'cs-hold') draft.hold_ai_for_review = t.checked;
     else if (t.dataset.also) draft.ai_also = Object.keys(PLACE).filter(p => p === t.dataset.also ? t.checked : also(draft).includes(p));
     else if (t.dataset.hours) {
       draft.ai_hours = Object.assign({}, draft.ai_hours);

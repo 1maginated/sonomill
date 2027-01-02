@@ -102,11 +102,31 @@ class ListTest(Base):
         V.set_flag(["r1"], "odd_faces", self.cov)
         its = {i["id"]: i for i in V.items(self.cov)}
         self.assertEqual(its["r1"]["flag"], dict(its["r1"]["flag"], issue="odd_faces", by="admin"))
-        self.assertEqual([i["id"] for i in V.select(V.items(self.cov), "review", flag="yes")], ["r1"])
         V.set_flag(["r1"], None, self.cov)
         self.assertNotIn("flag", {i["id"]: i for i in V.items(self.cov)}["r1"])
         with self.assertRaises(ValueError):
             V.set_flag(["r1"], "nonsense", self.cov)
+
+    def test_a_cover_an_admin_flagged_is_judged(self):
+        """2 Jan 2027: "flagging them still shows up in the like havent judged category"."""
+        V.update_notes(self.cov, {v: {"check": {"issues": ["seam"], "t": int(time.time()) - 5}} for v in ("r1", "r2")})
+        V.set_flag(["r1"], "odd_faces", self.cov)
+        its = V.items(self.cov)
+        self.assertEqual([i["id"] for i in V.select(its, "review")], ["r3", "r2"])
+        self.assertEqual([i["id"] for i in V.select(its, "review", flag="yes")], ["r2"])        # a check's flag is only a hint
+        self.assertEqual([i["id"] for i in V.select(its, "flagged")], ["r1"])
+        self.assertEqual([i["id"] for i in V.select(its, "")].count("r1"), 1)
+        c = V.counts(its)
+        self.assertEqual((c["status"]["review"], c["status"]["flagged"], c["flagged"], sum(c["kind"].values())), (2, 1, 1, 2))
+        self.assertEqual(V.decide(["r1"], "approve", self.cov, lib=self.lib)["done"], ["r1"])   # it can still be used
+
+    def test_undo_of_a_flag_brings_the_check_back_and_clearing_it_does_not(self):
+        V.update_notes(self.cov, {"r1": {"check": {"issues": ["seam"], "t": int(time.time()) - 5}}})
+        V.set_flag(["r1"], "odd_faces", self.cov)
+        V.set_flag(["r1"], None, self.cov, undo=True)
+        self.assertEqual({i["id"]: i for i in V.items(self.cov)}["r1"]["flag"]["by"], "check")
+        V.set_flag(["r1"], None, self.cov)
+        self.assertNotIn("flag", {i["id"]: i for i in V.items(self.cov)}["r1"])
 
 
 class DecideTest(Base):
@@ -262,6 +282,17 @@ class PanelTest(Base):
             g = self.P.get()
         self.assertIn("3 ready for review", g["summary"])
         self.assertEqual(g["data"]["counts"]["status"]["waiting"], 2)
+
+    def test_the_numbers_leave_out_what_an_admin_flagged(self):
+        V.set_flag(["r1"], "seam", self.cov)
+        with mock.patch.object(V, "gone_covers", return_value=set()):
+            self.assertEqual(self.P.feed()["metrics"]["covers_to_review"], 2)
+        with mock.patch("sonomill.covers.vision.model_name", return_value=""):
+            self.assertIn("2 ready for review; 1 you flagged", self.P.get()["summary"])
+        spec = importlib.util.spec_from_file_location("panel_cover_settings_flagged", ROOT / "dashboard" / "panels" / "cover_settings.py")
+        CS = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(CS)
+        self.assertEqual(CS._ai_status(self.cov)["review"], 2)
 
     def test_checks_refuse_while_running(self):
         (self.cov / CV.RUNNING).write_text(json.dumps({"t": int(time.time())}), encoding="utf-8")

@@ -3,15 +3,17 @@
 The page where an admin goes through the AI covers the night job painted: original next to the result, the state of every
 cover in the queue, filters by state, kind, flag and vision verdict, batch use / skip, flags, undo, and a "Run checks"
 button that starts sonomill.covers.vision (CPU check on every new cover, then the vision model on the flagged ones).
+2 Jan 2027: a cover an admin flagged moves from "Ready" to "Flagged", because it has been looked at; "New AI covers" on the page is the
+setting hold_ai_for_review (saved by cover_settings.py), and "Use all" writes every waiting cover that shows no line.
 "In songs" (24 Dec 2026, roadmap 89) lists every cover Sonomill put into a song, painted, cropped, filled, official or found,
-each with the picture before it and an Undo; with "Hold AI covers for review" off, new AI covers go there by themselves.
+each with the picture before it and an Undo; with New AI covers on "Use automatically", they go there by themselves.
 28 Dec 2026: every cover names its song, and covers whose song isn't in the library any more are left out (only counted, "hidden").
 Data and rules: sonomill/covers/ai_review.py, changes.py and vision.py. Shown on the Admin tab too (Navidrome admins), so
 nothing here is owner-only. Decisions only ever touch covers that are waiting for review; the night job's queue is never
 changed. Pictures come from GET /api/cover-review/img (dashboard/server.py).
-Actions: list {status, kind, flag, vision, order, q, offset, limit} (status applied: {how, q, order}); decide {ids, action:
-approve|skip}; undo {ids, song}, again {ids}, crop {ids}: one cover each; measure {ids}: look for lines on covers painted before new
-ones went in by themselves; flag {ids, issue or null}; checks {ids?}.
+Actions: list {status (also "flagged"), kind, flag, vision, order, q, offset, limit} (status applied: {how, q, order}); decide {ids, action:
+approve|skip}; undo {ids, song}, again {ids}, crop {ids}: one cover each; measure {ids}: look for lines on waiting covers; flag
+{ids, issue or null, undo?}; checks {ids?}.
 """
 import sys as _sys
 from pathlib import Path as _P
@@ -72,12 +74,11 @@ def _counts(its, mine):
 
 
 def _older(its, night):
-    """Covers that still wait although new ones go in by themselves; None while every AI cover waits."""
+    """The waiting covers "Use all" is about; None when there are none. While new ones go in by themselves ("auto"), only those from before."""
     from sonomill.covers import ai_review as V
-    if night.get("hold", True):
-        return None
-    old = V.older(its, night.get("since") or time.time())
-    return old if old["n"] else None
+    auto = not night.get("hold", True)
+    old = V.older(its, (night.get("since") or time.time()) if auto else None)
+    return dict(old, auto=auto) if old["n"] else None
 
 
 def get():
@@ -91,7 +92,9 @@ def get():
     data = {"counts": c, "last_painted": V.last_painted(its), "night": night, "older": _older(its, night),
             "vision": _vision_state(cov), "labels": {"kind": V.KINDS, "issue": V.ISSUES}}
     ready = c["status"].get("review", 0)
-    summ = "%d ready for review" % ready + (", %d flagged" % c["flagged"] if c["flagged"] else "")
+    summ = "%d ready for review" % ready + (", %d flagged by a check" % c["flagged"] if c["flagged"] else "")
+    if c["status"].get("flagged"):
+        summ += "; %d you flagged" % c["status"]["flagged"]
     if c["status"].get("waiting"):
         summ += "; %d waiting to be painted" % c["status"]["waiting"]
     return {"data": data, "status": "ok", "summary": summ, "alerts": [], "blocks": []}
@@ -107,7 +110,9 @@ def feed():
     from sonomill.covers import ai as A
     from sonomill.covers import ai_review as V
     st, away = A.load_state(cov), fk.bg("cover_review.gone", lambda: V.gone_covers(cov), 600, wait=0.5) or ()
-    return {"metrics": {"covers_to_review": sum(1 for v, s in st.items() if isinstance(s, dict) and s.get("status") == "review" and v not in away)}}
+    notes = V.load_notes(cov)                       # one an admin flagged has been looked at (V.judged)
+    return {"metrics": {"covers_to_review": sum(1 for v, s in st.items() if isinstance(s, dict) and s.get("status") == "review" and v not in away
+                                                and not (notes.get(v) or {}).get("flag"))}}
 
 
 def _ids(body, limit=PAGE_MAX * 10):
@@ -216,8 +221,9 @@ def act(action, body, ctx):
         issue = body.get("issue")
         if not ids or (issue is not None and issue not in V.ISSUES):
             return 400, {"error": "give ids and an issue (or null to clear)"}
-        n = V.set_flag(ids, issue, cov)
-        return 200, {"ok": True, "n": n}
+        n = V.set_flag(ids, issue, cov, undo=bool(body.get("undo")))
+        its, mine = _items(cov)[0], C.items(cov)
+        return 200, {"ok": True, "n": n, "counts": _counts(its, mine), "older": _older(its, _quiet())}
     if action == "checks":
         from sonomill.covers import vision as CV
         if CV.running(cov):

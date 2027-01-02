@@ -1,6 +1,6 @@
 r"""Roadmap item 14's acceptance test (cover review UI v2): "flagging 20 covers by keyboard only works".
 Starts the real dashboard server on a temp covers folder with 20 AI covers waiting for review, opens Library > Cover review
-in a headless browser and flags all 20 with the keyboard alone (F, then 1 to 6 for the issue, then J for the next cover).
+in a headless browser and flags all 20 with the keyboard alone (F, then 1 to 6 for the issue; the card leaves and the next one has focus).
 No mouse, no clicks. Then it reads the flags back from the covers folder, so the test checks what was saved, not only the page.
 
 It needs Playwright for Python and its Chromium (pip install playwright, then python -m playwright install chromium).
@@ -90,19 +90,17 @@ class KeyboardFlagging(unittest.TestCase):
             # the first card has focus on load (desktop), so the keys work without touching the page
             page.wait_for_function("document.activeElement && document.activeElement.closest('.crv-card')", timeout=5000)
             want = {}
-            for i in range(N):
-                cur = page.evaluate("document.activeElement.closest('.crv-card').dataset.i")
-                self.assertEqual(int(cur), i, "focus should be on card %d" % i)
+            for i in range(N):                                                  # a flagged card leaves the list, so the next one is always the first
+                vid = page.evaluate("document.activeElement.closest('.crv-card').dataset.id")
                 page.keyboard.press("f")
                 page.wait_for_selector(".menu", timeout=5000)
                 k = ISSUE_KEYS[i % len(ISSUE_KEYS)]
                 page.keyboard.press(k)
                 page.wait_for_selector(".menu", state="detached", timeout=5000)
-                page.wait_for_selector('.crv-card[data-i="%d"] .crv-mark[data-k="flag"]' % i, timeout=5000)
-                vid = page.evaluate("n => document.querySelectorAll('.crv-card')[n].dataset.id", i)
+                page.wait_for_selector('.crv-card[data-id="%s"]' % vid, state="detached", timeout=5000)
                 want[vid] = issues[int(k) - 1]
                 if i < N - 1:
-                    page.keyboard.press("j")
+                    page.wait_for_function("document.activeElement && document.activeElement.closest('.crv-card')", timeout=5000)
             b.close()
         self.assertEqual(errors, [])
         self.assertEqual(len(want), N)

@@ -164,7 +164,7 @@ def _newer(a, b):
 # 602 in ai-out\, newest 14 Dec. adopt_outside() brings such a cover in as "review": it is copied to ai-out\ (the file in
 # out\ stays) and waits for a decision like any other. Only songs still waiting in the queue are taken, and only a picture
 # made after the song was queued, so a Redo (which queues a song again) still gets a new picture.
-# 24 Dec 2026 (roadmap 89): with "Hold AI covers for review" off, one made after it was switched off goes into its song when it
+# 24 Dec 2026 (roadmap 89): with New AI covers on "Use automatically" (hold_ai_for_review off), one made since goes into its song when it
 # shows no line. Older ones, and those with a line, wait as before.
 OUTSIDE = ("out",)
 OUTSIDE_SLACK = 12        # px: another painter rounds the picture's place a little differently

@@ -4,10 +4,11 @@ Reads what the AI outpaint job (cover_ai.py) leaves in the covers folder and let
   * every AI cover with its state: waiting in the queue, failed once (retries tonight), failed for good, ready for review,
     written into the song, or skipped. Waiting rows carry their place in the queue.
   * the kind of cover (wide title art, panel, text card, wide picture), from the queue row cover_router wrote.
-  * flags: an admin flag with an issue type, or a flag from the CPU check / vision review (cover_vision.py).
+  * flags: an admin flag with an issue type, or a flag from the CPU check / vision review (cover_vision.py). A cover an admin
+    flagged is judged: it leaves "ready for review" and is listed as "flagged" (judged(), 2 Jan 2027). A check's flag is only a hint.
   * batch decisions (approve = write into the MP3 with the old cover backed up first; skip = keep the song's cover) and undo.
-  * with "Hold AI covers for review" off, the covers painted before it was switched off: measure() looks at them again for
-    lines, and older() says which are fine to use. The list of every cover in a song is changes.py.
+  * "use all": measure() looks at the waiting covers again for lines, and older() says which are fine to use. While new AI
+    covers go in by themselves, those are the ones painted before that was switched on. The list of every cover in a song is changes.py.
   * small JPEG previews of the original thumbnail, the AI result and the cover in the song now, cached on disk.
 
 Nothing here paints covers or touches the night job's queue. Decisions go through cover_ai.update_state, which re-reads
@@ -169,6 +170,11 @@ def flag_of(note):
     return None
 
 
+def judged(it):
+    """An admin looked at this waiting cover and flagged it. It still has to be used or skipped, but nobody is asked about it again."""
+    return it["status"] == "review" and (it.get("flag") or {}).get("by") == "admin"
+
+
 def _measured(s, note):
     """The newest look for a line at this very picture: {"t", "issues"}, from measure() or from the job that painted it, or
     None. One made before the picture was painted says nothing about it."""
@@ -230,10 +236,11 @@ def _vision_key(it):
 
 
 def select(all_items, status="review", kind="", flag="", vision="", order="new", q=""):
-    """Filter and sort. status '' = any; flag 'yes' / 'no'; vision fine | problem | unsure | unchecked."""
+    """Filter and sort. status '' = any, 'flagged' = the waiting covers an admin flagged, which 'review' leaves out; flag (a
+    check's) 'yes' / 'no'; vision fine | problem | unsure | unchecked."""
     res = []
     for it in all_items:
-        if status and it["status"] != status and not (status == "waiting" and it["status"] == "retry"):
+        if status and (STATE_OF.get(it["status"], it["status"]) if not judged(it) else "flagged") != status:
             continue
         if kind and it["kind"] != kind:
             continue
@@ -253,12 +260,15 @@ def select(all_items, status="review", kind="", flag="", vision="", order="new",
     return res
 
 
+STATE_OF = {"retry": "waiting"}
+
+
 def counts(all_items):
     by_status, by_kind, flagged, vision = {}, {}, 0, {}
     for it in all_items:
-        s = "waiting" if it["status"] == "retry" else it["status"]
+        s = "flagged" if judged(it) else STATE_OF.get(it["status"], it["status"])
         by_status[s] = by_status.get(s, 0) + 1
-        if it["status"] == "review":
+        if s == "review":
             by_kind[it["kind"]] = by_kind.get(it["kind"], 0) + 1
             if it.get("flag"):
                 flagged += 1
@@ -323,13 +333,13 @@ def measure(ids, covers=None):
 
 
 def older(all_items, since):
-    """The covers that wait although new ones go into the songs by themselves, because they were painted before that was so.
-    -> {"n", "todo": ids not looked at yet, "ok": ids without a flag, "held": how many have one}. A cover someone took out of
-    its song again isn't one of them."""
-    its = [i for i in all_items if i["status"] == "review" and not i.get("undone") and i["t"] < since]
-    todo = [i["id"] for i in its if not i.get("measured")]
-    ok = [i["id"] for i in its if i.get("measured") and not i.get("flag")]
-    return {"n": len(its), "todo": todo, "ok": ok, "held": len(its) - len(todo) - len(ok)}
+    """What "Use all" is about: the covers painted before `since` (None: whenever) that wait for a decision.
+    -> {"n", "todo": ids not looked at yet, "ok": ids without a flag, "held": ids a check flagged}. A cover an admin flagged, or
+    took out of its song again, isn't one of them."""
+    its = [i for i in all_items if i["status"] == "review" and not judged(i) and not i.get("undone") and (since is None or i["t"] < since)]
+    return {"n": len(its), "todo": [i["id"] for i in its if not i.get("measured")],
+            "ok": [i["id"] for i in its if i.get("measured") and not i.get("flag")],
+            "held": [i["id"] for i in its if i.get("measured") and i.get("flag")]}
 
 
 def undo(vid, covers=None, lib=None):
@@ -348,15 +358,16 @@ def undo(vid, covers=None, lib=None):
         return False, str(e)
 
 
-def set_flag(ids, issue, covers=None):
-    """Admin flag with an issue type, or issue None to clear the admin flag (and a check or vision flag with it)."""
+def set_flag(ids, issue, covers=None, undo=False):
+    """Admin flag with an issue type, or issue None to clear the admin flag (and a check or vision flag with it). undo: the admin's
+    flag was a slip, so what the checks said counts again."""
     covers = A.covers_dir(covers)
     if issue is not None and issue not in ISSUES:
         raise ValueError("unknown issue")
     ch = {}
     for vid in ids:
         if issue is None:
-            ch[vid] = {"flag": None, "cleared": int(time.time())}
+            ch[vid] = {"flag": None} if undo else {"flag": None, "cleared": int(time.time())}
         else:
             ch[vid] = {"flag": {"issue": issue, "by": "admin", "t": int(time.time())}}
     update_notes(covers, ch)
