@@ -26,6 +26,7 @@ os.environ.setdefault("TMP", str(_sp.AI / r"tmp"))
 import argparse, ctypes, json, shutil, sys, time
 from pathlib import Path
 import numpy as np
+from sonomill.audio import kept
 from sonomill.core.durable import replace_retry  # noqa: E402
 
 LIB = Path(str(_sp.MAIN_DIR))
@@ -163,8 +164,8 @@ def make_clap(ec, mid, threads):
     import torch
     from transformers import ClapModel, ClapProcessor
     torch.set_num_threads(threads)
-    model = ClapModel.from_pretrained(mid).eval()
-    proc = ClapProcessor.from_pretrained(mid)
+    model = kept.load(ClapModel, mid).eval()
+    proc = kept.load(ClapProcessor, mid)
 
     def one(path):
         y = ec.load_clip(path, 48000)
@@ -187,9 +188,9 @@ def make_mert(ec, mid, threads):
     import torch
     from transformers import AutoModel, Wav2Vec2FeatureExtractor
     torch.set_num_threads(threads)
-    model = AutoModel.from_pretrained(mid, trust_remote_code=True, output_hidden_states=True).eval()
+    model = kept.load(AutoModel, mid, trust_remote_code=True, output_hidden_states=True).eval()
     model.config.output_hidden_states = True
-    proc = Wav2Vec2FeatureExtractor.from_pretrained(mid, trust_remote_code=True)
+    proc = kept.load(Wav2Vec2FeatureExtractor, mid, trust_remote_code=True)
     hooked = []
     for layer in model.encoder.layers:
         layer.register_forward_hook(lambda m, a, o: hooked.append(o[0] if isinstance(o, tuple) else o))
