@@ -228,6 +228,15 @@ select { min-height: 44px; border-radius: var(--r-pill); border: 1px solid var(-
 .youhead { padding: var(--s6); display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 18px; align-items: center; border-radius: 32px; }
 .youhead .row { margin: 0; }
 .avatar { width: 64px; height: 64px; border-radius: 50%; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; font-size: var(--fs-figure); line-height: 1; font-family: var(--display); font-weight: var(--fw-press); letter-spacing: 0; }
+/* Sonomill on this device (install.js): the app's own icon, what it gives, and the press that does it */
+.appcard { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 6px 18px; align-items: center; }
+.appcard[hidden] { display: none; }
+.appcard img { border-radius: 12px; align-self: start; }
+.appcard h2, .appcard p { margin: 0; } .appcard p { max-width: 62ch; } .appcard p + p { margin-top: 4px; }
+.appcard .row { margin: 0; justify-content: flex-end; flex-wrap: nowrap; }
+.appcard.bare > div:not(.row) { grid-column: 2 / -1; } .appcard.bare .row { display: none; }
+.appsteps { margin: 10px 0 0; padding-inline-start: 1.5em; display: grid; gap: 8px; } .appsteps .ic { width: 20px; height: 20px; vertical-align: -5px; }
+#home:has([data-use]) #appOffer { display: none; }      /* one question at a time: first whether this page plays music */
 #youBody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: start; grid-auto-flow: dense; }
 #youBody .wide { grid-column: 1 / -1; }
 .look { display: grid; gap: 18px; }
@@ -393,6 +402,7 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); } td,
 /* ---------------------------------------------------------------------------------------------------- sizes */
 @media (max-width: 1023px) {
   .hero, .pair, .detail, #youBody { grid-template-columns: minmax(0, 1fr); }
+  .appcard { grid-template-columns: 52px minmax(0, 1fr); } .appcard .row { grid-column: 1 / -1; margin-top: 8px; }
   .youhead { grid-template-columns: 64px minmax(0, 1fr); } .youhead .row { grid-column: 1 / -1; justify-content: flex-start; }
 }
 /* phones: the nav becomes a tab bar at the bottom, within thumb reach */
