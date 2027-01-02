@@ -51,8 +51,10 @@ const begin = async (c = {}) => { P.start(Object.assign({ on: true, orbit: true,
 """
 
 
-def run(steps, store=None):
-    js = "globalThis.STORE = %s;\n" % json.dumps(store or {}) + BROWSER + (STATIC / "player.js").read_text(encoding="utf-8") + AFTER % steps
+def run(steps, store=None, player=False):
+    """player: the steps get the file as PLAYER, to load it again once more is there for it."""
+    code = (STATIC / "player.js").read_text(encoding="utf-8")
+    js = "globalThis.STORE = %s;\n" % json.dumps(store or {}) + BROWSER + ("const PLAYER = %s;\n" % json.dumps(code) if player else "") + code + AFTER % steps
     r = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=60)
     if r.returncode:
         raise AssertionError(r.stderr[-2000:])
@@ -93,6 +95,14 @@ class Lists(unittest.TestCase):
         out = run("""await begin(); P.playStation(); await settle(); const was = ids("station"); P.skip(); await settle(); const now = ids("station");
             out.stay = now.slice(0, 4).join() === was.slice(1, 5).join(); out.other = now.slice(4).every((x) => !was.includes(x)); out.n = now.length; await finish(); out.finished = ids("station").slice(0, 19).join() === now.slice(1).join()""")
         self.assertEqual(out, {"stay": True, "other": True, "n": 20, "finished": True})
+
+    def test_it_knows_whether_the_song_is_loved(self):
+        """love.js tells it; the song is asked about when it begins, and a heart given elsewhere reaches every list it waits in."""
+        out = run("""const on = [], said = []; globalThis.SonoLove = { on: (f) => on.push(f), turn: () => 7, heard: (...x) => said.push(x) }; const f0 = fetch;
+            globalThis.fetch = async (u, o) => (String(u).endsWith("/loved") ? { ok: true, status: 200, json: async () => ({ loved: true }) } : f0(u, o)); (0, eval)(PLAYER); const P = SonoPlayer, g = () => P.get();
+            P.start({ on: true, share: "balanced" }, "lis"); await settle(); const l = ["a", "b", "c"].map((x) => Object.assign(song(x), { loved: x === "b" })); P.playList(l, 0, { id: "p", name: "P" }); await settle();
+            out.said = said; out.list = g().list.map((s) => s.loved); let told = 0; P.on((w) => { if (w === "loved") told++; }); on[0]("c", true); on[0]("zz", true); out.after = g().list.map((s) => s.loved); out.told = told""", player=True)
+        self.assertEqual(out, {"said": [["a", True, 7]], "list": [True, False], "after": [True, True], "told": 1})
 
     def test_ten_seconds_on_and_back_stay_inside_the_song(self):
         out = run("""await begin(); P.playStation(); await settle(); hear(5); P.nudge(-10); out.a = g().at; P.nudge(10); P.nudge(10); out.b = g().at; P.seek(195); P.nudge(10); out.c = g().at; P.nudge(10); out.d = [g().at, g().now.id]""")
@@ -255,7 +265,7 @@ class AListThatPlays(unittest.TestCase):
     def test_a_long_list_comes_back_after_a_reload(self):
         first = run("""await begin(); P.playList(Array.from({ length: 300 }, (_x, i) => Object.assign(song("g" + i), { people: [{}], played: "x" })), 1, { id: "p1", name: "Gym" }); hear(5); page.pagehide(); out.store = store;
             out.keys = Object.keys(g().list[0])""")
-        self.assertEqual(first["keys"], ["id", "title", "artist", "duration", "cover", "n"])                       # only what the player shows
+        self.assertEqual(first["keys"], ["id", "title", "artist", "duration", "cover", "loved", "n"])                       # only what the player shows
         out = run("""await begin(); out.a = [g().now.id, g().playing, g().list.length, g().of.name]; P.toggle(); await finish(); out.b = [g().now.id, g().from]""", first["store"])
         self.assertEqual((out["a"], out["b"]), (["g1", False, 298, "Gym"], ["g2", "list"]))
 

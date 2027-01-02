@@ -34,7 +34,7 @@
 .hpics li > .sart { grid-row: auto; width: 100%; height: auto; aspect-ratio: 1; margin-bottom: var(--s2); } .hpics .sart .cover, .hpics .smark { border-radius: 12px; }
 .hpics li > :is(.what, .splayed) { grid-row: auto !important; grid-column: 1; align-self: start; }
 .hpics li > :is(.heart, .dots) { position: absolute; top: 14px; grid-area: auto; width: 40px; min-height: 40px; border-radius: var(--r-pill); background: var(--surface); color: var(--text); opacity: 0; }
-.hpics li > .dots { right: 14px; } .hpics li > .heart { left: 14px; } .hpics li > :is(.heart, .dots):focus-visible { opacity: 1; }
+.hpics li > .dots { right: 14px; } .hpics li > .heart { left: 14px; } .hpics li > :is(.heart, .dots):focus-visible, .hpics li > .heart[aria-pressed="true"] { opacity: 1; }
 @media (hover: hover) { .hpics li:hover > :is(.heart, .dots) { opacity: 1; } } @media (hover: none) { .hpics li > :is(.heart, .dots) { pointer-events: none; } }
 
 /* playlists, artists and albums: a press opens the page, the round button plays. One of them that plays keeps its button in sight */

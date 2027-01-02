@@ -761,6 +761,8 @@ with any check still to run on the server named.
     25b. **[PC]**: pin the MERT model revision (SEC-14), pin the AudioMuse image (SEC-15 = DEP-04), Debian 13 base image
          test (DEP-02), Python 3.13 and yt-dlp updates on Windows (DEP-03, DEP-05), image and plugin bumps with the next
          Docker test (DEP-07, DEP-08). (Should)
+         *2 Jan 2027:* MERT and CLAP stay the version the computer has (`sonomill/audio/kept.py`), without anybody having to look it up.
+         SEC-14 is closed once `python -m sonomill.audio.kept` names both on the server **[PC]**.
     25c. **[owner]**: turn on Dependabot alerts (DEP-01, repo settings); decide on the six old Navidrome database copies
          (SEC-11; deleting can't be undone). (Should)
 56. Two-step sign-in (added 17 Dec): an optional second step at sign-in for admin and listener accounts. Done when an

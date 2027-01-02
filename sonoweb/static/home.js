@@ -390,6 +390,8 @@
   const coverUrl = (id) => (typeof U === "function" ? U("/api/cover/") : "api/cover/") + encodeURIComponent(id);
   const art = (id, cls, alt = "") => id ? `<img class="${cls}" src="${coverUrl(id)}" alt="${h(alt)}" loading="lazy" decoding="async">` : `<span class="${cls} blank" aria-hidden="true">${ICON.disc}</span>`;
 
+  // it opens Find with the artist's name, so that is what it says; "like this" is the player's word for steering the station
+  const moreBy = (artist, title, first) => `<button type="button"${first ? ' class="primary"' : ""} id="hMore" data-q="${h(artist || title)}">${ICON.search}<span>${artist ? "More by this artist" : "Look it up"}</span></button>`;
   function heroCard(n) {
     if (!n || n.error) return `<article class="nowcard glass rise" aria-label="Playing now">${unavailable(n)}</article>`;
     if (n.playing) {
@@ -399,8 +401,8 @@
           <span class="live"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>Playing now${n.player ? " on " + h(n.player) : ""}</span>
           <h2 class="nowtitle">${h(n.title)}</h2>
           <p class="nowwho">${h(n.artist)}${n.album ? `, from ${h(n.album)}` : ""}</p>
-          <div class="acts">${n.id ? `<button class="primary" id="hLove" data-id="${h(n.id)}">${ICON.heart}<span>Love</span></button>` : ""}
-            <button${n.id ? "" : ' class="primary"'} id="hMore" data-q="${h(n.artist || n.title)}">${ICON.search}<span>More like this</span></button></div>
+          <div class="acts">${n.id ? `<button class="primary" id="hLove" data-love="${h(n.id)}" data-say aria-pressed="${!!n.loved}">${ICON.heart}<span data-words>${n.loved ? "Loved" : "Love"}</span></button>` : ""}
+            ${moreBy(n.artist, n.title, !n.id)}</div>
         </div></article>`;
     }
     if (n.song) {
@@ -408,7 +410,7 @@
         ${art(n.cover, "nowart", "")}
         <div class="nowtxt"><span class="live">You played this last${n.where ? " " + h(n.where) : ""}</span>
           <h2 class="nowtitle">${h(n.song)}</h2><p class="nowwho">${h(n.artist)}</p>
-          <div class="acts"><button class="primary" id="hMore" data-q="${h(n.artist || n.song)}">${ICON.search}<span>More like this</span></button></div>
+          <div class="acts">${moreBy(n.artist, n.song, true)}</div>
         </div></article>`;
     }
     if (n.album) {
@@ -416,7 +418,7 @@
         ${art(n.cover, "nowart", "Cover of " + n.album)}
         <div class="nowtxt"><span class="live">You played this last</span>
           <h2 class="nowtitle">${h(n.album)}</h2><p class="nowwho">${h(n.artist)}</p>
-          <div class="acts"><button class="primary" id="hMore" data-q="${h(n.artist || n.album)}">${ICON.search}<span>More like this</span></button></div>
+          <div class="acts">${moreBy(n.artist, n.album, true)}</div>
         </div></article>`;
     }
     return `<article class="nowcard glass rise" aria-label="Welcome">
@@ -430,7 +432,7 @@
   function elsewhereLine(n) {
     if (!n || !n.playing || /^sonomill/i.test(n.player || "")) return `<p class="nowcard nowline" hidden></p>`;
     return `<article class="nowcard nowline glass" aria-label="Playing now">${art(n.cover, "nowsmall")}<div class="what"><b>${h(n.title)}</b><span class="muted">${h(n.artist)}. Playing now${n.player ? " on " + h(n.player) : ""}</span></div>
-      ${n.id ? `<button type="button" id="hLove" data-id="${h(n.id)}">${ICON.heart}<span>Love</span></button>` : ""}<button type="button" id="hMore" data-q="${h(n.artist || n.title)}">${ICON.search}<span>More like this</span></button></article>`;
+      ${n.id ? `<button type="button" id="hLove" data-love="${h(n.id)}" data-say aria-pressed="${!!n.loved}">${ICON.heart}<span data-words>${n.loved ? "Loved" : "Love"}</span></button>` : ""}${moreBy(n.artist, n.title)}</article>`;
   }
   const plays = () => { const p = window.SonoPlaying && window.SonoPlaying.get(); return !!(p && p.on); };
   const nowPart = (d) => (plays() ? elsewhereLine(d.now) : heroCard(d.now));
@@ -523,13 +525,6 @@
   function wireCard(root) {
     const more = q("#hMore", root);
     if (more) more.addEventListener("click", () => { const t = q('.tab[data-view="find"]'); if (t) t.click(); const i = q("#q"); if (i) { i.value = more.dataset.q; i.dispatchEvent(new Event("input")); } });
-    const love = q("#hLove", root);
-    if (love) love.addEventListener("click", async () => {
-      const on = love.getAttribute("aria-pressed") !== "true";
-      love.disabled = true;
-      try { const r = await call("/api/home/love", { id: love.dataset.id, on }); love.setAttribute("aria-pressed", on); love.querySelector("span").textContent = on ? "Loved" : "Love"; say(r.message); }
-      catch (e) { say(e.message); } finally { love.disabled = false; }
-    });
   }
   document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-go]"); if (b && b.dataset.go) show(b.dataset.go); });
   function wireSpotify(sf) {
