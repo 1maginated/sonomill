@@ -1,0 +1,506 @@
+[
+ {
+  "type": "bed",
+  "file": "Pad Bed",
+  "at": 0,
+  "to_event": "end",
+  "db": -27,
+  "fade_in": 1.5,
+  "fade_out": 2.5,
+  "env": [
+   [
+    0,
+    0
+   ],
+   [
+    "s7.count10",
+    0
+   ],
+   [
+    "reveal",
+    5
+   ],
+   [
+    "end",
+    3
+   ]
+  ]
+ },
+ {
+  "event": "s1.thumb",
+  "file": "Synth Soft Hit",
+  "db": -18,
+  "align": "peak",
+  "lp": 2000
+ },
+ {
+  "event": "s1.junk0",
+  "file": "Tonal Click",
+  "db": -27,
+  "align": "peak",
+  "pitch": 1.0,
+  "lp": 5000
+ },
+ {
+  "event": "s1.junk1",
+  "file": "Tonal Click",
+  "db": -27,
+  "align": "peak",
+  "pitch": 0.95,
+  "lp": 5000
+ },
+ {
+  "event": "s1.junk2",
+  "file": "Tonal Click",
+  "db": -27,
+  "align": "peak",
+  "pitch": 0.9,
+  "lp": 5000
+ },
+ {
+  "event": "s1.junk3",
+  "file": "Tonal Click",
+  "db": -27,
+  "align": "peak",
+  "pitch": 0.85,
+  "lp": 5000
+ },
+ {
+  "event": "s1.junk4",
+  "file": "Tonal Click",
+  "db": -27,
+  "align": "peak",
+  "pitch": 0.8,
+  "lp": 5000
+ },
+ {
+  "event": "s1.junk5",
+  "file": "Tonal Click",
+  "db": -27,
+  "align": "peak",
+  "pitch": 0.75,
+  "lp": 5000
+ },
+ {
+  "event": "s1.dot.leave",
+  "file": "pop_a",
+  "db": -19,
+  "align": "peak"
+ },
+ {
+  "event": "s1.dot.leave",
+  "file": "whoosh23",
+  "db": -26,
+  "align": "peak",
+  "offset": 0.42
+ },
+ {
+  "event": "s1.dot.land",
+  "file": "Synth Tick",
+  "db": -19,
+  "align": "peak"
+ },
+ {
+  "event": "s1.square",
+  "file": "Mech Click",
+  "db": -18,
+  "align": "peak"
+ },
+ {
+  "event": "s1.flood",
+  "file": "Synth Soft Hit",
+  "db": -17,
+  "align": "peak"
+ },
+ {
+  "event": "s2.squash",
+  "file": "Mech Click",
+  "db": -24,
+  "align": "peak",
+  "pitch": 0.9
+ },
+ {
+  "event": "s2.slide",
+  "file": "whoosh06",
+  "db": -25,
+  "align": "peak",
+  "offset": 0.55
+ },
+ {
+  "event": "s2.card",
+  "file": "Slide Appear",
+  "db": -20,
+  "align": "end",
+  "offset": 0.4
+ },
+ {
+  "event": "s3.row0",
+  "file": "Tonal Click",
+  "db": -23,
+  "align": "peak",
+  "pitch": 1.0
+ },
+ {
+  "event": "s3.row1",
+  "file": "Tonal Click",
+  "db": -23,
+  "align": "peak",
+  "pitch": 1.07
+ },
+ {
+  "event": "s3.row2",
+  "file": "Tonal Click",
+  "db": -23,
+  "align": "peak",
+  "pitch": 1.1400000000000001
+ },
+ {
+  "event": "s3.row3",
+  "file": "Tonal Click",
+  "db": -23,
+  "align": "peak",
+  "pitch": 1.21
+ },
+ {
+  "event": "s3.dot.fly",
+  "file": "whoosh23",
+  "db": -27,
+  "align": "peak",
+  "offset": 0.45
+ },
+ {
+  "event": "s3.pill",
+  "file": "pop_b",
+  "db": -17,
+  "align": "peak"
+ },
+ {
+  "event": "s3.stretch",
+  "file": "whoosh06",
+  "db": -25,
+  "align": "peak",
+  "offset": 0.5
+ },
+ {
+  "event": "s3.night",
+  "file": "Synth Soft Hit",
+  "db": -17,
+  "align": "peak"
+ },
+ {
+  "event": "s4.step0",
+  "file": "Soft Drum",
+  "db": -17,
+  "align": "peak",
+  "pitch": 1.0
+ },
+ {
+  "event": "s4.step1",
+  "file": "Soft Drum",
+  "db": -17,
+  "align": "peak",
+  "pitch": 1.06
+ },
+ {
+  "event": "s4.step2",
+  "file": "Soft Drum",
+  "db": -17,
+  "align": "peak",
+  "pitch": 1.12
+ },
+ {
+  "event": "s4.shrink",
+  "file": "whoosh23",
+  "db": -27,
+  "align": "peak",
+  "offset": 0.35,
+  "pitch": 1.2
+ },
+ {
+  "event": "s4.dot.land",
+  "file": "pop_c",
+  "db": -18,
+  "align": "peak",
+  "pitch": 0.9
+ },
+ {
+  "event": "s5.cover0",
+  "file": "Tonal Click",
+  "db": -21,
+  "align": "peak",
+  "pitch": 1.0,
+  "pan": -0.5
+ },
+ {
+  "event": "s5.cover1",
+  "file": "Tonal Click",
+  "db": -21,
+  "align": "peak",
+  "pitch": 1.12,
+  "pan": -0.25
+ },
+ {
+  "event": "s5.cover2",
+  "file": "Tonal Click",
+  "db": -21,
+  "align": "peak",
+  "pitch": 1.26,
+  "pan": 0
+ },
+ {
+  "event": "s5.cover3",
+  "file": "Tonal Click",
+  "db": -21,
+  "align": "peak",
+  "pitch": 1.33,
+  "pan": 0.25
+ },
+ {
+  "event": "s5.cover4",
+  "file": "Tonal Click",
+  "db": -21,
+  "align": "peak",
+  "pitch": 1.5,
+  "pan": 0.5
+ },
+ {
+  "event": "s5.dot.land",
+  "file": "Synth Tick",
+  "db": -20,
+  "align": "peak"
+ },
+ {
+  "event": "s5.squash",
+  "file": "Mech Click",
+  "db": -24,
+  "align": "peak",
+  "pitch": 0.9
+ },
+ {
+  "event": "s5.cover.move",
+  "file": "whoosh30",
+  "db": -25,
+  "align": "peak",
+  "offset": 0.5
+ },
+ {
+  "event": "s5.phone",
+  "file": "Mech Click",
+  "db": -17,
+  "align": "peak"
+ },
+ {
+  "event": "s5.flood",
+  "file": "Synth Soft Hit",
+  "db": -17,
+  "align": "peak"
+ },
+ {
+  "event": "s6.card.a",
+  "file": "Slide Appear",
+  "db": -21,
+  "align": "end",
+  "offset": 0.4,
+  "pan": -0.4
+ },
+ {
+  "event": "s6.card.b",
+  "file": "Slide Appear",
+  "db": -21,
+  "align": "end",
+  "offset": 0.4,
+  "pan": 0.4,
+  "pitch": 1.1
+ },
+ {
+  "event": "s6.scroll",
+  "file": "whoosh30",
+  "db": -30,
+  "align": "start",
+  "lp": 3000
+ },
+ {
+  "event": "s6.dot.land",
+  "file": "Synth Tick",
+  "db": -20,
+  "align": "peak"
+ },
+ {
+  "event": "s6.squash",
+  "file": "Mech Click",
+  "db": -24,
+  "align": "peak",
+  "pitch": 0.9
+ },
+ {
+  "event": "s6.morph",
+  "file": "whoosh06",
+  "db": -25,
+  "align": "peak",
+  "offset": 0.6
+ },
+ {
+  "event": "s6.flood",
+  "file": "Synth Soft Hit",
+  "db": -17,
+  "align": "peak"
+ },
+ {
+  "event": "s7.ok",
+  "file": "pop_a",
+  "db": -21,
+  "align": "peak"
+ },
+ {
+  "event": "s7.bar0",
+  "file": "Synth Tick",
+  "db": -27,
+  "align": "peak",
+  "pitch": 0.9
+ },
+ {
+  "event": "s7.bar1",
+  "file": "Synth Tick",
+  "db": -27,
+  "align": "peak",
+  "pitch": 0.9500000000000001
+ },
+ {
+  "event": "s7.bar2",
+  "file": "Synth Tick",
+  "db": -27,
+  "align": "peak",
+  "pitch": 1.0
+ },
+ {
+  "event": "s7.bar3",
+  "file": "Synth Tick",
+  "db": -27,
+  "align": "peak",
+  "pitch": 1.05
+ },
+ {
+  "event": "s7.bar4",
+  "file": "Synth Tick",
+  "db": -27,
+  "align": "peak",
+  "pitch": 1.1
+ },
+ {
+  "event": "s7.bar5",
+  "file": "Synth Tick",
+  "db": -27,
+  "align": "peak",
+  "pitch": 1.15
+ },
+ {
+  "event": "s7.bar6",
+  "file": "Synth Tick",
+  "db": -27,
+  "align": "peak",
+  "pitch": 1.2000000000000002
+ },
+ {
+  "event": "s7.count7",
+  "file": "Tonal Click",
+  "db": -19,
+  "align": "peak",
+  "pitch": 0.9
+ },
+ {
+  "event": "s7.count8",
+  "file": "Tonal Click",
+  "db": -19,
+  "align": "peak",
+  "pitch": 0.98
+ },
+ {
+  "event": "s7.count9",
+  "file": "Tonal Click",
+  "db": -19,
+  "align": "peak",
+  "pitch": 1.06
+ },
+ {
+  "event": "s7.count10",
+  "file": "Tonal Click",
+  "db": -19,
+  "align": "peak",
+  "pitch": 1.14
+ },
+ {
+  "event": "s7.count11",
+  "file": "Tonal Click",
+  "db": -19,
+  "align": "peak",
+  "pitch": 1.22
+ },
+ {
+  "event": "s7.count12",
+  "file": "Tonal Click",
+  "db": -19,
+  "align": "peak",
+  "pitch": 1.33
+ },
+ {
+  "event": "s7.squash",
+  "file": "Mech Click",
+  "db": -22,
+  "align": "peak",
+  "pitch": 0.85
+ },
+ {
+  "event": "reveal",
+  "file": "riser1",
+  "db": -20,
+  "align": "end"
+ },
+ {
+  "event": "reveal",
+  "file": "Swell",
+  "db": -22,
+  "align": "end"
+ },
+ {
+  "event": "reveal",
+  "file": "basshit_cut",
+  "db": -21,
+  "align": "peak",
+  "lp": 900
+ },
+ {
+  "event": "reveal",
+  "file": "Synth Soft Hit",
+  "db": -16,
+  "align": "peak"
+ },
+ {
+  "event": "s8.circle",
+  "file": "whoosh30",
+  "db": -29,
+  "align": "start",
+  "lp": 4000
+ },
+ {
+  "event": "s8.button",
+  "file": "pop_b",
+  "db": -21,
+  "align": "peak",
+  "pitch": 1.1
+ },
+ {
+  "event": "s8.logo",
+  "file": "Tonal Click",
+  "db": -18,
+  "align": "peak",
+  "pitch": 0.75
+ },
+ {
+  "event": "s8.logo",
+  "file": "Tonal Click",
+  "db": -22,
+  "align": "peak",
+  "pitch": 1.125,
+  "offset": 0.12
+ }
+]
