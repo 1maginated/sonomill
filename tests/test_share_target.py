@@ -17,9 +17,8 @@ const seen = {}, opened = [];
 globalThis.location = { search: %s, pathname: "/sonomill/", hash: "#x" };
 Object.defineProperty(globalThis, "navigator", { value: { userAgent: %s }, configurable: true });
 globalThis.history = { replaceState: (a, b, u) => opened.push(u) };
-const card = { hidden: true };
 globalThis.window = { addEventListener: (n, f) => { seen[n] = f; } };
-globalThis.document = { addEventListener: (n, f) => { seen[n] = f; }, querySelector: () => card };
+globalThis.document = { addEventListener: (n, f) => { seen[n] = f; }, querySelector: () => null };
 """
 
 
@@ -70,12 +69,8 @@ class Shared(unittest.TestCase):
         self.assertEqual(got, ["https://youtu.be/abc123DEF45", "", ["/sonomill/?funnel#x"]])
         self.assertEqual(self.js("return [S.take(), opened]", "?youtube"), ["", []])
 
-    def test_install_shows_only_while_the_phone_offers_it(self):
-        press = "const e = { asked: 0, stopped: 0, preventDefault() { this.stopped++; }, async prompt() { this.asked++; } };" \
-                "const out = [card.hidden]; seen.beforeinstallprompt(e); out.push(card.hidden);" \
-                "await seen.click({ target: { closest: s => s === '#appInstall' } }); return [...out, card.hidden, e.asked, e.stopped];"
-        self.assertEqual(self.js(press), [True, False, True, 1, 1])
-        self.assertEqual(self.js("return Object.keys(seen)", agent="Mozilla/5.0 (Windows NT 10.0) Chrome/140"), ["click"])     # a computer keeps its browser's own button
+    def test_a_song_shared_while_the_page_is_open(self):
+        self.assertEqual(self.js("S.put('?share-text=one'); S.put('#/find'); return [S.take(), S.take()];"), ["one", ""])      # what comes after takes nothing away
 
 
 if __name__ == "__main__":

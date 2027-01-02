@@ -240,6 +240,9 @@ shared. No service worker: Chrome doesn't ask for one, and an offline copy of th
   that is down. The page in the browser still does, at the usual link. To install from the Funnel address, open the link with
   `?funnel` at the end first.
 
+**Since 2 Jan 2027** the offer is in `static/install.js`, on Home too, for iPhones and computers as well, and it leads to the lasting address by itself
+("79f as built" in [browser-player-79.md](browser-player-79.md)).
+
 Not tried on a phone yet: installing it, the look of the icon, and what each app really shares (Shazam's text above all).
 
 ### 84b as built (24 Dec 2026)

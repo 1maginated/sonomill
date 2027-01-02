@@ -169,7 +169,7 @@ Supersonic and others), papers on skips and repeats, and what their users ask fo
 | 3 | A sign-in that lasts on a listener's own device | |
 | 4 | The player: bar, full view, queue and the station (79d), with each listener's own choice to have it | 1, 2 |
 | 5 | Home's rows (79e) | 4 |
-| 6 | Windows: installed, media keys (79f) | 4 |
+| 6 | Windows, and every home screen: installed, media keys (79f, built 2 Jan 2027) | 4 |
 | 7 | The dash's new layout: Library in place of Mixes, the side list on computers, and what moves (below) | |
 | Later | New songs inside the station | the listening test (79c) |
 
@@ -409,6 +409,25 @@ its own speed, so nobody gets a fast song by surprise. The speed stands beside t
 3. A page has to be open to fetch them; it can't fill up overnight the way an app does.
 4. The apps Sonomill already connects to (Symfonium, AmpSonic and others) do this well from the same library. A page would be a worse copy of it.
    It comes back with the Android app (79g), where a real one is possible.
+
+### On a home screen or a taskbar (79f), as built
+
+2 Jan 2027. The owner asked for what some websites have: opened from the home screen, like an app. The page could already be installed on Android
+(84c), but only Android was told. Now `static/install.js` offers it on every device that can, in a card on You and a short one on Home that "Not now"
+puts away for good. It works for listeners who only manage their library too.
+
+1. **Windows, Mac and Linux, Chrome or Edge:** the browser's own prompt behind an Install button. **iPhone and iPad:** a page can't ask there, so the card
+   shows the three presses. **Safari on a Mac:** its menu. Firefox on a computer doesn't install pages this way and gets no card.
+2. **One window.** Started again, from its icon or a shortcut, the open window comes to the front and the music goes on (`launch_handler`).
+   Android keeps opening the page as before: it has one window anyway, and a song shared to it that got lost would be worse.
+3. **Shortcuts** on the icon: Play my station, Find a song. The station starts by itself only in the installed app, never from a link on a website.
+4. **Media keys** already worked, through the same code as a phone's lock screen. New is the song's name on the window and the tab.
+5. **The address.** An installed page keeps the one it was added from. At the direct address, or a home address when the admin gave a public one, the
+   card leads to the lasting one first (`GET /api/install`).
+6. **No service worker:** nobody needs one to install, and the page is of no use without its server.
+
+Checked in Chrome: the manifest has no errors that stop installing, and each card with that device's own name. Not tried: a real iPhone, a real
+Android phone, and Windows itself.
 
 ### What other players can do, and what comes next here
 

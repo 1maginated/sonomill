@@ -19,6 +19,7 @@ POST /api/play/more             {"queue", "n", "share", "start", "begun"} -> {"s
     ask     after six skips in a row the station stops guessing: songs to start again from
     state   "ready", "loading" (the library is still being read: ask again), "empty" (nothing fits any more), "error"
 POST /api/play/mark             {"song", "kind": "no" | "more", "on"}: Not for me and More like this. "no" stays until it is taken back
+POST /api/play/loved            {"song"} -> {"loved"}: whether it has a heart now, asked with the listener's own login. Lists that wait in a browser can be old
 POST /api/play/loud             {"songs": [ids]} -> {"gains": {id: decibels}}: how much louder (or, below 0, quieter) a song has to play to be as loud
                                 as the others (ReplayGain, replaygain_scan.py). A song that wasn't measured is left out
 POST /api/play/choice           {"on", "orbit", "share", "even"}: the listener's own choices, kept with their other ones on their account
@@ -359,6 +360,16 @@ def turned_down(user, ApiError):
     return {"total": len(rows) - gone, "songs": songs}
 
 
+def is_loved(user, body, ApiError):
+    song = str(body.get("song") or "")
+    if not playweb.SONG_ID.fullmatch(song):
+        raise ApiError(400, "Bad request.")
+    try:
+        return {"loved": bool((ndclient.Subsonic(user).call("getSong.view", id=song).get("song") or {}).get("starred"))}
+    except ndclient.NDError as e:
+        raise ApiError(404, "That song isn't in your library any more.") if e.code == 70 else ApiError(503, "The music server isn't answering. Try again in a minute.") from None
+
+
 def mark(user, body, ApiError, now=None):
     song, kind, on = str(body.get("song") or ""), str(body.get("kind") or ""), body.get("on") is not False
     if not playweb.SONG_ID.fullmatch(song) or kind not in ("no", "more"):
@@ -405,6 +416,8 @@ def route_post(user, path, body, ApiError):
         return more(user, body, ApiError)
     if act == "mark":
         return mark(user, body, ApiError)
+    if act == "loved":
+        return is_loved(user, body, ApiError)
     if act == "loud":
         return loud(user, body, ApiError)
     if act == "choice":

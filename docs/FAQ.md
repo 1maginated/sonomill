@@ -136,12 +136,29 @@ Yes, with the free Web Scrobbler browser add-on. Each listener pastes an address
 their YouTube plays then count toward their Home tab and mixes. The steps, for listeners and for the admin, are in
 [BROWSER-LISTENS.md](BROWSER-LISTENS.md).
 
+## Can it open like an app on my phone or computer?
+
+Yes. The listener page can sit on a home screen or a taskbar, with its own icon and no browser around it. A card on **Home** and
+on **You** does it, or says how:
+
+- **Windows, Linux or a Mac, in Chrome or Edge:** press **Install**. Sonomill gets its own window. A right press on its icon has
+  "Play my station" and "Find a song". Your browser can start it with the computer: in Chrome, `chrome://apps`, a right press on Sonomill,
+  "Start app when you sign in".
+- **iPhone or iPad:** press Share, then "Add to Home Screen", then "Add". It may ask you to sign in once more; tick "Keep me
+  signed in on this device".
+- **Android, in Chrome, Edge or Samsung Internet:** press **Install**. Sonomill is in the Share menu then too.
+- **A Mac in Safari:** File > Add to Dock.
+
+The Install button needs an address that starts with `https://`, such as Tailscale's or your own domain. iPhones and Macs don't.
+An installed page keeps the address it was added from, so add it from the one that works everywhere; the card says so when you
+aren't there. It needs your server to be reachable, like the page in the browser: nothing is kept for when you're offline.
+
 ## Can I send a song to Sonomill from another app?
 
 Yes. Copy the song's link in YouTube, Spotify, Apple Music or Shazam and paste it in **Find** on the listener page.
 
 On an Android phone it can be in the Share menu too. Open the listener page in Chrome, Edge or Samsung Internet, go to
-**You** and press **Install** under "Sonomill on this phone". Then press Share in the other app and pick Sonomill: the song is
+**You** and press **Install** under "Sonomill on this phone" (see the question above). Then press Share in the other app and pick Sonomill: the song is
 ready in Find, and you press the button to get it. The page has to be open at an address that starts with `https://`, such as
 Tailscale's or your own domain; at a plain home address the Install button doesn't show. iPhones don't let a web page into
 their Share menu.

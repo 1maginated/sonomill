@@ -19,7 +19,9 @@
   let S = empty(), who = "", mine = { orbit: true, share: "balanced", even: true }, live = false;
   let loaded = false, want = false, waiting = false, told = 0, last = 0, clock = 0, tries = 0, failed = 0, since = 0, filling = null, round = 0, sleep = 0, sent = Promise.resolve();
   let vol = 1, muted = false;
-  const listeners = [];
+  // the song is the name of the tab, and of the window on a taskbar; paused, it is Sonomill again
+  const titled = () => { const t = live && want && S.now ? S.now.title + (S.now.artist ? " by " + S.now.artist : "") : "Sonomill"; if (document.title !== t) document.title = t; };
+  const listeners = [titled];
   const tellAll = (what) => { for (const f of listeners) f(what); };
   const name = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
   const key = () => "sono.player@" + who;
@@ -74,7 +76,7 @@
     S.rate = speed(opt.rate || (S.now && S.now.id === song.id ? S.rate : 1));       // a speed is for one song: nobody wants the next one fast by surprise
     S.now = song; S.from = from; S.at = opt.at || 0; S.play = opt.play || name(); S.heard = opt.heard || 0;
     told = S.heard; tries = 0;
-    level(); measure(); open(opt.paused);
+    level(); measure(); heart(); open(opt.paused);
     tellAll("song"); media(); save(); fill();
   }
   function open(paused) {
@@ -110,6 +112,17 @@
     for (const i of ids) GAINS.set(i, gains[i] ?? null);
     if (S.now && ids.includes(S.now.id)) level(true);
   }
+
+  // whether this song has a heart. The list it came from can be old, and another app gives hearts too, so the server is asked (love.js)
+  async function heart() {
+    const L = window.SonoLove, s = S.now; if (!L || !s) return;
+    const was = L.turn(); try { const d = await call("/api/play/loved", { song: s.id }); if (typeof d.loved === "boolean") L.heard(s.id, d.loved, was); } catch (e) { /* what the list said stays */ }
+  }
+  if (window.SonoLove) window.SonoLove.on((id, on) => {
+    if (!live) return; let here = false;
+    for (const s of [S.now, ...S.next, ...S.list, ...S.done, ...S.station, ...S.past]) if (s && s.id === id) { s.loved = on; here = true; }
+    if (here) { tellAll("loved"); save(); }
+  });
 
   function start() {
     awake(); want = true;
@@ -176,7 +189,7 @@
   function playList(songs, i, of) {
     if (i == null) i = S.shuffle ? Math.floor(Math.random() * songs.length) : 0;
     clear("chosen"); fresh();
-    const all = songs.map(({ id, title, artist, duration, cover }, n) => ({ id, title, artist, duration, cover, n }));
+    const all = songs.map(({ id, title, artist, duration, cover, loved }, n) => ({ id, title, artist, duration, cover, loved, n }));
     S.list = all.slice(i + 1); S.done = all.slice(0, i); S.of = of;
     if (S.shuffle) { S.list = [...S.done, ...S.list]; S.done = []; order(); }
     begin(Object.assign({}, songs[i], { n: i }), "list");
@@ -380,7 +393,7 @@
     start(choice, name_) {
       if (live) return;
       who = name_; restore(); live = true; mine = Object.assign({}, choice); loaded = false; want = false;
-      volume(vol, muted); measure(); keys(true); media();
+      volume(vol, muted); measure(); heart(); keys(true); media();
       tellAll("start"); fill();
     },
     stop() {

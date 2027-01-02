@@ -589,9 +589,10 @@ def prompts_main(args):
     os.environ.setdefault("HF_HUB_OFFLINE", "1")                # the model is already in D:\navidrome-ai\hf
     import torch
     from transformers import ClapModel, ClapProcessor
+    from sonomill.audio import kept
     torch.set_num_threads(2)
-    model = ClapModel.from_pretrained(CLAP_ID).eval()
-    proc = ClapProcessor.from_pretrained(CLAP_ID)
+    model = kept.load(ClapModel, CLAP_ID).eval()
+    proc = kept.load(ClapProcessor, CLAP_ID)
     texts = list(TALK_PROMPTS) + list(MUSIC_PROMPTS)
     inp = proc(text=texts, return_tensors="pt", padding=True)
     with torch.no_grad():

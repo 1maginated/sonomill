@@ -79,7 +79,9 @@ input.plrange { appearance: none; -webkit-appearance: none; flex: 1; width: 100%
 .plbar { position: fixed; z-index: 11; left: 16px; right: 16px; bottom: 16px; height: var(--plbar); padding: 0 var(--s4) 0 14px;
          display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); align-items: center; gap: var(--s5); }
 html[data-player] .plbar.glass.thick, html[data-plays] .plqueue.glass.thick:not(.infull) { background-image: radial-gradient(120% 90% at var(--mx, 0%) var(--my, 0%), var(--g-sheen), transparent 55%), linear-gradient(100deg, color-mix(in srgb, var(--song-1) 62%, transparent), color-mix(in srgb, var(--song-2) 30%, transparent) 46%, transparent 78%); }
-.plwhat { justify-content: flex-start; gap: 12px; min-width: 0; width: fit-content; max-width: 100%; padding: 0; border: 0; border-radius: 14px; background: transparent; }
+.plsong { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.plheart { color: var(--text-2); } .plheart[aria-pressed="true"] { background: transparent; color: var(--text); } .plheart[aria-pressed="true"] .ic { fill: currentColor; }
+.plwhat { justify-content: flex-start; gap: 12px; min-width: 0; padding: 0; border: 0; border-radius: 14px; background: transparent; }
 .plwhat:hover:not(:disabled) { background: transparent; transform: none; }
 .plwhat [data-art] { flex: none; }
 .plwhat .plth { display: block; width: 60px; height: 60px; border-radius: 14px; }
@@ -155,6 +157,8 @@ html[data-player] .plclear.glass, html[data-plays] .plqueue.infull.glass.thick {
 .plside { display: grid; gap: var(--s3); width: min(640px, 100%); justify-self: center; }
 .pltxt { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s6); }
 .pltxt > div { flex: 1 1 58%; min-width: 0; }
+/* the heart stands on the line of the title, also when that takes two */
+.plname { display: flex; align-items: flex-start; gap: var(--s2); --line: var(--lh-page); } .plname > div { min-width: 0; } .plname .plheart { width: 48px; height: 48px; margin-top: calc((var(--line) - 48px) / 2); } .plname .plheart .ic { width: 28px; height: 28px; }
 .pltxt h2 { font: var(--fw-press) var(--fs-page)/var(--lh-page) var(--display); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: 5px; }
 .pltxt p { margin: 0; color: var(--text-2); font-size: var(--fs-lead); line-height: var(--lh-lead); }
 .pltxt .plwhy { flex: 0 1 auto; max-width: 42%; text-align: right; font-size: var(--fs-body); line-height: var(--lh-body); }
@@ -261,9 +265,12 @@ html[data-player] .plclear.glass, html[data-plays] .plqueue.infull.glass.thick {
   .plone .plbody { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto; align-content: center; align-items: center; column-gap: clamp(32px, 5vw, 72px); width: min(1160px, 100%); transform: none; }
   .plone .plside { gap: var(--s5); width: 100%; }
   .plone .pltxt { display: grid; gap: var(--s2); } .plone .pltxt .plwhy { text-align: left; max-width: none; }
-  .plone .pltxt h2 { font-size: var(--fs-feature); line-height: var(--lh-feature); }
+  .plone .pltxt h2 { font-size: var(--fs-feature); line-height: var(--lh-feature); } .plone .plname { --line: var(--lh-feature); }
   .plone .plbigc, .plone .pltools { margin-left: 0; }
 }
+/* one big cover with everything beside it, on a tablet: the two rows of buttons fit their half */
+@media (min-width: 768px) and (max-width: 1099px) { .plone .plbody { column-gap: 28px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } .plone .plside { grid-template-columns: minmax(0, 1fr); } .plone .plbigc { gap: 0; } .plone .pltools { gap: 0; max-width: 100%; } .plone .pltools .plloud { width: auto; flex: 0 1 200px; margin: 0; } }
+@media (min-width: 768px) and (max-width: 899px) { .plone .pltools .plvol { display: none; } }
 @media (min-width: 1100px) { .withq:not(.plone) .plbody { width: min(720px, 100% - 424px); } .plfull:not(.plone, .withw) .plq { display: none; } .plfull:not(.plone) ~ .plqueue.infull .plqtop { display: none; } }
 @media (max-width: 899px) { .plfull.withw .plbody { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); align-content: stretch; align-items: stretch; } .withw .plstage { display: none; } .withw .pllyr { grid-area: 1 / 1; width: min(664px, 100% + 24px); justify-self: center; } }
 @media (max-width: 359px) { .pltools .plvol { display: none; } }
@@ -280,11 +287,11 @@ html[data-player] .plclear.glass, html[data-plays] .plqueue.infull.glass.thick {
   html[data-player] main { padding-bottom: 210px; }
   html[data-player] #toast { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 156px); }
   .plbar { left: 12px; right: 12px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); display: flex; gap: 2px; padding: 0 8px; border-radius: 22px; overflow: hidden; }
-  .plwhat { flex: 1; } .plwhat .plth { width: 48px; height: 48px; border-radius: 14px; } .plwhat .what b { font-size: var(--fs-body); line-height: 20px; }
+  .plsong { flex: 1; gap: 0; } .plwhat { flex: 1; } .plwhat .plth { width: 48px; height: 48px; border-radius: 14px; } .plwhat .what b { font-size: var(--fs-body); line-height: 20px; }
   .plelse .what span { white-space: normal; }
   .plelse, html[data-player] .plelse { width: auto; left: 12px; right: 12px; translate: none; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); } html[data-player] .plelse { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 148px); }
   .plmid, .plend { display: contents; }
-  .plmid .pltime, .plmid [data-pl="prev"], .plmid .pl10, .plend > :not([data-pl="no"]) { display: none; }
+  .plmid .pltime, .plmid [data-pl="prev"], .plmid .pl10, .plend > * { display: none; }
   .plmid .plctl { order: 2; gap: 2px; }
   .plhair { display: block; position: absolute; left: 22px; right: 22px; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--ink) var(--p, 0%), color-mix(in srgb, var(--text) 18%, transparent) var(--p, 0%)); }
   .plfull { padding: max(12px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom)); }
@@ -293,7 +300,7 @@ html[data-player] .plclear.glass, html[data-plays] .plqueue.infull.glass.thick {
   .plstage .plorbit { width: min(100%, calc((100dvh - 476px) / .86)); aspect-ratio: 1 / .86; --sun: 58%; }
   .plbig { width: min(100%, calc(100dvh - 494px)); } .plbig .plart { border-radius: 28px; }
   .plside { gap: var(--s4); }
-  .pltxt { display: grid; gap: 4px; } .pltxt .plwhy { text-align: left; max-width: none; }
+  .pltxt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; } .plname > div { flex: 1; } .plname .plheart { margin-right: -10px; } .pltxt .plwhy { text-align: left; max-width: none; }
   .plbigc { gap: 0; justify-content: space-between; width: auto; margin: 0; padding: 6px 12px; }
   .pltools { justify-content: space-between; gap: 0; width: auto; margin: 0; padding: 2px 6px; } .pltools .plloud { flex: 0 1 132px; width: auto; margin: 0 6px 0 0; } .pltools .plq { display: none; }
   .plbigc .plib { flex: 0 1 56px; } .plnx { display: flex; } .plnx .plth { width: 44px; height: 44px; }

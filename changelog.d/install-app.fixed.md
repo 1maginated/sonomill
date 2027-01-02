@@ -1,0 +1,2 @@
+- Listener page: opened at the faster direct address, the page could keep loading itself again.
+- Listener page: the frame around an installed Sonomill follows the theme picked under Appearance.

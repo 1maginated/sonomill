@@ -25,6 +25,7 @@ os.environ.setdefault("TMP", str(_sp.AI / "tmp"))
 import argparse, json, random, shutil, subprocess, sys, time, ctypes
 from pathlib import Path
 import numpy as np
+from sonomill.audio import kept
 
 LIB = _sp.MAIN_DIR       # the same song folder embed-songs.py reads, so cached vectors match
 LIBROOT = _sp.LIB                        # playlists go here, so Navidrome picks them up
@@ -154,8 +155,8 @@ def embed_clap(ids, name, mid):
     from transformers import ClapModel, ClapProcessor
     torch.set_num_threads(4)
     log("loading", mid)
-    model = ClapModel.from_pretrained(mid).eval()
-    proc = ClapProcessor.from_pretrained(mid)
+    model = kept.load(ClapModel, mid).eval()
+    proc = kept.load(ClapProcessor, mid)
     vecs, t0 = [], time.time()
     for n, i in enumerate(ids, 1):
         y = load_clip(LIB / (i + ".mp3"), 48000)
@@ -179,9 +180,9 @@ def embed_mert(ids, name, mid):
     from transformers import AutoModel, Wav2Vec2FeatureExtractor
     torch.set_num_threads(4)
     log("loading", mid)
-    model = AutoModel.from_pretrained(mid, trust_remote_code=True, output_hidden_states=True).eval()
+    model = kept.load(AutoModel, mid, trust_remote_code=True, output_hidden_states=True).eval()
     model.config.output_hidden_states = True
-    proc = Wav2Vec2FeatureExtractor.from_pretrained(mid, trust_remote_code=True)
+    proc = kept.load(Wav2Vec2FeatureExtractor, mid, trust_remote_code=True)
     hooked = []
     for layer in model.encoder.layers:
         layer.register_forward_hook(lambda m, a, o: hooked.append(o[0] if isinstance(o, tuple) else o))

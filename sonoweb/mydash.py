@@ -363,7 +363,7 @@ def now(user, sub, browser=None, at=None):
     if mine:
         e = min(mine, key=lambda x: int(x.get("minutesAgo") or 0))
         return {"playing": True, "id": e.get("id"), "title": e.get("title") or "", "artist": _named(e.get("artist")),
-                "album": _named(e.get("album")), "cover": e.get("coverArt") or None, "duration": int(e.get("duration") or 0),
+                "album": _named(e.get("album")), "cover": e.get("coverArt") or None, "duration": int(e.get("duration") or 0), "loved": bool(e.get("starred")),
                 "player": e.get("playerName") or "", "minutes_ago": int(e.get("minutesAgo") or 0)}
     ping, last = browser if browser is not None else _browser(user.get("uid"))
     if isinstance(ping, dict) and ping.get("title"):

@@ -757,6 +757,8 @@ with any check still to run on the server named.
     25b. **[PC]**: pin the MERT model revision (SEC-14), pin the AudioMuse image (SEC-15 = DEP-04), Debian 13 base image
          test (DEP-02), Python 3.13 and yt-dlp updates on Windows (DEP-03, DEP-05), image and plugin bumps with the next
          Docker test (DEP-07, DEP-08). (Should)
+         *2 Jan 2027:* MERT and CLAP stay the version the computer has (`sonomill/audio/kept.py`), without anybody having to look it up.
+         SEC-14 is closed once `python -m sonomill.audio.kept` names both on the server **[PC]**.
     25c. **[owner]**: turn on Dependabot alerts (DEP-01, repo settings); decide on the six old Navidrome database copies
          (SEC-11; deleting can't be undone). (Should)
 56. Two-step sign-in (added 17 Dec): an optional second step at sign-in for admin and listener accounts. Done when an
@@ -1141,7 +1143,9 @@ with any check still to run on the server named.
     - 79i. What other players have, in this order: sort Up next, Play last and what played before (**built** 1 Jan 2027); words that move along (**built** 1 Jan 2027); even
       loudness (**built** 1 Jan 2027); take back Not for me (**built** 1 Jan 2027); the queue on another device (**built** 1 Jan 2027); songs kept on the device (not for now, reason in the plan); speed (**built** 1 Jan 2027).
       The list, the reasons and what is left out are in the plan. (Should for the first four, Could for the rest)
-    - 79f. Windows: the same page, installed. (Could)
+    - 79f. On a taskbar or a home screen, opening like an app (owner, 2 Jan 2027: "launched directly from the homescreen"): an offer on Home and You for
+      Windows, Mac, Linux, Android, iPhone and iPad, one window, shortcuts on its icon. **Built** 2 Jan 2027. Left **[owner]**: add it on a real
+      iPhone and on Windows. (Should)
     - 79g. Android, only if the player is used daily **[owner]**. (Could)
     - 79j. Popular here: a row of what this server's listeners play most, counting only those who agree, once four do. Planned (31 Dec) in
       docs/designs/hits-79j.md, with the choices that are the owner's **[owner]**. First a count on the server **[PC]**. (Could)

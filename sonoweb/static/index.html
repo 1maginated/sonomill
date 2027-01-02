@@ -82,6 +82,7 @@
 
   <section id="home" class="view" hidden>
     <h1 class="ptitle onwall phonetitle" id="homeHello">Home</h1>
+    <section class="glass thick panel rise appcard" id="appOffer" aria-labelledby="appOfferT" hidden></section>
     <div id="homeBody"></div>
   </section>
 
@@ -163,12 +164,8 @@
       <div class="row end"><a class="as-btn phoneonly" id="adminHere" href="admin/" hidden>Admin</a><a class="as-btn" id="adminSettings" href="admin/#/settings" hidden>Server settings</a><button id="logout">Sign out</button></div>
     </div>
     <p class="msg onwall" id="meMsg" role="status"></p>
-    <!-- shown by share.js on an Android phone that can install this page -->
-    <div class="glass thick panel rise" id="appCard" hidden>
-      <div class="hhead"><h2>Sonomill on this phone</h2></div>
-      <p class="muted">Sonomill gets its own icon and shows up in the Share menu. In YouTube, Spotify, Apple Music or Shazam, press Share, then Sonomill, and the song is ready in Find.</p>
-      <div class="row"><button class="primary" type="button" id="appInstall">Install</button></div>
-    </div>
+    <!-- filled by install.js where this device can have Sonomill as an app; the short one on Home can be put away -->
+    <section class="glass thick panel rise appcard" id="appCard" aria-labelledby="appCardT" hidden></section>
     <div id="youBody"></div>
     <div class="glass thick panel rise" id="startPicks" hidden>
       <div class="hhead"><h2>Your starting picks</h2><span class="muted small">the songs you chose when you joined</span></div>
@@ -180,6 +177,7 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <audio id="player" preload="none"></audio>
 <script src="static/share.js"></script>
+<script src="static/install.js"></script>
 <script src="static/app.js"></script>
 <script src="static/box.js"></script>
 <script src="static/account.js"></script>
@@ -193,6 +191,7 @@
 <script src="static/sheets.js"></script>
 <script src="static/addto.js"></script>
 <script src="static/menu.js"></script>
+<script src="static/love.js"></script>
 <script src="static/library.js"></script>
 <script src="static/shell.js"></script>
 <script src="static/mixes.js"></script>

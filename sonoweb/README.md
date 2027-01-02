@@ -22,6 +22,8 @@ Design: `reports/New user onboarding and song search.md` in the project files.
 - **Player** (off until an admin switches it on, then each listener is asked once and can change it under You): `static/playing.js` is always loaded,
   `player.js`, `playerlook.js`, `playerqueue.js`, `playerwords.js`, `playerview.js`, `playerelsewhere.js` and `player.css` only for a listener who plays music here. `playweb.py` sends songs and counts plays,
   `stationweb.py` picks the next ones (`sonomill/mixes/station.py`), `wordsweb.py` has the words of a song, `handoffweb.py` the queue on another device, `homerows.py` fills Home's rows (`static/rows.js`, `static/rows.css`). Plan: `docs/designs/browser-player-79.md`.
+- **Hearts**: any button with `data-love="<song id>"` loves that song, and `static/love.js` keeps all of them alike. Only loving wears a heart; what steers
+  the station or the mixes never does.
 - **The page's layout**: Home, Find, Library and You, with the listener's playlists, in a side list on computers and a tab bar on
   phones (`static/shell.js`, `static/shell.css`). Library's own pages: On the way, New songs to try, Where your music comes from,
   Describe a playlist, and one for each list. Its Songs, Artists and Albums come from `shelf.py` (`static/shelf.js`). The table of what is
