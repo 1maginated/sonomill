@@ -72,8 +72,7 @@ jobs:
         run: |
           sudo apt-get install -y -q ffmpeg restic rclone pipx > /dev/null
           pipx install .
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          "$HOME/.local/bin/sonomill" setup
+          sonomill setup
       - name: Navidrome, with the folders Sonomill looks in
         run: |
           H="$HOME/sonomill-home"
