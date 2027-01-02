@@ -17,17 +17,20 @@ import { openMenu } from '../ui/menu.js';
 import { nudge } from '../spots.js';
 import { seg, wireSeg, waiting, tickWaits, unavailable } from '../ui/sections.js';
 
+import { APPROVE } from './coversettings.js';
+
 const ACT = '/api/action/cover_review_ai/';
-const STATES = [['review', 'Ready'], ['waiting', 'Waiting'], ['failed', 'Failed'], ['applied', 'In songs'], ['rejected', 'Skipped']];
+const STATES = [['review', 'Ready'], ['flagged', 'Flagged'], ['waiting', 'Waiting'], ['failed', 'Failed'], ['applied', 'In songs'], ['rejected', 'Skipped']];
 const STATE_SUB = {
-  review: 'AI covers waiting for your decision. Nothing goes into a song until you press Use.',
+  review: 'AI covers waiting for your decision.',
+  flagged: 'AI covers you looked at and flagged. The song keeps its cover until you press Use. Clear the flag to send one back to Ready.',
   waiting: 'Songs in the AI queue. The night job paints them in queue order during its quiet hours.',
   failed: 'Covers the AI could not paint after 3 tries. The song keeps its cover.',
   applied: 'Every cover Sonomill put into a song. Undo puts the old one back.',
   rejected: 'AI covers you skipped. The song kept its cover. Undo puts one back in review.',
 };
 const VISION = [['', 'Any'], ['problem', 'Problem'], ['unsure', 'Unsure'], ['fine', 'Looks fine'], ['unchecked', 'Not checked']];
-const FLAGS = [['', 'Any'], ['yes', 'Flagged'], ['no', 'Not flagged']];
+const FLAGS = [['', 'Any'], ['yes', 'Flagged by a check'], ['no', 'Not flagged']];
 const HOWS = [['', 'Everything'], ['ai', 'AI painted'], ['cropped', 'Cropped or filled'], ['official', 'Official art'], ['found', 'Found covers']];
 const HOW = { ai: 'AI painted', crop: 'Cropped', fill: 'Filled', official: 'Official art', found: 'Found cover', earlier: 'Changed earlier' };
 const TOOK = { ai: 'You undid this AI cover', crop: 'You undid this crop', fill: 'You undid this fill', official: 'You undid this official cover',
@@ -36,7 +39,7 @@ const PAGE = 48;
 const KEYS = [
   ['J or →', 'Next cover'], ['K or ←', 'Previous cover'], ['↑ ↓', 'Row above or below'],
   ['A', 'Use the AI cover (writes it into the song)'], ['X', 'Skip (the song keeps its cover)'],
-  ['F', 'Flag with an issue, then 1 to 6'], ['U', 'Clear the flag'], ['Z', 'Undo the last decision'],
+  ['F', 'Flag with an issue, then 1 to 6: it moves to Flagged'], ['U', 'Clear the flag'], ['Z', 'Undo the last decision'],
   ['Space', 'Select or unselect'], ['Shift + A', 'Select every cover this filter shows'], ['Esc', 'Clear the selection'],
   ['Enter', 'Open the compare view'], ['?', 'These keys'],
 ];
@@ -57,7 +60,7 @@ export function mount(root) {
       <p class="muted crv-sub" id="crv-sub"></p>
       <div class="crv-songs" id="crv-songs" hidden>${seg('Which covers', HOWS, '', 'how')}
         <input class="inp plain" id="crv-q" type="search" maxlength="64" autocomplete="off" spellcheck="false" placeholder="Find a song or artist" aria-label="Find a song or artist"></div>
-      <div class="crv-old" id="crv-old" role="status" hidden></div>
+      <div class="crv-auto" id="crv-auto" hidden></div>
       <details class="crv-fd" id="crv-fd"><summary class="btn sm" id="crv-fd-s">Filters</summary><div class="crv-filters" id="crv-filters"></div></details>
       <p class="muted crv-vis" id="crv-vis" hidden></p>
     </section>
@@ -94,7 +97,7 @@ export function mount(root) {
     const c = S.counts || { status: {}, kind: {}, vision: {} };
     $('crv-states').innerHTML = STATES.map(([k, t]) => {
       const n = c.status[k] || 0;
-      const extra = k === 'waiting' && c.retrying ? `<i>${num(c.retrying)} retrying</i>` : k === 'review' && c.flagged ? `<i>${num(c.flagged)} flagged</i>`
+      const extra = k === 'waiting' && c.retrying ? `<i>${num(c.retrying)} retrying</i>` : k === 'review' && c.flagged ? `<i>${num(c.flagged)} flagged by a check</i>`
         : k === 'applied' && c.songs && c.songs.undone ? `<i>${num(c.songs.undone)} undone</i>` : '';
       return `<button type="button" role="tab" data-st="${k}" aria-selected="${S.status === k}" tabindex="${S.status === k ? 0 : -1}"><b class="fig">${num(n)}</b><span>${t}</span>${extra}</button>`;
     }).join('');
@@ -104,12 +107,12 @@ export function mount(root) {
     const songs = S.status === 'applied';
     $('crv-songs').hidden = !songs;
     $('crv-fd').hidden = songs;
-    drawOlder();
+    drawAuto();
     if (songs) return;
     const kinds = [['', 'Every kind']].concat(Object.entries(S.labels.kind).filter(([k]) => S.status !== 'review' || c.kind[k]).map(([k, t]) => [k, S.status === 'review' ? `${t} ${num(c.kind[k])}` : t]));
     const order = S.status === 'waiting' ? '' : `<label class="crv-sel">Order<select class="inp plain" id="crv-order"><option value="new" ${S.order === 'new' ? 'selected' : ''}>Newest first</option><option value="old" ${S.order === 'old' ? 'selected' : ''}>Oldest first</option></select></label>`;
     $('crv-filters').innerHTML = `<label class="crv-sel">Kind<select class="inp plain" id="crv-kind">${kinds.map(([k, t]) => `<option value="${esc(k)}" ${S.kind === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>${order}
-      ${S.status === 'review' ? `<div class="crv-f"><span class="crv-fl" id="crv-fl-l">Flag</span>${seg('Flag', FLAGS, S.flag, 'flag')}</div>
+      ${S.status === 'review' ? `<div class="crv-f"><span class="crv-fl" id="crv-fl-l">Flags</span>${seg('Flag', FLAGS, S.flag, 'flag')}</div>
       <div class="crv-f"><span class="crv-fl">Checks</span>${seg('Check result', VISION.map(([k, t]) => [k, k && c.vision[k] ? `${t} ${num(c.vision[k])}` : t]), S.vision, 'vis')}</div>` : ''}`;
     const on = [S.kind, S.flag, S.vision].filter(Boolean).length;
     $('crv-fd-s').textContent = on ? `Filters (${on} on)` : 'Filters';
@@ -118,41 +121,55 @@ export function mount(root) {
     const vs = f.querySelector('[aria-label="Check result"]'); if (vs) wireSeg(vs, 'vis', v => { S.vision = v; load(true); });
   }
 
-  // Covers painted before "Hold AI covers for review" was switched off stay under Ready until someone picks. They passed an
-  // older check that missed most lines, so "Use" looks at every one again first (S.looking) and names the number after that.
-  function drawOlder() {
-    const o = S.older, el = $('crv-old');
-    el.hidden = !(o && (S.status === 'review' || S.status === 'applied'));
+  // New AI covers: ask first, or use them as they come (the setting hold_ai_for_review), and one button for all that wait. "Use all"
+  // looks at every one again first (S.looking), because an older check missed most lines, and leaves those that show one. Pressed
+  // again, it is about those. What you flagged yourself is never part of it.
+  function drawAuto() {
+    const n = (S.info && S.info.night) || {}, o = S.older, el = $('crv-auto'), auto = n.hold === false;
+    el.hidden = !(['review', 'applied'].includes(S.status) && (n.ai_on || o) && n.hold !== undefined);
     if (el.hidden) return;
-    const all = `${num(o.n)} AI cover${o.n === 1 ? ' was' : 's were'} painted before you turned waiting off.`;
-    const text = S.looking || (o.todo.length || o.ok.length ? `${all} ${o.n === 1 ? 'It stays' : 'They stay'} under Ready until you choose.`
-      : `${all} ${o.n === 1 ? 'It shows a line or has a flag, so it stays' : 'Each shows a line or has a flag, so they stay'} under Ready.`);
-    const use = o.todo.length ? 'Use the good ones' : o.ok.length ? `Use the ${num(o.ok.length)} without a flag` : '';
-    el.innerHTML = `<span>${esc(text)}</span><div class="crv-old-b">${S.status === 'review' ? '' : '<button type="button" class="btn sm" id="crv-old-look">Look at them</button>'}
-      ${use ? `<button type="button" class="btn sm" id="crv-old-use" ${S.looking ? 'disabled' : ''}>${use}</button>` : ''}</div>`;
+    const here = S.status === 'review', wait = o ? `${num(o.n)} ${auto ? 'painted before that ' : ''}still wait${o.n === 1 ? 's' : ''}${here ? '' : ' under Ready'}.` : '';
+    const text = S.looking || (auto ? `They go into their songs by themselves. One with a visible line still waits for you. ${wait}` : 'Each one waits here until you decide. Crops and fills already go in by themselves.');
+    const left = o && !o.todo.length && !o.ok.length;
+    const use = !o || !here ? '' : left ? `Use the ${num(o.n)} flagged by a check` : `Use all ${num(o.n)}`;
+    el.innerHTML = `<div class="crv-auto-t"><b>New AI covers</b><p class="muted" role="status">${esc(text)}</p></div>
+      <div class="crv-auto-b">${here ? seg('New AI covers', APPROVE, auto ? 'auto' : 'ask', 'auto') : ''}
+      ${here ? '' : o ? '<button type="button" class="btn sm" id="crv-old-look">Look at them</button>' : ''}
+      ${use ? `<button type="button" class="btn sm${left ? '' : ' pri'}" id="crv-old-use" ${S.looking ? 'disabled' : ''}>${use}</button>` : ''}</div>`;
+    const s = el.querySelector('[aria-label="New AI covers"]');
+    if (s) wireSeg(s, 'auto', v => approval(v === 'auto'));
   }
 
-  async function useOlder() {
+  async function approval(auto) {
+    const ok = !auto || await confirmDialog({ title: 'Use new AI covers automatically?', confirmLabel: 'Use automatically',
+      message: 'From now on each one goes into its song when it is painted. Sonomill can\'t tell a photo from a drawing, so real people can get odd faces. Every cover is listed under In songs, where Undo puts the old one back.' });
+    try {
+      if (ok && !S.gone) { await post('/api/action/cover_settings/save', { changes: { hold_ai_for_review: !auto }, confirmed: true }); toast(auto ? 'New AI covers are used automatically.' : 'New AI covers wait for you.'); }
+    } catch (e) { toast((e.data && e.data.error) || e.message || 'That did not work'); }
+    if (!S.gone) { await info(); await load(true); const on = $('crv-auto').querySelector('[aria-checked="true"]'); if (on) on.focus({ preventScroll: true }); }
+  }
+
+  async function useAll() {
     if (S.busy || !S.older) return;
-    const n = S.older.n;
+    const first = S.older.todo.length || S.older.ok.length;
     S.busy = true;
     try {
       let todo = S.older.todo.slice();
       const all = todo.length;
       while (todo.length && !S.gone) {
-        S.looking = `Looking for lines: ${num(all - todo.length)} of ${num(all)}`; drawOlder();
+        S.looking = `Looking for lines: ${num(all - todo.length)} of ${num(all)}`; drawAuto();
         const r = await post(ACT + 'measure', { ids: todo.slice(0, 12) });
         todo = todo.slice(12);
         if (r.older) S.older = r.older; else break;
       }
     } catch (e) { toast((e.data && e.data.error) || e.message || 'That did not work'); return; }
-    finally { S.busy = false; S.looking = ''; if (!S.gone) drawOlder(); }
-    if (S.gone) return;
-    const ok = S.older.ok.slice(), held = S.older.held;
-    if (!ok.length) { toast('None of them is without a flag, so nothing was used.'); load(true); return; }
-    const kept = held ? `${num(held)} of the ${num(n)} show${held === 1 ? 's' : ''} a line or ${held === 1 ? 'has' : 'have'} a flag and stay${held === 1 ? 's' : ''} under Ready. ` : '';
-    await decide(ok, 'approve', { title: `Use ${num(ok.length)} AI cover${ok.length === 1 ? '' : 's'}?`, confirmLabel: `Use ${num(ok.length)} cover${ok.length === 1 ? '' : 's'}`,
-      message: `${kept}The check can miss a line, even a plain one, so some of these can still have one. Every cover is listed under In songs, where Undo puts the old one back.` });
+    finally { S.busy = false; S.looking = ''; if (!S.gone) drawAuto(); }
+    if (S.gone || !S.older) return;
+    const held = S.older.held.length, ids = (first ? S.older.ok : S.older.held).slice();
+    if (!ids.length) { toast(`A check flagged ${held === 1 ? 'the one' : `all ${num(held)}`} that ${held === 1 ? 'waits' : 'wait'}, so nothing was used yet.`); load(true); return; }
+    const kept = first && held ? `${num(held)} more show${held === 1 ? 's' : ''} a line or ${held === 1 ? 'has' : 'have'} another flag from a check and stay${held === 1 ? 's' : ''} under Ready. ` : '';
+    await decide(ids, 'approve', { title: `Use ${num(ids.length)} AI cover${ids.length === 1 ? '' : 's'}?`, confirmLabel: `Use ${num(ids.length)} cover${ids.length === 1 ? '' : 's'}`,
+      message: `${kept}${first ? 'The check can miss a line, even a plain one, so some of these can still have one.' : 'A check found a line or another problem on each of these, and it can be wrong.'} Every cover is listed under In songs, where Undo puts the old one back.` });
     load(true);
   }
 
@@ -162,9 +179,9 @@ export function mount(root) {
     if (n.ai_on === false) parts.push('AI outpaint is off in Settings, Covers');
     else if (n.hours) parts.push(`The night job paints in ${n.hours}${n.per_night ? `, up to ${num(n.per_night)} a night` : ''}`);
     if (d.last_painted) parts.push(`last cover painted ${age(Date.now() / 1000 - d.last_painted)} ago`);
-    $('crv-night').textContent = n.hold === false && n.ai_on ? 'New AI covers go into the songs by themselves. One with a visible line still waits for you under Ready.'
-      : parts.length ? parts.join('; ') + '.' : 'AI covers the night job painted.';
+    $('crv-night').textContent = parts.length ? parts.join('; ') + '.' : 'AI covers the night job painted.';
     const r = v.running;
+    drawAuto();
     const btn = $('crv-checks');
     btn.disabled = !!r;
     btn.querySelector('span').textContent = r ? (r.total ? `Checking ${num(r.done)} of ${num(r.total)}` : 'Checking') : 'Run checks';
@@ -266,7 +283,7 @@ export function mount(root) {
     if (!S.items.length) {
       const msg = S.status === 'applied' ? (S.how || S.q ? 'No covers match.' : 'Nothing here yet. Covers that Sonomill crops, fills, paints or finds show up here.')
         : S.status === 'review' ? (S.kind || S.flag || S.vision ? 'No covers match these filters.' : 'Nothing to review. New AI covers show up here after the night job runs.')
-        : S.status === 'waiting' ? 'The AI queue is empty.' : S.status === 'failed' ? 'No cover has failed.' : 'Nothing here yet.';
+        : S.status === 'flagged' ? 'Nothing flagged. A cover you flag under Ready moves here.' : S.status === 'waiting' ? 'The AI queue is empty.' : S.status === 'failed' ? 'No cover has failed.' : 'Nothing here yet.';
       g.innerHTML = `<div class="calm big crv-empty">${icon(S.status === 'review' ? 'circle-check' : 'image')}<span>${msg}</span>${S.kind || S.flag || S.vision || (S.status === 'applied' && (S.how || S.q)) ? '<button type="button" class="btn sm" id="crv-clear-f">Clear the filters</button>' : ''}</div>`;
     } else g.innerHTML = S.items.map(card).join('');
     $('crv-more').hidden = S.items.length >= S.total;
@@ -294,7 +311,7 @@ export function mount(root) {
     $('crv-bar').hidden = !n;
     $('crv-n').textContent = `${num(n)} selected`;
     const all = $('crv-all');
-    all.hidden = !(S.status === 'review' && S.total > n);
+    all.hidden = !(['review', 'flagged'].includes(S.status) && S.total > n);
     all.textContent = `Select all ${num(S.total)}`;
   }
 
@@ -341,7 +358,7 @@ export function mount(root) {
     }
     if (S.counts) {
       const c = S.counts.status;
-      c.review = Math.max(0, (c.review || 0) - ids.length);
+      c[S.status] = Math.max(0, (c[S.status] || 0) - ids.length);
     }
     cards().forEach((c, j) => { c.dataset.i = j; });
     if (!S.items.length) drawGrid(); else { $('crv-more').hidden = S.items.length >= S.total; drawBar(); }
@@ -369,7 +386,7 @@ export function mount(root) {
         if (ids.length > 50) live(`${action === 'approve' ? 'Writing' : 'Skipping'} ${num(i)} of ${num(ids.length)}`), toast(`${action === 'approve' ? 'Writing' : 'Skipping'} ${num(i)} of ${num(ids.length)}…`, 60000);
         const r = await post(ACT + 'decide', { ids: ids.slice(i, i + 50), action });
         done.push(...r.done); missing.push(...r.missing);
-        if (S.status === 'review') removeIds(r.done.concat(r.not_waiting || []));
+        if (S.status === 'review' || S.status === 'flagged') removeIds(r.done.concat(r.not_waiting || []));
       }
       const word = action === 'approve' ? 'Used' : 'Skipped';
       const msg = `${word} ${done.length === 1 ? 'the cover' : num(done.length) + ' covers'}.` + (missing.length ? ` ${num(missing.length)} songs weren't found in the library.` : '');
@@ -381,6 +398,7 @@ export function mount(root) {
   }
 
   async function undo(ids) {
+    if (ids && ids.flag) { S.last = null; $('crv-undo').hidden = true; await flag(ids.flag, null, null, true); return; }
     if (!ids || !ids.length || S.busy) return;
     S.busy = true; $('crv-undo').hidden = true;
     let ok = 0, err = '';
@@ -394,7 +412,8 @@ export function mount(root) {
     load(true);
   }
 
-  async function flag(ids, issue, anchor) {
+  // A flag is a decision too: the card leaves Ready for Flagged, and clearing it takes the card back. A change of issue stays where it is.
+  async function flag(ids, issue, anchor, undone = false) {
     if (!ids.length) return;
     if (issue === undefined) {
       const items = Object.entries(S.labels.issue).map(([k, t], i) => ({ label: `${i + 1}  ${t}`, onClick: () => flag(ids, k) }));
@@ -403,12 +422,17 @@ export function mount(root) {
       return;
     }
     try {
-      await post(ACT + 'flag', { ids, issue });
-      toast(issue ? `Flagged: ${S.labels.issue[issue]}` : 'Flag cleared');
+      const r = await post(ACT + 'flag', { ids, issue, undo: undone });
+      const leave = issue ? S.status === 'review' : S.status === 'flagged', words = issue ? `Flagged: ${S.labels.issue[issue]}` : undone ? 'Back under Ready' : 'Flag cleared';
+      if (!leave || !issue) toast(words);                       // leaving Ready shows the Undo bar instead
+      live(words);
+      if (undone) return void load(true);
       for (const it of S.items) if (ids.includes(it.id)) it.flag = issue ? { issue, by: 'admin' } : null;
-      const keep = S.cur;
-      drawGrid(); drawHead(); focusCard(keep, false);
-      if (S.counts) S.counts.flagged = S.items.filter(x => x.flag).length;
+      if (leave) removeIds(ids);
+      if (r.counts) { S.counts = r.counts; S.older = r.older || null; }
+      drawHead();
+      if (!leave) { const keep = S.cur; drawGrid(); focusCard(keep, false); }
+      else if (issue) showUndo(words, { flag: ids });
     } catch (e) { toast((e.data && e.data.error) || e.message); }
   }
 
@@ -500,7 +524,7 @@ export function mount(root) {
     if (b.id === 'crv-checks') return checks();
     if (b.id === 'crv-undo-b') return undo(S.last);
     if (b.id === 'crv-old-look') { S.status = 'review'; S.kind = S.flag = S.vision = ''; return load(true); }
-    if (b.id === 'crv-old-use') return useOlder();
+    if (b.id === 'crv-old-use') return useAll();
     const bar = b.dataset.b;
     if (bar) {
       const ids = Array.from(S.sel);
@@ -551,7 +575,7 @@ export function mount(root) {
     if (k === 'ArrowUp') return go(-cols());
     if (k === 'z' || k === 'Z') { e.preventDefault(); return undo(S.last); }
     if (k === 'Escape' && S.sel.size) { e.preventDefault(); S.sel.clear(); drawGrid(); focusCard(S.cur, false); return; }
-    if (k === 'A' && e.shiftKey && S.status === 'review') { e.preventDefault(); S.allIds.forEach(id => S.sel.add(id)); drawGrid(); focusCard(S.cur, false); live(`${num(S.sel.size)} selected`); return; }
+    if (k === 'A' && e.shiftKey && (S.status === 'review' || S.status === 'flagged')) { e.preventDefault(); S.allIds.forEach(id => S.sel.add(id)); drawGrid(); focusCard(S.cur, false); live(`${num(S.sel.size)} selected`); return; }
     if (!it) return;
     if (k === 'Enter' && card) { e.preventDefault(); return compare(S.cur); }
     if (it.status !== 'review') return;

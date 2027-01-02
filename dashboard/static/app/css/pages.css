@@ -227,7 +227,7 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .crv-head .chead { flex-wrap: wrap; }
 .crv-tools { display: flex; gap: var(--s2); margin-left: auto; }
 .crv-tools .btn .i { width: 16px; height: 16px; }
-.crv-states { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s2); margin-top: var(--s4); }
+.crv-states { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s2); margin-top: var(--s4); }
 .crv-states [role="tab"] { display: grid; justify-items: start; gap: 2px; padding: var(--s3) var(--s4); border-radius: var(--r-tile);
   background: var(--surface-2); border: 1px solid transparent; color: var(--text-2); text-align: left; min-height: var(--hit); }
 .crv-states [role="tab"] .fig { font-family: var(--display); font-weight: 600; font-size: var(--fs-figure); line-height: var(--lh-figure);
@@ -242,11 +242,11 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
 .crv-songs { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); align-items: center; justify-content: space-between; margin-top: var(--s4); }
 .crv-songs .seg { min-width: 0; }
 .crv-songs .inp { flex: 0 1 18em; min-width: 0; }
-.crv-old { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; justify-content: space-between; margin-top: var(--s4); padding: var(--s2) var(--s2) var(--s2) var(--s4);
-  border-radius: var(--r-tile); background: var(--surface-2); font-size: var(--fs-small); line-height: var(--lh-small); min-height: var(--hit); }
-.crv-old > span { flex: 1 1 20em; }
-.crv-old-b { display: flex; flex-wrap: wrap; gap: var(--s2); }
-.crv-songs[hidden], .crv-old[hidden], .crv-fd[hidden] { display: none !important; }
+/* new AI covers, ask first or not, with one button for all that wait: the page's own setting, so it stands over the covers */
+.crv-auto { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); align-items: center; justify-content: space-between; margin-top: var(--s4); padding: var(--s3) var(--s4); border-radius: var(--r-tile); background: var(--surface-2); }
+.crv-auto-t { flex: 1 1 20em; min-width: 0; } .crv-auto-t p { margin: 0; font-size: var(--fs-small); line-height: var(--lh-small); font-variant-numeric: tabular-nums; }
+.crv-auto-b { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+.crv-songs[hidden], .crv-auto[hidden], .crv-fd[hidden] { display: none !important; }
 .crv-vis { margin: var(--s2) 0 0; font-size: var(--fs-small); }
 .crv-vis[hidden] { display: none !important; }
 .crv-filters { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); align-items: end; margin-top: var(--s4); }
@@ -318,14 +318,14 @@ a.cv-step:hover { text-decoration: none; background: var(--surface-3); }
   .crv-states [role="tab"] { flex: 0 0 auto; min-width: 104px; scroll-snap-align: start; padding: var(--s2) var(--s3); }
   .crv-states [role="tab"] .fig { font-size: var(--fs-dialog); line-height: var(--lh-dialog); }
   .crv-grid { grid-template-columns: 1fr; }
-  .crv-songs .inp, .crv-old-b { width: 100%; flex: 1 1 100%; } .crv-old { padding: var(--s3); } .crv-old-b .btn { flex: 1; }
+  .crv-songs .inp, .crv-auto-b { width: 100%; flex: 1 1 100%; } .crv-auto-b .btn, .crv-auto-b .seg { flex: 1 1 100%; } .crv-auto-b .seg [role="radio"] { flex: 1; }
   .crv-tools { margin-left: 0; width: 100%; } .crv-tools .btn { flex: 1; }
   .crv-fd { margin-top: var(--s3); }
   .crv-fd > summary { display: inline-flex; list-style: none; cursor: pointer; }
   .crv-sel, .crv-f { width: 100%; } .crv-sel select.inp { width: 100%; min-width: 0; }
   .crv-bar { left: var(--s3); right: var(--s3); transform: none; border-radius: var(--r-card); }
 }
-@media (pointer: coarse), (max-width: 767px) { .crv-old .btn, .crv-songs .inp, .crv-acts .btn, .crv-tools .btn, .crv-bar .btn, .crv-undo .btn, .crv .seg [role="radio"], .crv-sel select.inp { min-height: 44px; } .crv-chk { width: 44px; height: 44px; margin: -10px; } }
+@media (pointer: coarse), (max-width: 767px) { .crv-auto .btn, .crv-songs .inp, .crv-acts .btn, .crv-tools .btn, .crv-bar .btn, .crv-undo .btn, .crv .seg [role="radio"], .crv-sel select.inp { min-height: 44px; } .crv-chk { width: 44px; height: 44px; margin: -10px; } }
 @media (prefers-reduced-motion: reduce) { .crv-card { transition: none; } }
 
 /* ---------- Connections: Settings > Connections (10 Dec 2026, pages/exposuresettings.js; shares .cs, .cs-check, .ly-sub) ----------

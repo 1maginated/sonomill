@@ -66,7 +66,11 @@ def _ai_status(cov):
         return {}
     try:
         from sonomill.covers import ai as cover_ai
-        return cover_ai.status(cov)
+        from sonomill.covers import ai_review as V
+        out, notes = cover_ai.status(cov), V.load_notes(cov)
+        if out.get("review"):                                       # the number Cover review shows under Ready: not the ones an admin flagged
+            out["review"] -= sum(1 for v, s in cover_ai.load_state(cov).items() if s.get("status") == "review" and (notes.get(v) or {}).get("flag"))
+        return out
     except Exception:
         return {}
 

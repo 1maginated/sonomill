@@ -370,9 +370,9 @@ default), and where AI outpaint runs (off, this computer, or ComfyUI on another 
 original thumbnail is kept in `<covers>/orig`, so **Redo covers** can rebuild them all when the settings change
 (`python -m sonomill.covers.router redo` previews, `--apply` writes and keeps each old cover in `<covers>/backup`).
 AI outpaint (Balanced, Best or Custom, with "Where it runs" set) needs ComfyUI. The nightly `cover-ai` job paints the
-waiting covers in the quiet hours, up to the nightly limit; with "Hold AI covers for review" on (the default) they wait under
-**Library > Cover review** until an admin picks Use or Skip. Off, they go into the songs by themselves, except one that shows a
-line. **In songs** on that page lists every cover Sonomill put into a song, also crops, fills, official art and found covers,
+waiting covers in the quiet hours, up to the nightly limit; with New AI covers on "Ask me first" (the default) they wait under
+**Library > Cover review** until an admin picks Use, Skip or Flag, one by one or with **Use all**. On "Use automatically" (on that
+page, and in Settings > Covers) they go into the songs by themselves, except one that shows a line. **In songs** on that page lists every cover Sonomill put into a song, also crops, fills, official art and found covers,
 with an Undo (`<covers>/changes.jsonl` is the record). The old pictures of crops, fills and official art take at most 500 MB in
 `<covers>/backup`; the oldest go first, and then a plain crop of the kept thumbnail stands in for Undo. The default graph (`cover_ai_workflow.json`) uses core nodes and an
 SDXL-style inpainting checkpoint (`"comfyui_checkpoint"`). More than one place can paint at the same time: tick the others

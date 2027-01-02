@@ -331,10 +331,10 @@ class SwitchTest(Base):
         A.run(self.cov, log=lambda *_: None, lib=self.lib)
         self.assertTrue(all(apic(p) == self.old for p in songs.values()))
         old = V.older(V.items(self.cov), since)
-        self.assertEqual((old["n"], sorted(old["todo"]), old["ok"]), (4, sorted(songs), []))
-        self.assertEqual(V.measure(old["todo"], self.cov), {"done": 4})
+        self.assertEqual((old["n"], sorted(old["todo"]), old["ok"]), (3, ["bad", "good", "lost"], []))   # "mine" was judged by hand
+        self.assertEqual(V.measure(old["todo"], self.cov), {"done": 3})
         old = V.older(V.items(self.cov), since)
-        self.assertEqual((old["todo"], old["ok"], old["held"]), ([], ["good"], 3))
+        self.assertEqual((old["todo"], old["ok"], sorted(old["held"])), ([], ["good"], ["bad", "lost"]))
         self.assertTrue(all(apic(p) == self.old for p in songs.values()))        # measuring writes nothing
         V.decide(old["ok"], "approve", self.cov, self.lib)
         self.assertEqual([v for v in songs if apic(songs[v]) != self.old], ["good"])
@@ -405,14 +405,31 @@ class PageTest(Base):
     def test_the_row_about_older_covers(self):
         self.song("w1")
         self.painted("w1")
-        self.assertIsNone(self.ask()[1]["older"])                               # everything waits: nothing to say
+        wants = {"n": 1, "todo": ["w1"], "ok": [], "held": []}
+        self.assertEqual(self.ask()[1]["older"], dict(wants, auto=False))       # "Use all" is there while new ones wait for a yes too
         S.save({"hold_ai_for_review": False})
-        self.assertEqual(self.ask()[1]["older"], {"n": 1, "todo": ["w1"], "ok": [], "held": 0})
+        self.assertEqual(self.ask()[1]["older"], dict(wants, auto=True))
         code, r = self.ask("measure", ids=["w1"])
-        self.assertEqual((code, r["older"]), (200, {"n": 1, "todo": [], "ok": ["w1"], "held": 0}))
+        self.assertEqual((code, r["older"]), (200, {"n": 1, "todo": [], "ok": ["w1"], "held": [], "auto": True}))
         self.assertEqual(self.ask("measure")[0], 400)
         with mock.patch("sonomill.covers.vision.model_name", return_value=""):
             self.assertEqual(self.P.get()["data"]["older"]["ok"], ["w1"])
+        self.painted("w2")                                                      # made since the switch: not one of the older ones
+        V.decide(["w1"], "approve", self.cov, self.lib)
+        self.assertIsNone(self.ask()[1]["older"])
+
+    def test_use_all_covers_everything_that_waits_but_what_an_admin_flagged(self):
+        for vid, img in (("w1", CLEAN), ("w2", LINED), ("w3", CLEAN)):
+            self.song(vid)
+            self.painted(vid, img)
+        r = self.ask("flag", ids=["w3"], issue="odd_faces")[1]
+        self.assertEqual((r["counts"]["status"]["review"], r["counts"]["status"]["flagged"], r["older"]["n"]), (2, 1, 2))
+        r = self.ask("measure", ids=r["older"]["todo"])[1]["older"]
+        self.assertEqual((r["todo"], r["ok"], r["held"], r["auto"]), ([], ["w1"], ["w2"], False))
+        self.assertEqual(self.ask(status="flagged")[1]["all_ids"], ["w3"])
+        self.assertEqual(sorted(self.ask(status="review")[1]["all_ids"]), ["w1", "w2"])
+        r = self.ask("flag", ids=["w3"], issue=None, undo=True)[1]              # Undo on the page
+        self.assertEqual((r["counts"]["status"].get("flagged", 0), r["older"]["n"]), (0, 3))
 
     def test_pictures_of_covers_the_ai_never_saw(self):
         for which in ("backup", "now", "orig"):
