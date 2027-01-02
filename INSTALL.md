@@ -73,8 +73,9 @@ settings turn on *Start Docker Desktop when you sign in*. Linux: [Docker Engine]
 and `sudo systemctl enable --now docker`.
 
 **2. Get the two files and set your folders.** They come with the newest release, already set to use its ready-made image.
-On a Raspberry Pi or another ARM machine, use [Build the image yourself](#build-the-image-yourself) for this step: the
-ready-made image is for Intel and AMD computers.
+Releases after 0.5.0 have that image for Intel and AMD computers and for 64-bit ARM ones (a Raspberry Pi 4 or 5 with a 64-bit
+system, Apple silicon Macs, some NAS models). If Docker says there is no image for your computer, use
+[Build the image yourself](#build-the-image-yourself) for this step.
 
 Windows PowerShell:
 
@@ -157,9 +158,8 @@ the sync runs every 8 minutes by itself (`python scheduler.py list` shows every 
 
 ### Build the image yourself
 
-For ARM machines (a Raspberry Pi, some NAS models, Apple silicon Macs), for changing the code, and for the playlist box
-(`audiomuse/`), get the whole repository instead of the two files. You need [git](https://git-scm.com/downloads). ARM is
-[not tested yet](docs/FAQ.md).
+For changing the code, for the playlist box (`audiomuse/`), and for version 0.5.0 or older on an ARM machine, get the whole
+repository instead of the two files. You need [git](https://git-scm.com/downloads).
 
 ```sh
 git clone https://github.com/1maginated/sonomill

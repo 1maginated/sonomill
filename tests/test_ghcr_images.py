@@ -65,6 +65,22 @@ class Workflow(unittest.TestCase):
         self.assertIn("tag: ${{ steps.publish.outputs.tag }}", beta)
         self.assertIn('echo "tag=$TAG" >> "$GITHUB_OUTPUT"', beta)
 
+    def test_built_on_intel_and_on_arm_and_the_tags_move_only_when_both_are_there(self):
+        self.assertIn("{arch: amd64, os: ubuntu-latest}", self.wf)
+        self.assertIn("{arch: arm64, os: ubuntu-24.04-arm}", self.wf)
+        build, tags = self.wf.split("\n  tags:\n")
+        self.assertIn('docker push "$image:${TAG#v}-$ARCH"', build)
+        self.assertNotIn("image_tags.py \"$TAG\"", build)          # latest and beta are not touched here
+        self.assertTrue(tags.startswith("    needs: image\n"))
+        self.assertIn('-t "$image:$t" "$image:${TAG#v}-amd64" "$image:${TAG#v}-arm64"', tags)
+
+    def test_the_build_refuses_anything_but_a_release_tag(self):
+        pattern = re.search(r'\[\[ "\$TAG" =~ (\S+) \]\]', self.wf).group(1)
+        for good in ("v0.3.1", "v0.3.1-beta.13"):
+            self.assertRegex(good, pattern)
+        for bad in ("0.3.1", "v0.3", "v0.3.1-rc.1", "v0.3.1; rm -rf /", "latest"):
+            self.assertNotRegex(bad, pattern)
+
     def test_package_write_only_inside_the_job(self):
         self.assertIn("permissions:\n  contents: read\n", self.wf)
         self.assertIn("    permissions:\n      contents: read\n      packages: write\n", self.wf)

@@ -47,8 +47,9 @@ machines where you do not want Docker; you run Navidrome yourself. Both are in [
 
 ## Does it work on a Raspberry Pi or another ARM board?
 
-The core is Python plus ffmpeg, so it should, but nobody has tested it on a Pi yet. If you try, please open an issue
-with what happened. The playlist box needs AudioMuse-AI, which needs an x86 CPU with AVX2 or ARM64.
+It should on a 64-bit one, like a Raspberry Pi 4 or 5 with a 64-bit system. Releases after 0.5.0 have a ready-made image for
+ARM, and the install is tried on an ARM computer at GitHub, but nobody has told us about a real Pi yet. If you try, please
+open an issue with what happened. The playlist box needs AudioMuse-AI, which needs an x86 CPU with AVX2 or ARM64.
 
 ## Does it phone home?
 

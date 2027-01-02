@@ -1,5 +1,7 @@
 # Docker images on GHCR (16 Dec 2026): builds the Sonomill image (Dockerfile) for a release tag and pushes it to
 # ghcr.io/1maginated/sonomill, so a Docker install can pull it instead of building it (INSTALL.md, docs/UPDATING.md).
+# Two computers build it, Intel/AMD and ARM (a Raspberry Pi, Apple silicon; 2 Jan 2027), each on a machine of its own kind; then one
+# tag is made of both, and Docker picks the right one. The tags people use only move once both are there.
 # Called by the Release workflow after a stable release and by the Beta workflow after each Beta pre-release; run it by
 # hand (Actions > Images > Run workflow) to build a tag again, like the releases made before this workflow existed.
 # Image tags (.github/scripts/image_tags.py): the version (0.3.1, 0.3.1-beta.6), latest for the newest stable release and
@@ -25,8 +27,55 @@ concurrency:
   cancel-in-progress: false
 jobs:
   image:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - {arch: amd64, os: ubuntu-latest}
+          - {arch: arm64, os: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Build the image
+        env:
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || { echo "not a release tag: $TAG"; exit 2; }
+          image="ghcr.io/${REPO,,}"
+          docker build \
+            --build-arg "SONO_BUILD=${TAG#v}" \
+            --label "org.opencontainers.image.source=https://github.com/$REPO" \
+            --label "org.opencontainers.image.title=Sonomill" \
+            --label "org.opencontainers.image.description=Turns your playlists into a clean, tagged Navidrome library, with daily mixes and recommendations" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            --label "org.opencontainers.image.version=${TAG#v}" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+            -t "$image:${TAG#v}-$ARCH" .
+      - name: Push this computer's half to GHCR
+        env:
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+          ARCH: ${{ matrix.arch }}
+          ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/${REPO,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker push "$image:${TAG#v}-$ARCH"
+          docker logout ghcr.io
+  tags:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       packages: write
@@ -49,22 +98,7 @@ jobs:
             python .github/scripts/image_tags.py "$TAG"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
-      - name: Build the image
-        env:
-          TAG: ${{ inputs.tag }}
-          REPO: ${{ github.repository }}
-        run: |
-          image="ghcr.io/${REPO,,}"
-          docker build \
-            --build-arg "SONO_BUILD=${TAG#v}" \
-            --label "org.opencontainers.image.source=https://github.com/$REPO" \
-            --label "org.opencontainers.image.title=Sonomill" \
-            --label "org.opencontainers.image.description=Turns your playlists into a clean, tagged Navidrome library, with daily mixes and recommendations" \
-            --label "org.opencontainers.image.licenses=MIT" \
-            --label "org.opencontainers.image.version=${TAG#v}" \
-            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
-            -t "$image:${TAG#v}" .
-      - name: Push to GHCR
+      - name: One tag for both computers
         env:
           TAG: ${{ inputs.tag }}
           REPO: ${{ github.repository }}
@@ -75,7 +109,11 @@ jobs:
           image="ghcr.io/${REPO,,}"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
           for t in $TAGS; do
-            docker tag "$image:${TAG#v}" "$image:$t"
-            docker push "$image:$t"
+            docker buildx imagetools create \
+              --annotation "index:org.opencontainers.image.source=https://github.com/$REPO" \
+              --annotation "index:org.opencontainers.image.description=Turns your playlists into a clean, tagged Navidrome library, with daily mixes and recommendations" \
+              --annotation "index:org.opencontainers.image.licenses=MIT" \
+              -t "$image:$t" "$image:${TAG#v}-amd64" "$image:${TAG#v}-arm64"
           done
+          docker buildx imagetools inspect "$image:${TAG#v}"
           docker logout ghcr.io

@@ -56,8 +56,9 @@ Then, in a browser:
 **Already have a music library?** Read [the guide for existing libraries](https://1maginated.github.io/sonomill/guides/existing-library/)
 first; it shows what Sonomill does to your files.
 
-**Raspberry Pi, an ARM NAS or an Apple silicon Mac?** The ready-made image (`ghcr.io/1maginated/sonomill`) is for Intel and
-AMD computers. [INSTALL.md](INSTALL.md#a-docker-recommended) shows how to build your own from the code.
+**Raspberry Pi, an ARM NAS or an Apple silicon Mac?** Releases after 0.5.0 have a ready-made image
+(`ghcr.io/1maginated/sonomill`) for 64-bit ARM as well as for Intel and AMD. For 0.5.0,
+[build your own](INSTALL.md#build-the-image-yourself) from the code.
 
 **Without Docker:** [INSTALL.md, section B](INSTALL.md#b-pipx-no-docker) goes from a clean Windows or Linux to the first song
 with pipx.
