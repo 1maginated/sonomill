@@ -134,6 +134,13 @@ def _public(handler, web):
     return _PAGE["v"]
 
 
+def lasting(handler, web):
+    """Where to put this page on a home screen or a taskbar, since an installed page keeps its address (roadmap 79f): You on the lasting
+    address, or None when there is none. The browser compares it with where it is. ?funnel keeps the page from moving on by itself."""
+    at = _public(handler, web)
+    return at and at + ("?funnel" if (urllib.parse.urlsplit(at).hostname or "").endswith(".ts.net") else "") + "#/you"
+
+
 def view(handler, session, web, admin):
     from sonomill.core import users
     uid = session["user"]["uid"]

@@ -139,8 +139,11 @@
     };
     img.src = url;
   }
+  const BARS = ["light", "dark"].map((t) => document.querySelector(`meta[name="theme-color"][media*="${t}"]`)).filter(Boolean).map((el) => [el, el.content]);
   function apply() {
     if (L.theme === "auto") root.removeAttribute("data-theme"); else root.dataset.theme = L.theme;
+    // the frame of an installed window takes its colour from here; the two colours are index.html's, for a light and a dark device
+    BARS.forEach(([el, own], i) => { el.content = L.theme === "auto" ? own : BARS[L.theme === "dark" ? 1 : 0][1]; });
     root.toggleAttribute("data-large", !!L.large);
     root.toggleAttribute("data-calm", !!L.calm);
     const url = wallUrl(), m = phoneUrl();

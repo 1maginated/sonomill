@@ -234,6 +234,7 @@ function start() {
   if (window.SonoTwoStep && window.SonoTwoStep.wanted(ME)) return show("you", { focus: false });   // 22 Dec 2026 (roadmap 56)
   if (ME.user.listener && ME.onboarding.enabled && !ME.onboarding.done) return onbStart();
   if (ME.user.listener && window.SonoListens && window.SonoListens.asked()) return window.SonoListens.open();   // ?youtube, from Get started
+  if (window.SonoInstall) window.SonoInstall.start();
   if (sharedSong()) return;
   if (openPlace(placeOf(location.hash))) return;
   show(ME.user.listener ? "home" : (ME.user.is_admin ? "admin" : "me"), { focus: false });
@@ -768,7 +769,7 @@ async function goDirect() {
   let tried = false;
   try {
     const r = await (await fetch(U("/api/route"), { cache: "no-store" })).json();
-    if (!r.direct) return false;
+    if (!r.direct || new URL(r.direct).host === location.host) return false;      // none, or this is the direct address already
     tried = true;
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 2000);
     const p = await fetch(r.direct + "api/ping", { mode: "cors", cache: "no-store", signal: ctl.signal });

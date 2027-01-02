@@ -1141,7 +1141,9 @@ with any check still to run on the server named.
     - 79i. What other players have, in this order: sort Up next, Play last and what played before (**built** 1 Jan 2027); words that move along (**built** 1 Jan 2027); even
       loudness (**built** 1 Jan 2027); take back Not for me (**built** 1 Jan 2027); the queue on another device (**built** 1 Jan 2027); songs kept on the device (not for now, reason in the plan); speed (**built** 1 Jan 2027).
       The list, the reasons and what is left out are in the plan. (Should for the first four, Could for the rest)
-    - 79f. Windows: the same page, installed. (Could)
+    - 79f. On a taskbar or a home screen, opening like an app (owner, 2 Jan 2027: "launched directly from the homescreen"): an offer on Home and You for
+      Windows, Mac, Linux, Android, iPhone and iPad, one window, shortcuts on its icon. **Built** 2 Jan 2027. Left **[owner]**: add it on a real
+      iPhone and on Windows. (Should)
     - 79g. Android, only if the player is used daily **[owner]**. (Could)
     - 79j. Popular here: a row of what this server's listeners play most, counting only those who agree, once four do. Planned (31 Dec) in
       docs/designs/hits-79j.md, with the choices that are the owner's **[owner]**. First a count on the server **[PC]**. (Could)

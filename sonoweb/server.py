@@ -1128,6 +1128,10 @@ class Handler(BaseHTTPRequestHandler):
         # 30 Nov 2026: was no-store, so every visit fetched every file again over Funnel. Now the browser keeps them and
         # asks "changed?" each time (no-cache + ETag): an unchanged file costs one tiny 304, an edit still shows at once.
         data = p.read_bytes()
+        if p.suffix == ".webmanifest" and "Android" in (self.headers.get("User-Agent") or ""):
+            # 2 Jan 2027 (roadmap 79f): on a computer a second start brings the open window to the front. Android already keeps to one, and
+            # whether a shared song reaches the page that way was never tried on a phone, so there it opens the page as before.
+            data = json.dumps({k: v for k, v in json.loads(data).items() if k != "launch_handler"}).encode()
         if rel == "index.html":
             # 1 Dec 2026 (fresh-install test): Tailscale answers https://pc.ts.net/sonomill (no slash) with this page, and the
             # browser then resolved "static/app.js" to /static/app.js on Navidrome. A <base> naming the publishing path makes
@@ -1450,6 +1454,9 @@ class Handler(BaseHTTPRequestHandler):
             if self._via_proxy() and ts_name(host) and len(OWN_TS_NAMES) < 8:
                 OWN_TS_NAMES.add(host)
             return direct_route(self.headers.get("Host") or "")
+        if path == "/api/install":                                    # 2 Jan 2027 (roadmap 79f): an app keeps the address it was made at
+            self._session()
+            return {"at": listenweb.lasting(self, S.web())}
         if path == "/api/ping":                                       # the probe from the Funnel page (CORS for that page only)
             raise _Ping()
         if path == "/api/reset/status":                               # 14 Dec 2026 (item 27): no sign-in needed

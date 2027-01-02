@@ -19,7 +19,9 @@
   let S = empty(), who = "", mine = { orbit: true, share: "balanced", even: true }, live = false;
   let loaded = false, want = false, waiting = false, told = 0, last = 0, clock = 0, tries = 0, failed = 0, since = 0, filling = null, round = 0, sleep = 0, sent = Promise.resolve();
   let vol = 1, muted = false;
-  const listeners = [];
+  // the song is the name of the tab, and of the window on a taskbar; paused, it is Sonomill again
+  const titled = () => { const t = live && want && S.now ? S.now.title + (S.now.artist ? " by " + S.now.artist : "") : "Sonomill"; if (document.title !== t) document.title = t; };
+  const listeners = [titled];
   const tellAll = (what) => { for (const f of listeners) f(what); };
   const name = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
   const key = () => "sono.player@" + who;
