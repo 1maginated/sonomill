@@ -1,7 +1,7 @@
 // mixes.js - a list's own page, #/list/<id> (30 Dec 2026, roadmap 79; before that a small window, 14 Dec 2026, roadmap item 28a).
 // Server side: sonoweb/playlistweb.py. Anything with data-mix="<playlist id>" opens it: the songs with a heart and a menu each, "Keep a
 // copy" (a playlist of your own that Sonomill's next run won't replace) and, where Navidrome shares this page's host name, a way to
-// open the list there. On Sonomill's own mixes, "More like this" / "Less like this" steer the next mixes (item 28b,
+// open the list there. On Sonomill's own mixes, "More mixes like this" / "Fewer mixes like this" steer the next mixes (item 28b,
 // sonoweb/mixfeedback.py), and "Refresh now" asks for a new draw of a Daily mix today (item 28c, mixrefresh.py). On a playlist of
 // your own a song can be taken out. Everything runs with your own login.
 // The rows of songs are drawn here for Library's songs, artists and albums too (shelf.js): <ol class="songs">, whose songsOf says what list it is.
@@ -86,8 +86,8 @@
         <button type="button" data-keep aria-expanded="false" aria-controls="mixKeep"${m.songs.length ? "" : " disabled"}>${icon("copy")}Keep a copy</button>
         ${m.refresh ? `<button type="button" data-refresh ${m.refresh.pending || !m.refresh.left ? "disabled" : ""}>${icon("again")}<span>${m.refresh.pending ? "Refreshing..." : "Refresh now"}</span></button>` : ""}
         ${mix ? `<div class="seg listvote" role="group" aria-label="Steer your next mixes">
-          <button type="button" data-vote="more" aria-pressed="${m.vote === "more"}">More like this</button>
-          <button type="button" data-vote="less" aria-pressed="${m.vote === "less"}">Less like this</button></div>` : ""}
+          <button type="button" data-vote="more" aria-pressed="${m.vote === "more"}">More mixes like this</button>
+          <button type="button" data-vote="less" aria-pressed="${m.vote === "less"}">Fewer mixes like this</button></div>` : ""}
         ${nav ? `<a class="as-btn wideonly" href="${e2(nav)}" target="_blank" rel="noopener">Open in Navidrome</a>` : ""}
         ${mix || nav || m.kind === "box" ? `<button type="button" class="dots${m.kind === "box" ? "" : " phoneonly"}" data-listmenu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${e2(L().nameOf(m))}">${icon("dots")}</button>` : ""}</div>`;
     el.innerHTML = top(L().nameOf(m), e2(about(m)), m.cover, acts) + `
@@ -118,7 +118,7 @@
         <span class="snum" aria-hidden="true">${n}</span><span class="sart">${L().cover(s.cover)}<span class="smark" aria-hidden="true">${icon("play")}${icon("pause")}</span></span>
         <span class="what"><b>${e2(s.title)}</b><span>${e2(s.artist)}</span></span>
         <span class="splayed">${e2(fact)}</span><span class="stime">${mmss(s.duration)}</span>
-        <button type="button" class="heart" aria-pressed="${!!s.loved}" aria-label="Love ${e2(s.title)}">${icon("heart")}</button>
+        <button type="button" class="heart" aria-pressed="${!!s.loved}" data-love="${e2(s.id)}" aria-label="Love ${e2(s.title)}">${icon("heart")}</button>
         <button type="button" class="dots" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${e2(s.title)}">${icon("dots")}</button></li>`;
   }
   // The list a row or a page's button belongs to: {id, name, kind, songs}. It hangs on the <ol>, so rows that are kept or moved keep it
@@ -164,19 +164,8 @@
   }
 
   // ------------------------------------------------------------------------------------------ a song: heart, menu, out of the list
-  async function love(s, li) {
-    const b = $l(".heart", li);
-    const show1 = (yes) => { s.loved = yes; if (b) b.setAttribute("aria-pressed", String(yes)); if (window.SonoShelf) window.SonoShelf.loved(s.id, yes); };
-    // at once; the server hears the last press, one at a time, and a "no" goes back to what it has
-    s.loved = !!s.loved;
-    if (!s.sending) s.sent = s.loved;
-    show1(!s.loved);
-    if (s.sending) return;
-    s.sending = true;
-    try { while (s.loved !== s.sent) { const on = s.loved; await call("/api/home/love", { id: s.id, on }); s.sent = on; } }
-    catch (x) { show1(s.sent); say(x.message); }
-    finally { s.sending = false; }
-  }
+  // a heart was pressed, here or in the player (love.js): the lists on the page remember it, for when their rows are drawn again
+  if (window.SonoLove) window.SonoLove.on((id, on) => { for (const ol of document.querySelectorAll(".songs")) for (const s of (ol.songsOf && ol.songsOf.songs) || []) if (s.id === id) s.loved = on; });
   function takeOut(m, s, at) {
     const paint = (out) => { s.out = out; if (NOW !== m) return; const li = $l(`#listSongs [data-at="${at}"]`); if (li) li.hidden = out; count(m); return li; };
     // where it stands now: songs before it that are already out don't count any more
@@ -203,7 +192,7 @@
     const p = player(), items = p ? [{ icon: "play", label: "Play", run: () => { const st = p.get(); if (here(st, m) && st.now.id === s.id && st.playing) return; play(m, at); } },
       ...window.SonoPlayerQueue.after(s)] : [];
     items.push({ icon: "add", label: "Add to a playlist", run: () => window.SonoAddTo.open(s.id, s.title + (s.artist ? " - " + s.artist : ""), $l(".dots", li)) },
-      { icon: "heart", label: s.loved ? "Take the heart away" : "Love", run: () => love(s, li) });
+      { icon: "heart", label: s.loved ? "Take the heart away" : "Love", run: () => window.SonoLove.set(s.id, !s.loved) });
     if (p) items.push({ icon: "orbit", label: "Start a station from this", run: () => p.playStation({ song: s.id, label: s.title }, s) });
     const who = (s.people || []).slice(0, 3).filter((a) => m.id !== "artist/" + a.id), album = s.album_id && m.id !== "album/" + s.album_id;
     if (who.length || album || s.artist) items.push(null);
@@ -221,7 +210,7 @@
   function listMenu(opener) {
     const m = NOW; if (!m) return;
     const nav = navidromeLink(m.id), mix = m.kind !== "other" && m.kind !== "box", items = [];
-    if (mix) for (const v of ["more", "less"]) items.push({ icon: v, label: v === "more" ? "More like this" : "Less like this", on: m.vote === v, run: () => vote(m, v) });
+    if (mix) for (const v of ["more", "less"]) items.push({ icon: v, label: v === "more" ? "More mixes like this" : "Fewer mixes like this", on: m.vote === v, run: () => vote(m, v) });
     const r = $l("[data-refresh]", body());
     if (m.refresh && r && !r.disabled) items.push(null, { icon: "again", label: "Refresh now", run: () => r.click() });
     if (nav) items.push(null, { icon: "link", label: "Open in Navidrome", run: () => window.open(nav, "_blank", "noopener") });
@@ -303,7 +292,6 @@
     else if (b.hasAttribute("data-playlist")) play(listOf(b), null);
     else if (b.hasAttribute("data-shuffle")) play(b.dataset.shuffle ? $l(b.dataset.shuffle, document).songsOf : listOf(b), null, true);
     else if (b.hasAttribute("data-playsong")) play(listOf(b), +b.closest("[data-at]").dataset.at);
-    else if (b.classList.contains("heart")) { const li = b.closest("[data-at]"); const m = li && listOf(li); if (m) love(m.songs[+li.dataset.at], li); }
   });
   for (const root of ["listBody", "library", "artist", "album", "home"].map((id) => document.getElementById(id))) {
     if (!root) continue;

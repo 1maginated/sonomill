@@ -11,7 +11,7 @@
   let box = null, redraw = () => {}, tell = () => {}, d = null;
 
   const songOf = (li) => (g()[li.dataset.l] || [])[+li.dataset.i];
-  const plain = ({ id, title, artist, duration, cover }) => ({ id, title, artist, duration, cover });
+  const plain = ({ id, title, artist, duration, cover, loved, starred }) => ({ id, title, artist, duration, cover, loved: loved ?? starred });
   const nameOf = (list, st = g()) => (list === "next" ? "Up next" : list === "list" && st.of ? st.of.name : "your station");
 
   // ------------------------------------------------------------------------------------------ the same two lines in every song's menu (mixes.js, Find, here)

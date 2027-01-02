@@ -1760,7 +1760,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ApiError(503, "The music server isn't answering. Try again in a minute.")
                     from sonoweb import shelf
                     shelf.loved(s["user"], sid, body.get("on") is not False)
-                    return {"ok": True, "message": "Removed from your loved songs." if body.get("on") is False else "Loved."}
+                    return {"ok": True, "message": "Taken out of your loved songs." if body.get("on") is False else "Added to your loved songs, in your music apps too."}
                 if path == "/api/home/discovery/choose":             # 20 Dec 2026 (item 68): Keep / Not for me on a pick
                     choice = str(body.get("choice") or "")
                     msg = mydash.discovery_choose(uid, str(body.get("id") or "")[:20], choice)
