@@ -92,7 +92,7 @@ def main():
     check("a new admin lands on Get started", me.get("setup_first"), me)
     code, html = call(PAGE + "/admin/")
     check("the Admin tab opens", code == 200 and "<html" in html, html)
-    code, d = call(PAGE + "/admin/api/action/listeners/link_me", {"password": PW})
+    code, d = call(PAGE + "/admin/api/action/listeners/link_me", {"password": PW, "confirm": True})
     check("This is me", code == 200, d)
 
     def step(name):
