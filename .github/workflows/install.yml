@@ -44,7 +44,6 @@ jobs:
           docker run --rm --entrypoint sh sonomill:local -c 'set -e; uname -m; python --version; ffmpeg -version | head -1; ffprobe -version | head -1; restic version; rclone version | head -1; yt-dlp --version; deno --version | head -1'
       - name: Start it the way INSTALL.md says
         run: |
-          sudo apt-get install -y -q ffmpeg > /dev/null
           cp .env.example .env
           sed -i "s/^PUID=.*/PUID=$(id -u)/; s/^PGID=.*/PGID=$(id -g)/" .env
           docker compose up -d
@@ -70,6 +69,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install it the way INSTALL.md says
         run: |
+          sudo apt-get update -q > /dev/null
           sudo apt-get install -y -q ffmpeg restic rclone pipx > /dev/null
           pipx install .
           sonomill setup

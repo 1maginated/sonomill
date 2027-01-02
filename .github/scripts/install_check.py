@@ -84,8 +84,10 @@ def main():
     for title, artist, hz in SONGS:
         f = MUSIC / ("%s - %s.mp3" % (artist, title))
         f.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=%d:duration=95" % hz, "-metadata", "title=" + title,
-                        "-metadata", "artist=" + artist, "-metadata", "album=" + title, "-b:a", "128k", str(f)], check=True)
+        made = subprocess.run([*SONOMILL[:-1], "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=%d:duration=95" % hz, "-metadata",
+                               "title=" + title, "-metadata", "artist=" + artist, "-metadata", "album=" + title, "-b:a", "128k", "-f", "mp3", "-"],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, check=True)
+        f.write_bytes(made.stdout)
 
     code, me = call(PAGE + "/api/login", {"username": WHO, "password": PW})
     check("signing in on the listener page", code == 200 and me["user"]["is_admin"] and me["admin_dashboard"], me)
