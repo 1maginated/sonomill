@@ -1,0 +1,30 @@
+name: ARM try
+on:
+  push:
+    branches: [claude/arm-try]
+permissions:
+  contents: read
+jobs:
+  join:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          docker run -d -p 5000:5000 registry:2
+          image=localhost:5000/try; REPO=1maginated/sonomill
+          for a in amd64 arm64; do
+            docker pull --platform linux/$a alpine:3.22
+            docker tag alpine:3.22 $image:1-$a
+            docker push --platform linux/$a $image:1-$a || docker push $image:1-$a
+          done
+          docker buildx version
+          for t in 1 beta; do
+            docker buildx imagetools create \
+              --annotation "index:org.opencontainers.image.source=https://github.com/$REPO" \
+              --annotation "index:org.opencontainers.image.description=Turns your playlists into a clean, tagged Navidrome library, with daily mixes and recommendations" \
+              --annotation "index:org.opencontainers.image.licenses=MIT" \
+              -t "$image:$t" "$image:1-amd64" "$image:1-arm64"
+          done
+          docker buildx imagetools inspect $image:beta
+          docker buildx imagetools inspect --raw $image:beta
+          docker run --rm $image:beta uname -m
