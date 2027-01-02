@@ -78,6 +78,10 @@ publish, so nobody builds or pushes an image by hand. Each image gets these tags
 - `latest`, the newest stable release (what a server on the stable channel installs);
 - `beta`, the newest release of either kind (what a server on the Beta channel installs).
 
+Two computers build it since 2 Jan 2027, one Intel and one ARM, and push `0.3.1-amd64` and `0.3.1-arm64`. Then the tags above are
+made of both, and Docker picks the one for the computer that pulls. If either build fails, none of the tags above moves: run the
+workflow again for that tag.
+
 Building an older tag again (Actions > Images > Run workflow, type the tag) refreshes only its version tag, so `latest`
 and `beta` never go backwards. Use it to give a release made before 16 Dec its image, like `v0.3.0`.
 
