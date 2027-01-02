@@ -1,0 +1,1 @@
+- Support: the repository, README and website now have a GitHub Sponsors link for anyone who wants to thank the author.
