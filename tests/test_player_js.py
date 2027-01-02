@@ -75,6 +75,11 @@ class Lists(unittest.TestCase):
             out.start = m.start; out.waiting = ids("station").length; out.label = g().start.label; await finish(); out.next = [g().from, g().playing]""")
         self.assertEqual(out, {"now": ["x", True], "start": {"song": "x"}, "waiting": 20, "label": "T x", "next": ["station", True]})
 
+    def test_the_tab_has_the_name_of_the_song_that_plays(self):
+        out = run("""document.title = "Sonomill"; await begin(); out.before = document.title; P.play(song("x")); await settle(); out.on = document.title;
+            P.toggle(); out.paused = document.title; P.toggle(); await settle(); P.stop(); out.off = document.title""")
+        self.assertEqual(out, {"before": "Sonomill", "on": "T x by A", "paused": "Sonomill", "off": "Sonomill"})
+
     def test_with_keep_playing_off_it_plays_alone(self):
         out = run("""await begin(); P.setKeep(false); P.play(song("x")); await settle(); out.a = [g().now.id, ids("station")]; await finish(); out.b = [g().now.id, g().playing]""")
         self.assertEqual(out, {"a": ["x", []], "b": ["x", False]})

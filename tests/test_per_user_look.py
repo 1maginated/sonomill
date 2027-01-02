@@ -34,7 +34,8 @@ const root = {
   hasAttribute: (n) => attrs.has(n),
 };
 globalThis.window = globalThis;
-globalThis.document = { documentElement: root, baseURI: "https://example.test/sonomill/", querySelectorAll: () => [] };
+const METAS = [{ content: "light-bar" }, { content: "dark-bar" }];
+globalThis.document = { documentElement: root, baseURI: "https://example.test/sonomill/", querySelectorAll: () => [], querySelector: (s) => METAS[s.includes("dark") ? 1 : 0] };
 globalThis.Image = class { set src(v) { this._src = v; } };
 const state = () => ({ wall: attrs.has("data-wall"), wallUrl: props.get("--wall") || "", theme: root.dataset.theme || "auto",
   keys: Object.fromEntries(_mem) });
@@ -72,6 +73,11 @@ class ListenerLookIsPerUser(unittest.TestCase):
         self.assertEqual(r["david"]["wallUrl"], "")
         self.assertEqual(r["david"]["theme"], "auto")
         self.assertTrue(r["back"]["wall"], "Milique gets their own wallpaper back after signing in again")
+
+    def test_the_frame_of_an_installed_window_follows_the_picked_theme(self):
+        r = self.look("""const bars = () => METAS.map((m) => m.content); SonoLook.use("david"); out.auto = bars();
+          SonoLook.set("theme", "dark"); out.dark = bars(); SonoLook.set("theme", "light"); out.light = bars(); SonoLook.set("theme", "auto"); out.again = bars();""")
+        self.assertEqual(r, {"auto": ["light-bar", "dark-bar"], "dark": ["dark-bar"] * 2, "light": ["light-bar"] * 2, "again": ["light-bar", "dark-bar"]})
 
     def test_signed_out_page_is_plain_and_forgets_who(self):
         r = self.look("""SonoLook.use("milique"); SonoLook.use(""); out.s = state();""",

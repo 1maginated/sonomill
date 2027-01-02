@@ -256,7 +256,7 @@ import vm from 'node:vm';
 const src = readFileSync(process.env.PAGE, 'utf8'), kept = {}, calls = [];
 const go = src.slice(src.indexOf('async function goDirect()'), src.indexOf('function onbPreview()'));
 const box = m => ({ getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; } });
-const ctx = { location: { hostname: 'pc.tail1.ts.net', search: '', hash: '', replace() {} }, sessionStorage: box({}), localStorage: box(kept), U: p => p,
+const ctx = { URL, location: { hostname: 'pc.tail1.ts.net', host: 'pc.tail1.ts.net:12813', search: '', hash: '', replace() {} }, sessionStorage: box({}), localStorage: box(kept), U: p => p,
   AbortController, setTimeout, clearTimeout, Date, String, console, matchMedia: () => ({ matches: !!process.env.APP }),
   fetch: async u => { calls.push(u); if (u === '/api/route') return { json: async () => ({ direct: process.env.DIRECT || null }) }; throw new Error('no way through'); } };
 vm.runInNewContext(go + '\nglobalThis.go = goDirect;', ctx);
@@ -280,6 +280,10 @@ class Direct(Tmp):
         d = "https://pc.example:8443/"
         self.assertEqual(self.go(DIRECT=d), {"r": [False, False], "calls": ["/api/route", d + "api/ping"]})
         self.assertEqual(len(self.go(DIRECT=d, LATER="1")["calls"]), 4)
+
+    def test_the_direct_page_does_not_move_to_itself(self):
+        """2 Jan 2027: it did, by reading the code, and a page that replaces itself with its own address loads for ever."""
+        self.assertEqual(self.go(DIRECT="https://pc.tail1.ts.net:12813/sonomill/")["calls"], ["/api/route", "/api/route"])
 
     def test_no_direct_path_is_not_remembered(self):
         self.assertEqual(self.go()["calls"], ["/api/route", "/api/route"])
