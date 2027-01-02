@@ -1,0 +1,109 @@
+# Installs Sonomill the two ways INSTALL.md describes and does what a new admin does first (2 Jan 2027, roadmap 64 and 17;
+# .github/scripts/install_check.py). The tests run from the source with fakes; this starts the real thing: the image on an Intel and on
+# an ARM computer, and pipx with the systemd service on Linux. Only when a file that an install is made of has changed.
+name: Install
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - Dockerfile
+      - docker/**
+      - docker-compose.yml
+      - .env.example
+      - requirements.txt
+      - pyproject.toml
+      - setup.py
+      - MANIFEST.in
+      - schedule.default.json
+      - scheduler.py
+      - sonomill/cli.py
+      - sonomill/home.py
+      - sonomill/ops/startup.py
+      - sonomill/ops/background.py
+      - .github/workflows/install.yml
+      - .github/scripts/install_check.py
+permissions:
+  contents: read
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  docker:
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the image
+        run: docker build -t sonomill:local .
+      - name: The programs in it
+        run: |
+          docker run --rm --entrypoint sh sonomill:local -c 'set -e; uname -m; python --version; ffmpeg -version | head -1; ffprobe -version | head -1; restic version; rclone version | head -1; yt-dlp --version; deno --version | head -1'
+      - name: The tests, inside the image
+        run: docker run --rm sonomill:local test
+      - name: Start it the way INSTALL.md says
+        run: |
+          sudo apt-get install -y -q ffmpeg > /dev/null
+          cp .env.example .env
+          sed -i "s/^PUID=.*/PUID=$(id -u)/; s/^PGID=.*/PGID=$(id -g)/" .env
+          docker compose up -d
+      - name: The first ten minutes
+        run: python3 .github/scripts/install_check.py docker
+      - name: Every container is healthy
+        run: |
+          for i in $(seq 30); do
+            docker compose ps --format '{{.Name}} {{.Health}}' | tee /tmp/ps
+            grep -qvE ' healthy$' /tmp/ps || exit 0
+            sleep 5
+          done
+          exit 1
+      - name: What the containers said
+        if: failure()
+        run: docker compose ps -a; docker compose logs --tail 200
+  pipx:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install it the way INSTALL.md says
+        run: |
+          sudo apt-get install -y -q ffmpeg restic rclone pipx > /dev/null
+          pipx install .
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/sonomill" setup
+      - name: Navidrome, with the folders Sonomill looks in
+        run: |
+          H="$HOME/sonomill-home"
+          mkdir -p "$H/music/library" "$H/music/listeners" "$H/navidrome-data"
+          docker run -d --name navidrome --user "$(id -u):$(id -g)" -p 127.0.0.1:4533:4533 -e ND_SCANNER_SCHEDULE="@every 1m" \
+            -v "$H/navidrome-data:/data" -v "$H/music/library:/music:ro" \
+            "$(grep -o 'deluan/navidrome:[0-9.]*' docker-compose.yml)"
+      - name: Start it with the computer
+        run: |
+          sudo loginctl enable-linger "$USER"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          for i in $(seq 20); do [ -S "$XDG_RUNTIME_DIR/systemd/private" ] && break; sleep 1; done
+          sonomill service install
+          systemctl --user is-enabled sonomill
+      - name: The first ten minutes
+        run: python3 .github/scripts/install_check.py pipx
+      - name: It comes back, after a restart of its service and after it was killed
+        run: |
+          up() { for i in $(seq 40); do curl -fsS -m 5 http://127.0.0.1:4541/sonomill/api/ping && echo && return 0; sleep 3; done; return 1; }
+          systemctl --user restart sonomill; sleep 2; up
+          was="$(systemctl --user show sonomill -p MainPID --value)"
+          kill -9 "$was"; sleep 5; up
+          [ "$(systemctl --user show sonomill -p MainPID --value)" != "$was" ]
+          sonomill stop; sleep 5; ! curl -fsS -m 5 http://127.0.0.1:4541/sonomill/api/ping
+          sonomill start; up
+          sonomill service remove; sleep 3; ! systemctl --user is-active sonomill
+      - name: What the service said
+        if: failure()
+        run: |
+          journalctl --user -u sonomill --no-pager | tail -200
+          tail -n 60 "$HOME"/sonomill-home/digest/scheduler/*.log || true
+          docker logs --tail 40 navidrome
