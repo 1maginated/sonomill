@@ -1,0 +1,2 @@
+- Home: the heart on the song that plays is filled when you love it already, and a heart given in one place shows in the others.
+- Player, one big cover on a tablet: the buttons no longer reach past the edge of the screen.

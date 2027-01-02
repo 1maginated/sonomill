@@ -12,7 +12,8 @@
     play: '<path class="fill" d="M7.5 4.8v14.4L19 12z"/>', pause: '<path class="thick" d="M8.5 5.5v13M15.5 5.5v13"/>',
     next: '<path class="fill" d="M5.5 5v14l10-7z"/><path d="M18.5 5v14"/>', prev: '<path class="fill" d="M18.5 5v14l-10-7z"/><path d="M5.5 5v14"/>',
     no: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
-    more: '<path d="M12 20s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 1-.2 1.9-.6 2.800M18 15v6M15 18h6"/>',
+    heart: '<path d="M12 20s-7-4.5-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.5-9 9-9 9z"/>',
+    more: '<circle class="fill" cx="12" cy="12" r="2"/><path d="M8.3 15.7a5.2 5.2 0 0 1 0-7.4M15.7 8.3a5.2 5.2 0 0 1 0 7.4M5.3 18.7a9.5 9.5 0 0 1 0-13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/>',      // the station, never a heart: a heart is love.js
     queue: '<path d="M4 6h16M4 12h10M4 18h7"/><path class="fill" d="M17 13.500v7l5-3.500z"/>',
     vol: '<path d="M4 9.500v5h3.500l4.5 4v-13l-4.5 4zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', mute: '<path d="M4 9.500v5h3.500l4.5 4v-13l-4.5 4zM16 9.500l5 5M21 9.500l-5 5"/>',
     down: '<path d="m6 9 6 6 6-6"/>', up: '<path d="m6 15 6-6 6 6"/>', moon: '<path d="M20 14.500A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.500z"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
@@ -98,20 +99,21 @@
   // ------------------------------------------------------------------------------------------ the parts, made once
   const CTL = `<div class="plctl">${btn("back10", "back10", "Back 10 seconds", "plib pl10")}${btn("prev", "prev", "Previous song")}${btn("toggle", "play", "Play", "plplay")}${btn("skip", "next", "Next song")}${btn("on10", "on10", "On 10 seconds", "plib pl10")}</div>`;
   const VOL = `<div class="plloud">${btn("mute", "vol", "Mute")}<input type="range" class="plrange plvol" data-plr="vol" min="0" max="100" step="1" aria-label="Volume"></div>`;
+  const HEART = `<button type="button" class="plib plheart" data-love="" data-say aria-pressed="false" aria-label="Love" title="Love">${ic("heart")}</button>`;
   const ORDER = btn("shuffle", "shuffle", "Shuffle") + btn("repeat", "repeat", "Repeat");
   const TIMES = (inner) => `<div class="pltime"><span data-at></span>${inner}<span data-len></span></div>`;
   const bar = make(`<section class="plbar glass thick" id="plBar" aria-label="Player" hidden>
-      <button type="button" class="plwhat" data-pl="full" aria-label="Open the player"><span data-art></span><span class="what"><b data-title></b><span data-artist></span></span></button>
+      <div class="plsong"><button type="button" class="plwhat" data-pl="full" aria-label="Open the player"><span data-art></span><span class="what"><b data-title></b><span data-artist></span></span></button>${HEART}</div>
       <div class="plmid">${CTL}${TIMES(place())}</div>
-      <div class="plend">${btn("no", "no", "Not for me")}${btn("more", "more", "More like this")}${btn("words", "words", "Words", "plib plw")}${btn("queue", "queue", "Queue")}${VOL}</div>
+      <div class="plend">${btn("no", "no", "Not for me")}${btn("more", "more", "Play more like this")}${btn("words", "words", "Words", "plib plw")}${btn("queue", "queue", "Queue")}${VOL}</div>
       <i class="plhair" aria-hidden="true"></i></section>`);
   const full = make(`<section class="plfull" id="plFull" role="dialog" aria-modal="true" aria-label="Player" hidden>
       <div class="plbg" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="pltop"><div class="glass plclear">${btn("close", "down", "Close the player")}</div><p><span class="muted">Playing from</span><b data-from></b></p><div class="glass plclear">${btn("sleep", "moon", "Sleep timer")}${btn("dots", "dots", "More for this song")}</div></div>
       <div class="plbody"><div class="plstage"></div>
-        <div class="plside"><div class="pltxt"><div><h2 data-title></h2><p data-artist></p></div><p class="plwhy" data-why></p></div>
+        <div class="plside"><div class="pltxt"><div class="plname"><div><h2 data-title></h2><p data-artist></p></div>${HEART}</div><p class="plwhy" data-why></p></div>
           <div class="plprog">${place()}${TIMES('<button type="button" class="plpart" data-pl="parts" hidden><b></b><span></span></button><button type="button" class="plspeed" data-pl="speed" hidden></button>')}</div>${CTL.replace("plctl", "plctl plbigc glass plclear lens")}
-          <div class="pltools glass plclear lens">${btn("no", "no", "Not for me")}${btn("more", "more", "More like this")}${ORDER}${btn("words", "words", "Words", "plib plw")}${VOL}${btn("queue", "queue", "Queue", "plib plq")}</div>
+          <div class="pltools glass plclear lens">${btn("no", "no", "Not for me")}${btn("more", "more", "Play more like this")}${ORDER}${btn("words", "words", "Words", "plib plw")}${VOL}${btn("queue", "queue", "Queue", "plib plq")}</div>
           <button type="button" class="plnx" data-pl="queue" aria-label="Next in the queue"><span class="muted small">Next</span><span data-nart></span><span class="what"><b data-ntitle></b><span data-nartist></span></span></button></div></div></section>`);
   const queue = make(`<aside class="plqueue glass thick lens" id="plQueue" aria-label="Queue" hidden>
       <div class="plqh plqtop"><h2>Queue</h2>${btn("closeq", "x", "Close the queue")}</div><p class="sr" id="plGripT">Drag to move. The up and down arrows move it too, and a press opens its menu.</p><p class="sr" role="status" data-moved></p>
@@ -168,7 +170,12 @@
     if (window.SonoMixes) window.SonoMixes.playing();
     each('[data-pl="more"]', (b) => b.setAttribute("aria-pressed", String(!!(s && s.more))));
     each('[data-pl="no"], [data-pl="more"], [data-pl="skip"], [data-pl="prev"], .pl10', (b) => { b.disabled = !s; });
-    drawLists(); drawState(); drawTime(); drawWords();
+    drawLove(); drawLists(); drawState(); drawTime(); drawWords();
+  }
+  // the two hearts are the song's own, and love.js does the rest. One that was just pressed keeps its little movement
+  function drawLove() {
+    const s = g().now, on = window.SonoLove.is(s);
+    each(".plheart", (b) => { const id = s ? s.id : ""; if (b.dataset.love !== id) b.classList.remove("given"); b.dataset.love = id; b.disabled = !s; b.setAttribute("aria-pressed", String(on)); b.title = on ? "Loved" : "Love"; });
   }
   // the song that plays stays where it is in the window: the ones before it pile up above
   const drawLists = () => { if (!Q.busy()) K.glide(body, () => { const y = rest.offsetTop - body.scrollTop; putLists(); body.scrollTop = rest.offsetTop - y; }); };
@@ -363,7 +370,7 @@
   function songSheet() {
     const st = g(), s = st.now; if (!s) return;
     sheet(s.title, s.artist, [["Add to a playlist", () => window.SonoAddTo && window.SonoAddTo.open(s.id, s.title + (s.artist ? " - " + s.artist : ""), full.querySelector('[data-pl="dots"]'))],
-      ["Love", async () => { try { toast((await api("/api/home/love", { id: s.id, on: true })).message); } catch (e) { toast(e.message); } }],
+      ["Play more like this", () => { if (g().now === s) P.moreLike(); }, s.more],
       [`Speed${st.rate === 1 ? "" : ": " + times(st.rate)}`, speedSheet],
       ["Start a station from this song", () => { P.playStation({ song: s.id, label: s.title }, s); }],
       [st.orbit ? "Show one big cover" : "Show the songs in orbit", () => window.SonoPlaying.set({ orbit: !st.orbit })]]);
@@ -486,7 +493,7 @@
   }
   P.on((what) => {
     if (what === "start") mount(true); else if (what === "stop") mount(false);
-    else if (what === "time") drawTime(); else if (what === "volume") drawVolume(); else if (what === "state") drawState(); else if (what === "lists") drawLists();
+    else if (what === "time") drawTime(); else if (what === "volume") drawVolume(); else if (what === "state") drawState(); else if (what === "lists") drawLists(); else if (what === "loved") drawLove();
     else if (what === "stuck") { if (g().ask.length) showQueue(true); else if (note(g())) toast(note(g())); }        // says why it is silent, also where there is no bar yet
     else { drawSong(); if (what === "choice" && open) beside(); }
   });

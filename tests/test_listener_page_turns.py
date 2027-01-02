@@ -32,24 +32,26 @@ def run(pre, steps):
 @unittest.skipUnless(NODE, "node is not installed")
 class Hearts(unittest.TestCase):
     PRE = """
-      const window = {}, said = [], calls = []; let slow = [], no = false;
-      const say = (m) => said.push(m), $l = () => null;
-      const call = async (path, body) => { calls.push(body.on); await w(slow.shift() || 1); if (no) throw new Error("no"); };
+      const said = [], calls = [], window = {}, CSS = { escape: String }, document = { querySelectorAll: () => [], addEventListener: () => {} }; let slow = [], no = false;
+      const toast = (m) => said.push(m);
+      const api = async (path, body) => { calls.push(body.on); await w(slow.shift() || 1); if (no) throw new Error("no"); return { message: "" }; };
     """
+    STEPS = "const s = { id: 'a', loved: %s }, love = () => SonoLove.set(s.id, !s.loved); SonoLove.on((id, on) => { s.loved = on; });"
 
-    def love(self, steps):
-        return run(self.PRE + part("mixes.js", "  async function love(s, li) {", "  function takeOut(m, s, at) {"), steps)
+    def love(self, steps, loved=False):
+        """The real love.js (one place for every heart on the page since 2 Jan 2027), with a list that keeps its song as mixes.js does."""
+        return run(self.PRE + source("love.js") + "\nconst SonoLove = window.SonoLove;", self.STEPS % str(loved).lower() + steps)
 
     def test_quick_presses_end_on_the_last_one(self):
-        r = self.love("slow = [40, 1, 1]; const s = { id: 'a', loved: false }; love(s); love(s); await w(80); out.calls = calls; out.loved = s.loved;")
+        r = self.love("slow = [40, 1, 1]; love(); love(); await w(80); out.calls = calls; out.loved = s.loved;")
         self.assertEqual(r, {"calls": [True, False], "loved": False})
 
     def test_a_press_that_was_taken_back_sends_nothing_more(self):
-        r = self.love("slow = [40]; const s = { id: 'a', loved: false }; love(s); love(s); love(s); await w(80); out.calls = calls; out.loved = s.loved;")
+        r = self.love("slow = [40]; love(); love(); love(); await w(80); out.calls = calls; out.loved = s.loved;")
         self.assertEqual(r, {"calls": [True], "loved": True})
 
     def test_a_no_goes_back_to_what_the_server_has(self):
-        r = self.love("no = true; const s = { id: 'a', loved: true }; love(s); out.at_once = s.loved; await w(20); out.loved = s.loved; out.said = said;")
+        r = self.love("no = true; love(); out.at_once = s.loved; await w(20); out.loved = s.loved; out.said = said;", loved=True)
         self.assertEqual(r, {"at_once": False, "loved": True, "said": ["no"]})
 
 

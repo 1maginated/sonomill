@@ -228,7 +228,7 @@ const li = (i) => ({ dataset: { at: String(i) }, closest: () => ol }), names = (
 console.log(JSON.stringify(out)); })();""", last=True)
         self.assertNotIn("Play", r["off"]); self.assertEqual(r["on"][:3], ["Play", "Play next", "Add to Up next"])
         self.assertIn("Start a station from this", r["on"])
-        self.assertEqual(r["calls"], [["s1,s2", 1, {"id": "p1", "name": "Gym"}], "id,title,artist,duration,cover", "One plays next."])           # Play never pauses
+        self.assertEqual(r["calls"], [["s1,s2", 1, {"id": "p1", "name": "Gym"}], "id,title,artist,duration,cover,loved", "One plays next."])           # Play never pauses
 
 
 class Files(unittest.TestCase):
