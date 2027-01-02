@@ -11,6 +11,8 @@ HOME_DIR="${SONO_HOME:-/sonomill}"
 case "$1" in
   test)
     shift
+    # without this container's settings: with them the tests take the folder for somebody's server and stop (tests/_own_copy.py)
+    for v in $(env | sed -n 's/^\(SONO_[A-Z_]*\)=.*/\1/p'); do unset "$v"; done
     cd /opt/sonomill
     exec python -m unittest discover -s tests "$@"
     ;;

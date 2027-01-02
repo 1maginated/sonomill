@@ -199,6 +199,7 @@ class BuiltIn(Case):
             self.assertIn("Lookup needs gone.py.", L.health_row()["text"])
 
 
+@unittest.skipUnless(shutil.which("git"), "needs git")
 class AfterAnUpdate(Case):
     def git(self, *a):
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.autocrlf=false", *a], cwd=self.app, check=True, capture_output=True)

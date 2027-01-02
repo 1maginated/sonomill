@@ -38,10 +38,12 @@ def tracked(*pats):
 
 
 class RootFiles(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_every_file_in_the_app_folder_has_a_reason(self):
         have = {f for f in tracked("*.py") if "/" not in f} or {p.name for p in REPO.glob("*.py")}
         self.assertEqual(have, APP | set(KEPT))
 
+    @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_nothing_in_the_app_needs_a_file_that_is_gone(self):
         """Our own Windows scripts, tasks and Docker files start the modules (or a file that stays)."""
         pat = re.compile(r"""(?:^|[\\/"' ])(%s)(?![\w.])""" % "|".join(map(re.escape, GONE)))
@@ -100,6 +102,7 @@ class RootFiles(unittest.TestCase):
                 cli._py(REPO, old, ["a"])
             self.assertEqual(call.call_args[0][0], [sys.executable, "-m", mod, "a"])
 
+    @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_nothing_says_to_run_a_file_that_is_gone(self):
         pat = re.compile(r"python[\w.]* +(?:-\w+ +)*(?:[\w:.$%{}]*[\\/])*(" + "|".join(map(re.escape, GONE)) + r")\b")
         bad = []

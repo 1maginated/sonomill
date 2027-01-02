@@ -101,7 +101,8 @@ class UpdaterSide(Base):
         cmds = self.cmd_text()
         self.assertTrue(any("Stop-ScheduledTask" in c for c in cmds))
         self.assertTrue(any("Start-ScheduledTask" in c for c in cmds))
-        self.assertFalse(any("checkout" in c or "pip" in c for c in cmds))      # a restart never switches the code
+        # a restart never switches the code. Whole words: the commands name this test's folder, and a random one had "pip" in it (2 Jan)
+        self.assertFalse(any(w in c.split() for c in cmds for w in ("checkout", "pip")))
         self.assertEqual(UP.load()["last_restart"]["by"], "milique")
         self.assertEqual(self.notes, [])
 

@@ -161,7 +161,8 @@ with any check still to run on the server named.
     aside, nothing was deleted; the steps are in [UPDATING.md](UPDATING.md). The first playlist sync on the new code
     passed every step. Cleanup stage 4 is merged (PR #116). *24 Dec:* the server's tasks run Sonomill's own modules, and the
     scripts only it had are sorted: still used ones in its `local/scripts` folder, the rest moved aside. Still open: the
-    Docker test of Ollama 0.40 and ffmpeg 9.1.
+    Docker test of Ollama 0.40 and ffmpeg 9.1. *2 Jan:* ffmpeg 9.1 is tested: `.github/workflows/install.yml` runs the image's
+    own tests and a night's jobs with it on an Intel and an ARM computer. Ollama 0.40 is still to try (it needs a graphics card).
 36. Server repairs found on 14 Dec **[PC]**, done in the same session as item 17 (owner, 14 Dec: "bring the server back to
     fully functional and working"):
     36a. A nightly Sonomill backup task (2:30 AM, to the backup drive). None exists; the last backup was 9 Dec. (Must)
@@ -607,6 +608,9 @@ with any check still to run on the server named.
     server **[PC]**.
     *24 Dec, tested for 0.4.0:* on Windows the switch, the desktop icon, Stop and a restart of the PC all work, the switch
     works on an account that isn't an administrator, and Docker comes back after a restart. Linux is still to try **[PC]**.
+    *2 Jan, Linux:* `install.yml` installs it with pipx on Ubuntu and starts the systemd service for real: the service comes back
+    after a restart and after it is killed, `sonomill stop` stops it, and `service remove` takes it away. It doesn't restart the
+    computer itself: that the service is switched on for a start without signing in is as far as it goes.
 65. Onboarding review (owner's notes, 20 Dec: "evaluate the new current feature set and direction against the current
     user and admin onboarding"). Many switches arrived after the admin's Get started page (44) and the listener's
     first-login steps were written: existing libraries and the write-into-files switch (48c), Tidy names (48g), File
@@ -769,7 +773,8 @@ with any check still to run on the server named.
     sonoweb.twostep off USERNAME` on the server. Design: docs/designs/two-step-56.md (later: who has it on, under
     Listeners > Access; a switch to require it for admins; passkeys). Browser check with a real app **[PC]**.
     **Built** (22 Dec, PR #350): Listeners > Access shows who has it on, turns it off for a lost phone, and can require
-    it for admins (off by default). Passkeys stay an idea. Browser check **[PC]**.
+    it for admins (off by default). Passkeys stay an idea (2 Jan: not worth it
+    now, a sign-in already lasts and the code is only asked on a new browser and network). Browser check **[PC]**.
     **Built** (26 Dec): a code only when both the browser and the network are new for the account, with the number of days in
     Settings > Sign-in and security (0 = every time). Check on the real server that Funnel names the visitor **[PC]**.
 
@@ -1086,7 +1091,9 @@ with any check still to run on the server named.
     a) iPhone Shortcuts start a mix, for instance on arriving at the gym; works best with a player.
     b) AniList as a taste source beside MyAnimeList (42c). **Built** 26 Dec: the public list by user name, and no key needed.
        To check with a real AniList name on the server **[PC]**.
-    c) A Discord status that shows what you're playing. (Could)
+    c) A Discord status that shows what you're playing. (Could) *2 Jan: not worth building.* Discord lets only an app on the
+       listener's own computer set a status. Navidrome's Discord plugins get round that with each listener's own Discord
+       token, which their own README says may break Discord's terms, so Sonomill shouldn't ask people for one.
 82. Release Radar (owner, 23 Dec 2026: "a playlist called like Release Radar that maybe encapsulates all the new songs by
     artists that you listen to"; after 0.4.0). A playlist for each listener with new releases by the artists they play,
     in any music app. It can be switched off, since the songs take storage. It builds on item 53, which already follows

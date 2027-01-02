@@ -5,6 +5,7 @@ writes packages only inside the job, pins its actions, labels the image with its
 hasn't checked through image_tags.py."""
 import importlib.util
 import re
+import shutil
 import unittest
 from pathlib import Path
 
@@ -44,6 +45,7 @@ class ImageTags(unittest.TestCase):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 T.image_tags(bad, TAGS)
 
+    @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_the_script_exits_2_for_a_bad_tag(self):
         self.assertEqual(T.main(["v0.3.1$(id)", "--repo", str(ROOT)]), 2)
 

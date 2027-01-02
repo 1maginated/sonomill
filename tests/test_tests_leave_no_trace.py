@@ -2,6 +2,7 @@
 overwrote its list of delivered alerts. tests.yml checks after each run that nothing was written into the app folder; this
 finds the most likely way back in, a test that starts the dashboard's server with its real log."""
 import re
+import shutil
 import unittest
 from pathlib import Path
 
@@ -17,6 +18,7 @@ class NoTrace(unittest.TestCase):
                     bad.append(p.name)
         self.assertEqual(bad, [])
 
+    @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_no_real_tailnet_name_or_address_in_the_repo(self):
         """Examples use 100.64.0.x and tail1234; anything else is somebody's own server."""
         import subprocess
