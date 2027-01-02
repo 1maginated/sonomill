@@ -243,6 +243,8 @@ def main():
             continue
         if prev and prev[0] in ("miss2", "skip") and now - prev[1] < RETRY_DAYS * 86400:
             continue
+        if stem not in meta:
+            continue                       # Navidrome hasn't read this song yet: no title to look up by, so the next night does it
         todo.append((stem, path))
     try:
         from sonomill.tags import songid
