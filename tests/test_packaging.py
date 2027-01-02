@@ -89,6 +89,7 @@ class InstallTest(unittest.TestCase):
                 H.install(self.home, self.src, log=lambda *a: None)
                 self.assertEqual(updatecheck.installed(self.home), want)
 
+    @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_the_build_reads_its_version_from_the_tag_or_the_docker_build(self):
         self.assertEqual(H.build_version(self.src, {"SONO_BUILD": "v0.3.1-beta.7"}), "0.3.1-beta.7")
         self.assertEqual(H.build_version(self.src, {"SONO_BUILD": "nightly"}), "")

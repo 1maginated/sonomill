@@ -6,6 +6,7 @@ import importlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import unittest
@@ -80,6 +81,7 @@ class MovedCore(TempCase):
     def test_the_package_ships_the_area(self):
         self.assertIn('"sonomill.core"', (REPO / "pyproject.toml").read_text(encoding="utf-8"))
 
+    @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_no_module_imports_an_old_name(self):
         names = "|".join(MOVED)
         pat = re.compile(r"(?m)^\s*(?:try: )?(?:from (?:%s) import|import (?:[\w ]+, *)*(?:%s)\b)|__import__\(.(?:%s).\)" % ((names,) * 3))

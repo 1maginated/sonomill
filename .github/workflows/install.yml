@@ -42,8 +42,6 @@ jobs:
       - name: The programs in it
         run: |
           docker run --rm --entrypoint sh sonomill:local -c 'set -e; uname -m; python --version; ffmpeg -version | head -1; ffprobe -version | head -1; restic version; rclone version | head -1; yt-dlp --version; deno --version | head -1'
-      - name: The tests, inside the image
-        run: docker run --rm sonomill:local test
       - name: Start it the way INSTALL.md says
         run: |
           sudo apt-get install -y -q ffmpeg > /dev/null
@@ -60,6 +58,8 @@ jobs:
             sleep 5
           done
           exit 1
+      - name: The tests, inside the image (without git or node there, those that need one are left out)
+        run: docker run --rm sonomill:local test
       - name: What the containers said
         if: failure()
         run: docker compose ps -a; docker compose logs --tail 200

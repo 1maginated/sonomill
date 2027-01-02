@@ -6,6 +6,7 @@ import importlib
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import unittest
@@ -75,6 +76,7 @@ class MovedRest(TempCase):
             r = self.run_py("-c", code)
             self.assertEqual((r.returncode, r.stdout.strip()), (0, "ok"), (old, r.stderr[-800:]))
 
+    @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_no_module_imports_an_old_name(self):
         import re
         pat = re.compile(r"(?m)^\s*(?:import|from) (%s)\b" % "|".join(MOVED))
